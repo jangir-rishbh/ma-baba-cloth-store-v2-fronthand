@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, Check } from "lucide-react";
+import { Pencil, X, Check, Mail, Phone, User as UserIcon, LogOut, ChevronLeft, Calendar } from "lucide-react";
 import { clearAuth, getStoredUser, updateStoredUser } from "@/lib/auth";
 import { getProfile, updateProfile, type Profile } from "@/lib/api";
 
@@ -30,7 +30,7 @@ export default function ProfilePage() {
   const [gender, setGender] = useState("");
 
   const inputClass =
-    "w-full rounded-xl border border-gray-200 bg-white py-3 px-4 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100";
+    "w-full rounded-2xl border border-gray-200 bg-white py-4 px-5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-50 transition-all duration-200";
 
   useEffect(() => {
     const stored = getStoredUser();
@@ -120,183 +120,195 @@ export default function ProfilePage() {
     router.push("/login");
   }
 
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .substring(0, 2);
+  };
+
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <p className="text-gray-500">Loading…</p>
+      <div className="flex min-h-screen items-center justify-center bg-gray-50/50">
+        <div className="flex flex-col items-center">
+          <div className="h-10 w-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+        </div>
       </div>
     );
   }
 
-  if (!profile) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <p className="text-gray-500">Profile not found.</p>
-      </div>
-    );
-  }
+  if (!profile) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-12 md:px-8">
-      <div className="container mx-auto max-w-2xl">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-black text-gray-900">Profile</h1>
-            <p className="mt-2 text-gray-500">Your account details</p>
-          </div>
-          {!editing && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(true);
-                setSuccess("");
-                setError("");
-              }}
-              className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 hover:border-orange-300 hover:text-orange-600"
-            >
-              <Pencil className="h-4 w-4" />
-              Edit
-            </button>
-          )}
-        </div>
-
-        {success && (
-          <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-700">
-            {success}
-          </p>
-        )}
-        {error && (
-          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600">
-            {error}
-          </p>
-        )}
-
-        <div className="mt-8 rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
-          {editing ? (
-            <form onSubmit={handleSave} className="space-y-5">
-              <div>
-                <label htmlFor="fullName" className="mb-1.5 block text-sm font-bold text-gray-700">
-                  Name
-                </label>
-                <input
-                  id="fullName"
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="email" className="mb-1.5 block text-sm font-bold text-gray-700">
-                  Email
-                </label>
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <label htmlFor="phone" className="mb-1.5 block text-sm font-bold text-gray-700">
-                  Phone number
-                </label>
-                <input
-                  id="phone"
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className={inputClass}
-                  placeholder="+91 9876543210"
-                />
-              </div>
-              <div>
-                <label htmlFor="gender" className="mb-1.5 block text-sm font-bold text-gray-700">
-                  Gender
-                </label>
-                <select
-                  id="gender"
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className={inputClass}
-                >
-                  {GENDER_OPTIONS.map((opt) => (
-                    <option key={opt.value || "empty"} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-wrap gap-3 pt-2">
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-6 py-3 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-60"
-                >
-                  <Check className="h-4 w-4" />
-                  {saving ? "Saving…" : "Save changes"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancelEdit}
-                  disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-6 py-3 text-sm font-bold text-gray-700 hover:border-gray-300"
-                >
-                  <X className="h-4 w-4" />
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : (
-            <dl className="space-y-4">
-              <div>
-                <dt className="text-sm font-bold text-gray-500">Name</dt>
-                <dd className="mt-1 text-lg font-semibold text-gray-900">
-                  {profile.full_name || "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm font-bold text-gray-500">Email</dt>
-                <dd className="mt-1 text-lg font-semibold text-gray-900">
-                  {profile.email ?? "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm font-bold text-gray-500">Phone number</dt>
-                <dd className="mt-1 text-lg font-semibold text-gray-900">
-                  {profile.phone || "—"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm font-bold text-gray-500">Gender</dt>
-                <dd className="mt-1 text-lg font-semibold capitalize text-gray-900">
-                  {profile.gender
-                    ? profile.gender.replace(/_/g, " ")
-                    : "—"}
-                </dd>
-              </div>
-            </dl>
-          )}
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-8 rounded-xl border border-gray-200 px-6 py-3 text-sm font-bold text-gray-700 hover:border-red-300 hover:text-red-600"
+    <div className="min-h-screen bg-gray-50/50 pb-20">
+      <div className="container mx-auto max-w-3xl px-4 pt-12">
+        <div className="mb-6 flex items-center justify-between">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-orange-600 transition-colors"
           >
-            Log out
+            <ChevronLeft className="h-4 w-4" />
+            Back to store
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="text-sm font-bold text-gray-400 hover:text-red-500 flex items-center gap-2 transition-colors"
+          >
+            <LogOut className="h-4 w-4" />
+            Logout
           </button>
         </div>
 
-        <p className="mt-6">
-          <Link href="/" className="text-sm font-bold text-gray-500 hover:text-gray-900">
-            ← Back to store
+        {/* Profile Card */}
+        <div className="rounded-3xl bg-white shadow-sm border border-gray-100 overflow-hidden">
+          {/* Top Banner/Header */}
+          <div className="bg-gray-900 p-8 md:p-12 text-white">
+            <div className="flex flex-col md:flex-row items-center gap-6">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-2xl font-black text-white backdrop-blur-md">
+                {profile.full_name ? getInitials(profile.full_name) : <UserIcon className="h-10 w-10" />}
+              </div>
+              <div className="text-center md:text-left">
+                <h1 className="text-3xl font-black">{profile.full_name || "Account User"}</h1>
+                <p className="mt-1 text-gray-400 font-medium flex items-center justify-center md:justify-start gap-2">
+                  <Mail className="h-4 w-4" />
+                  {profile.email}
+                </p>
+              </div>
+              {!editing && (
+                <button
+                  onClick={() => setEditing(true)}
+                  className="md:ml-auto rounded-xl bg-orange-600 px-6 py-3 text-sm font-bold text-white hover:bg-orange-700 transition-all"
+                >
+                  Edit Profile
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="p-8 md:p-12">
+            <div className="mb-8 flex items-center justify-between">
+              <h2 className="text-xl font-black text-gray-900">Personal Information</h2>
+              {editing && (
+                <span className="rounded-full bg-orange-50 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-orange-600">
+                  Editing
+                </span>
+              )}
+            </div>
+
+            {success && (
+              <div className="mb-6 rounded-2xl bg-green-50 px-4 py-3 text-sm font-bold text-green-700 flex items-center gap-2">
+                <Check className="h-5 w-5" />
+                {success}
+              </div>
+            )}
+            {error && (
+              <div className="mb-6 rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-600 flex items-center gap-2">
+                <X className="h-5 w-5" />
+                {error}
+              </div>
+            )}
+
+            {editing ? (
+              <form onSubmit={handleSave} className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400">Full Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400">Email Address</label>
+                    <input
+                      type="email"
+                      readOnly
+                      value={email}
+                      className={`${inputClass} bg-gray-50 cursor-not-allowed text-gray-500`}
+                      title="Email address cannot be changed"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400">Phone</label>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400">Gender</label>
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value)}
+                      className={inputClass}
+                    >
+                      {GENDER_OPTIONS.map((opt) => (
+                        <option key={opt.value || "empty"} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex gap-4 pt-4">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex-1 md:flex-none rounded-2xl bg-gray-900 px-10 py-4 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-60 transition-all"
+                  >
+                    {saving ? "Saving..." : "Save Changes"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCancelEdit}
+                    disabled={saving}
+                    className="flex-1 md:flex-none rounded-2xl border-2 border-gray-100 px-10 py-4 text-sm font-bold text-gray-700 hover:bg-gray-50 transition-all"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="grid gap-x-12 gap-y-8 md:grid-cols-2">
+                <InfoItem label="Full Name" value={profile.full_name} icon={<UserIcon className="h-4 w-4" />} />
+                <InfoItem label="Email Address" value={profile.email} icon={<Mail className="h-4 w-4" />} />
+                <InfoItem label="Phone Number" value={profile.phone} icon={<Phone className="h-4 w-4" />} />
+                <InfoItem
+                  label="Gender"
+                  value={profile.gender ? profile.gender.replace(/_/g, " ") : "Not set"}
+                  icon={<UserIcon className="h-4 w-4" />}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-8 text-center">
+          <Link href="/cart" className="text-sm font-bold text-orange-600 hover:underline">
+            View My Shopping Cart
           </Link>
-        </p>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function InfoItem({ label, value, icon }: { label: string; value?: string | null; icon: React.ReactNode }) {
+  return (
+    <div className="group">
+      <dt className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-gray-400 transition-colors group-hover:text-orange-600">
+        {icon}
+        {label}
+      </dt>
+      <dd className="mt-2 text-lg font-bold text-gray-900">{value || "—"}</dd>
     </div>
   );
 }

@@ -74,15 +74,7 @@ const Header = () => {
               </span>
             </Link>
 
-            {isLoggedIn && (
-              <button
-                onClick={handleLogout}
-                className="hidden sm:flex p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex-col items-center"
-              >
-                <LogOut className="w-6 h-6 group-hover:text-orange-600 transition-colors" />
-                <span className="text-[10px] font-medium mt-0.5 hidden md:block">Logout</span>
-              </button>
-            )}
+
 
             <button className="hidden sm:flex p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex-col items-center relative">
               <Heart className="w-6 h-6 group-hover:text-red-500 transition-colors" />
