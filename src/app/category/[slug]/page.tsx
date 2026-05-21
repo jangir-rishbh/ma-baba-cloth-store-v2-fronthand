@@ -1,4 +1,4 @@
-import ProductCard from "@/components/ProductCard";
+import ProductCard from "@/components/products/ProductCard";
 import { dummyProducts } from "@/data/products";
 import { notFound } from "next/navigation";
 
