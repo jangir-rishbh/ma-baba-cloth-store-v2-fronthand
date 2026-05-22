@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import React from 'react';
 
 const categories = [
@@ -15,7 +16,7 @@ const CategoryBar = () => {
         <ul className="flex items-center justify-start md:justify-center space-x-8 py-4 min-w-max">
           {categories.map((category) => (
             <li key={category} className="relative group">
-              <a
+              <Link
                 href={`/category/${category.toLowerCase().replace(' ', '-')}`}
                 className={`text-[13px] font-semibold tracking-wider uppercase transition-all duration-300 cursor-pointer whitespace-nowrap block
                   ${category === 'Sale' 
@@ -28,7 +29,7 @@ const CategoryBar = () => {
                 <span className={`absolute -bottom-1 left-0 w-0 h-0.5 transition-all duration-300 group-hover:w-full
                   ${category === 'Sale' ? 'bg-red-600' : 'bg-black'}`} 
                 />
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
