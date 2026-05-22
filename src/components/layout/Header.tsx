@@ -12,6 +12,7 @@ const Header = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [cartCount, setCartCount] = useState(0);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const router = useRouter();
 
   const fetchCartCount = useCallback(async () => {
@@ -64,13 +65,12 @@ const Header = () => {
       <div className="border-b border-gray-100">
         <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-8">
           <div className="flex-shrink-0">
-            <Link href="/" className="flex items-center group cursor-pointer">
-              <span className="text-3xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-br from-gray-900 via-orange-600 to-red-600">
+            <Link href="/" className="flex flex-col md:flex-row items-center md:items-center group cursor-pointer leading-none">
+              <span className="text-2xl md:text-3xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-br from-gray-900 via-orange-600 to-red-600">
                 Ma Baba
               </span>
-              <div className="ml-2 flex flex-col justify-center border-l-2 border-orange-500 pl-2 leading-none">
-                <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-gray-500">Premium</span>
-                <span className="text-xs font-bold text-gray-900">Cloth Store</span>
+              <div className="mt-0.5 md:mt-0 md:ml-2 md:border-l-2 md:border-orange-500 md:pl-2 text-[8px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
+                Cloth Store
               </div>
             </Link>
           </div>
@@ -91,26 +91,27 @@ const Header = () => {
           <div className="flex items-center gap-1 md:gap-3">
             <button
               onClick={() => setShowMobileSearch(!showMobileSearch)}
-              className="lg:hidden p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700"
+              className="lg:hidden p-2 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700"
             >
-              {showMobileSearch ? <X className="w-6 h-6 text-orange-600" /> : <Search className="w-6 h-6" />}
+              {showMobileSearch ? <X className="w-5 h-5 text-orange-600" /> : <Search className="w-5 h-5" />}
             </button>
 
-            <div className="relative group hidden sm:block">
-              <Link
-                href={isLoggedIn ? "/profile" : "/login"}
-                className="flex p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group-hover:text-orange-600 flex-col items-center"
+            <div className="relative">
+              <button
+                onClick={() => isLoggedIn ? setShowProfileMenu(!showProfileMenu) : router.push('/login')}
+                className="flex p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 hover:text-orange-600 flex-col items-center"
               >
-                <User className="w-6 h-6" />
-                <span className="text-[10px] font-medium mt-0.5 hidden md:block">
+                <User className="w-5 h-5 md:w-6 md:h-6" />
+                <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">
                   {isLoggedIn ? "Profile" : "Account"}
                 </span>
-              </Link>
+              </button>
 
-              {isLoggedIn && (
-                <div className="absolute top-full right-0 w-48 mt-1 py-2 bg-white border border-gray-100 rounded-2xl shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50">
+              {isLoggedIn && showProfileMenu && (
+                <div className="absolute top-full right-0 w-48 mt-1 py-2 bg-white border border-gray-100 rounded-2xl shadow-xl z-50">
                   <Link
                     href="/profile"
+                    onClick={() => setShowProfileMenu(false)}
                     className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
                   >
                     <User className="w-4 h-4" />
@@ -118,6 +119,7 @@ const Header = () => {
                   </Link>
                   <Link
                     href="/wishlist"
+                    onClick={() => setShowProfileMenu(false)}
                     className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
                   >
                     <Heart className="w-4 h-4" />
@@ -125,6 +127,7 @@ const Header = () => {
                   </Link>
                   <Link
                     href="/orders"
+                    onClick={() => setShowProfileMenu(false)}
                     className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
                   >
                     <ShoppingCart className="w-4 h-4" />
@@ -132,7 +135,10 @@ const Header = () => {
                   </Link>
                   <div className="my-1 border-t border-gray-50"></div>
                   <button
-                    onClick={handleLogout}
+                    onClick={() => {
+                      setShowProfileMenu(false);
+                      handleLogout();
+                    }}
                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors text-left"
                   >
                     <LogOut className="w-4 h-4" />
@@ -142,17 +148,15 @@ const Header = () => {
               )}
             </div>
 
-
-
             <Link
               href="/cart"
-              className="p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex-col items-center relative"
+              className="p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex-col items-center relative"
               aria-label="Shopping Cart"
             >
-              <ShoppingCart className="w-6 h-6 group-hover:text-orange-600 transition-colors" />
-              <span className="text-[10px] font-medium mt-0.5 hidden md:block">Cart</span>
+              <ShoppingCart className="w-5 h-5 md:w-6 md:h-6 group-hover:text-orange-600 transition-colors" />
+              <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">Cart</span>
               {cartCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 bg-orange-600 text-white text-[10px] font-bold min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1 border-2 border-white animate-in zoom-in duration-300">
+                <span className="absolute top-1 right-1 md:top-1.5 md:right-1.5 bg-orange-600 text-white text-[9px] md:text-[10px] font-bold min-w-[16px] h-[16px] md:min-w-[18px] md:h-[18px] flex items-center justify-center rounded-full px-0.5 md:px-1 border-2 border-white animate-in zoom-in duration-300">
                   {cartCount}
                 </span>
               )}
@@ -160,6 +164,7 @@ const Header = () => {
           </div>
         </div>
       </div>
+...
 
       {/* Mobile Search Bar */}
       {showMobileSearch && (
