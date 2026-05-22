@@ -9,6 +9,18 @@ function notifyAuthChange() {
   }
 }
 
+export function notifyCartChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("cart-change"));
+  }
+}
+
+export function notifyWishlistChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("wishlist-change"));
+  }
+}
+
 export function saveAuth(session: AuthSession, user: AuthUser) {
   if (typeof window === "undefined") return;
   localStorage.setItem(SESSION_KEY, JSON.stringify(session));

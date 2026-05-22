@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Calendar, Eye, EyeOff, Globe, Image, Lock, Mail, MapPin, Phone, User, Building, Camera } from "lucide-react";
+import { Calendar, Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
 import { signup } from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
 import { useRef } from "react";
@@ -18,11 +18,6 @@ export default function RegisterForm() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [gender, setGender] = useState("");
   const [dob, setDob] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
-  const [pincode, setPincode] = useState("");
-  const [country, setCountry] = useState("India");
   const [profileImage, setProfileImage] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -71,11 +66,6 @@ export default function RegisterForm() {
         password,
         gender,
         dob,
-        address,
-        city,
-        state,
-        pincode,
-        country,
         // profileImage removed
       });
 
@@ -211,101 +201,7 @@ export default function RegisterForm() {
             </div>
           </div>
 
-          {/* Address */}
-          <div>
-            <label htmlFor="address" className="mb-1.5 block text-sm font-bold text-gray-700">
-              Address
-            </label>
-            <div className="relative">
-              <MapPin className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-              <textarea
-                id="address"
-                required
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className={`${inputClass} h-24 pl-11 pt-3`}
-                placeholder="Full Address"
-              />
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {/* City */}
-            <div>
-              <label htmlFor="city" className="mb-1.5 block text-sm font-bold text-gray-700">
-                City
-              </label>
-              <div className="relative">
-                <Building className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                <input
-                  id="city"
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className={inputClass}
-                  placeholder="City"
-                />
-              </div>
-            </div>
-
-            {/* State */}
-            <div>
-              <label htmlFor="state" className="mb-1.5 block text-sm font-bold text-gray-700">
-                State
-              </label>
-              <div className="relative">
-                <MapPin className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                <input
-                  id="state"
-                  type="text"
-                  required
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  className={inputClass}
-                  placeholder="State"
-                />
-              </div>
-            </div>
-
-            {/* Pincode */}
-            <div>
-              <label htmlFor="pincode" className="mb-1.5 block text-sm font-bold text-gray-700">
-                Pincode
-              </label>
-              <div className="relative">
-                <MapPin className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                <input
-                  id="pincode"
-                  type="text"
-                  required
-                  value={pincode}
-                  onChange={(e) => setPincode(e.target.value)}
-                  className={inputClass}
-                  placeholder="6-digit Pincode"
-                />
-              </div>
-            </div>
-
-            {/* Country */}
-            <div>
-              <label htmlFor="country" className="mb-1.5 block text-sm font-bold text-gray-700">
-                Country
-              </label>
-              <div className="relative">
-                <Globe className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                <input
-                  id="country"
-                  type="text"
-                  required
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  className={inputClass}
-                  placeholder="Country"
-                />
-              </div>
-            </div>
-
             {/* Password */}
             <div>
               <label htmlFor="password" className="mb-1.5 block text-sm font-bold text-gray-700">

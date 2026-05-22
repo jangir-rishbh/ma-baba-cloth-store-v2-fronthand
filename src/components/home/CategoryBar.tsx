@@ -5,9 +5,7 @@ const categories = [
   'Women',
   'Kids',
   'Footwear',
-  'Accessories',
-  'New Arrivals',
-  'Sale'
+  'Accessories'
 ];
 
 const CategoryBar = () => {

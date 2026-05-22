@@ -1,25 +1,110 @@
-import React from 'react';
+'use client';
+
+import React, { useState } from 'react';
 import Image from 'next/image';
 import { Heart, ShoppingCart, Star } from 'lucide-react';
-
-interface Product {
-  id: number;
-  name: string;
-  price: number;
-  originalPrice?: number;
-  category: string;
-  image: string;
-  rating: number;
-  reviews: number;
-  isNew?: boolean;
-  discount?: number;
-}
+import { Product } from '@/types/product';
+import { addToCart, addToWishlist, removeFromWishlist } from '@/lib/api';
+import { getStoredUser, notifyCartChange, notifyWishlistChange } from '@/lib/auth';
+import { useToast } from '@/components/ui/ToastProvider';
+import { useRouter } from 'next/navigation';
+import { useCart } from '@/components/providers/CartProvider';
+import { useWishlist } from '@/components/providers/WishlistProvider';
 
 interface ProductCardProps {
   product: Product;
 }
 
 const ProductCard = ({ product }: ProductCardProps) => {
+  const [loading, setLoading] = useState(false);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+  const router = useRouter();
+  const { showToast } = useToast();
+  const { isInCart } = useCart();
+  const { isInWishlist, wishlistItems } = useWishlist();
+
+  const alreadyInCart = isInCart(product.id);
+  const alreadyInWishlist = isInWishlist(product.id);
+
+  const handleWishlistToggle = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const user = getStoredUser();
+    if (!user) {
+      showToast('Please login to use wishlist', 'error');
+      router.push('/login');
+      return;
+    }
+
+    setWishlistLoading(true);
+    try {
+      if (alreadyInWishlist) {
+        const item = wishlistItems.find(i => i.product_id === product.id);
+        if (item) {
+          await removeFromWishlist(item.id);
+          notifyWishlistChange();
+          showToast('Removed from wishlist', 'success');
+        }
+      } else {
+        await addToWishlist(user.id, product.id, {
+          name: product.name,
+          price: product.price,
+          originalPrice: product.originalPrice,
+          category: product.category,
+          image: product.image,
+          rating: Number(product.rating),
+          reviews: product.reviews,
+        });
+        notifyWishlistChange();
+        showToast('Added to wishlist', 'success');
+      }
+    } catch (error) {
+      console.error('Wishlist error:', error);
+      showToast('Action failed', 'error');
+    } finally {
+      setWishlistLoading(false);
+    }
+  };
+
+  const handleAddToCart = async () => {
+    const user = getStoredUser();
+    if (!user) {
+      alert('Please login to add products to cart');
+      router.push('/login');
+      return;
+    }
+
+    if (alreadyInCart) {
+      router.push('/cart');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await addToCart(user.id, product.id, 1, {
+        name: product.name,
+        price: product.price,
+        originalPrice: product.originalPrice,
+        category: product.category,
+        image: product.image,
+        rating: Number(product.rating),
+        reviews: product.reviews,
+        isNew: product.isNew,
+        discount: product.discount,
+      });
+      if (res.success) {
+        notifyCartChange();
+        showToast('Item add successfully', 'success');
+      } else {
+        showToast(res.message || 'Failed to add item to cart', 'error');
+      }
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+      showToast('Something went wrong. Please try again.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-xl transition-all duration-500 flex flex-col h-full">
       {/* Image Container */}
@@ -46,15 +131,27 @@ const ProductCard = ({ product }: ProductCardProps) => {
         </div>
 
         {/* Wishlist Button */}
-        <button className="absolute top-3 right-3 p-2 bg-white/80 backdrop-blur-sm rounded-full text-gray-900 opacity-0 group-hover:opacity-100 transition-all duration-300 hover:bg-white hover:text-red-500 shadow-sm z-10">
-          <Heart className="w-4 h-4" />
+        <button 
+          onClick={handleWishlistToggle}
+          disabled={wishlistLoading}
+          className={`absolute top-3 right-3 p-2 rounded-full transition-all duration-300 shadow-sm z-10 ${
+            alreadyInWishlist 
+              ? 'bg-red-500 text-white opacity-100' 
+              : 'bg-white/80 backdrop-blur-sm text-gray-900 opacity-0 group-hover:opacity-100 hover:bg-white hover:text-red-500'
+          }`}
+        >
+          <Heart className={`w-4 h-4 ${alreadyInWishlist ? 'fill-current' : ''}`} />
         </button>
 
         {/* Quick Add Button */}
         <div className="absolute bottom-0 left-0 right-0 p-4 translate-y-full group-hover:translate-y-0 transition-transform duration-300 z-10">
-          <button className="w-full bg-black text-white py-2.5 rounded-full text-sm font-semibold flex items-center justify-center gap-2 hover:bg-gray-900 transition-colors shadow-lg">
+          <button 
+            onClick={handleAddToCart}
+            disabled={loading}
+            className={`w-full ${alreadyInCart ? 'bg-orange-600 hover:bg-orange-700' : 'bg-black hover:bg-gray-900'} text-white py-2.5 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg disabled:opacity-50`}
+          >
             <ShoppingCart className="w-4 h-4" />
-            Add to Cart
+            {loading ? 'Adding...' : alreadyInCart ? 'Go to Cart' : 'Add to Cart'}
           </button>
         </div>
       </div>

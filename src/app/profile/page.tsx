@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, Check, Mail, Phone, User as UserIcon, LogOut, ChevronLeft, Calendar } from "lucide-react";
+import { Pencil, X, Check, Mail, Phone, User as UserIcon, LogOut, ChevronLeft } from "lucide-react";
 import { clearAuth, getStoredUser, updateStoredUser } from "@/lib/auth";
 import { getProfile, updateProfile, type Profile } from "@/lib/api";
 
