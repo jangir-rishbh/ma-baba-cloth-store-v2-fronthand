@@ -20,8 +20,8 @@ const ProductCard = ({ product }: ProductCardProps) => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const router = useRouter();
   const { showToast } = useToast();
-  const { isInCart } = useCart();
-  const { isInWishlist, wishlistItems } = useWishlist();
+  const { isInCart, refreshCart } = useCart();
+  const { isInWishlist, wishlistItems, refreshWishlist } = useWishlist();
 
   const alreadyInCart = isInCart(product.id);
   const alreadyInWishlist = isInWishlist(product.id);
@@ -42,6 +42,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
         if (item) {
           await removeFromWishlist(item.id);
           notifyWishlistChange();
+          await refreshWishlist();
           showToast('Removed from wishlist', 'success');
         }
       } else {
@@ -55,6 +56,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
           reviews: product.reviews,
         });
         notifyWishlistChange();
+        await refreshWishlist();
         showToast('Added to wishlist', 'success');
       }
     } catch (error) {
@@ -93,6 +95,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
       });
       if (res.success) {
         notifyCartChange();
+        await refreshCart();
         showToast('Item add successfully', 'success');
       } else {
         showToast(res.message || 'Failed to add item to cart', 'error');
