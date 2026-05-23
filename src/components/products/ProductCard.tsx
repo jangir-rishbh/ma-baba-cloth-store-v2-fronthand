@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Heart, ShoppingCart, Star } from 'lucide-react';
 import { Product } from '@/types/product';
 import { addToCart, addToWishlist, removeFromWishlist } from '@/lib/api';
@@ -28,6 +29,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
 
   const handleWishlistToggle = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    e.preventDefault();
     const user = getStoredUser();
     if (!user) {
       showToast('Please login to use wishlist', 'error');
@@ -67,7 +69,9 @@ const ProductCard = ({ product }: ProductCardProps) => {
     }
   };
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
     const user = getStoredUser();
     if (!user) {
       alert('Please login to add products to cart');
@@ -112,17 +116,19 @@ const ProductCard = ({ product }: ProductCardProps) => {
     <div className="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-xl transition-all duration-500 flex flex-col h-full">
       {/* Image Container */}
       <div className="relative aspect-[3/4] overflow-hidden bg-gray-100">
-        <Image
-          src={product.image}
-          alt={product.name}
-          fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-          priority
-          className="object-cover group-hover:scale-110 transition-transform duration-700"
-        />
+        <Link href={`/product/${product.id}`} className="absolute inset-0 z-0">
+          <Image
+            src={product.image}
+            alt={product.name}
+            fill
+            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+            priority
+            className="object-cover group-hover:scale-110 transition-transform duration-700"
+          />
+        </Link>
         
         {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-2">
+        <div className="absolute top-3 left-3 flex flex-col gap-2 pointer-events-none">
           {product.isNew && (
             <span className="bg-black text-white text-[10px] font-bold px-2 py-1 uppercase tracking-wider rounded-sm">
               New
@@ -168,7 +174,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
             {[...Array(5)].map((_, i) => (
               <Star 
                 key={i} 
-                className={`w-3 h-3 fill-current ${i < Math.floor(product.rating) ? 'text-yellow-400' : 'text-gray-200'}`} 
+                className={`w-3 h-3 fill-current ${i < Math.floor(Number(product.rating)) ? 'text-yellow-400' : 'text-gray-200'}`} 
               />
             ))}
           </div>
@@ -179,9 +185,11 @@ const ProductCard = ({ product }: ProductCardProps) => {
           {product.category}
         </p>
         
-        <h3 className="text-sm font-bold text-gray-900 mb-2 line-clamp-1 group-hover:text-orange-600 transition-colors">
-          {product.name}
-        </h3>
+        <Link href={`/product/${product.id}`}>
+          <h3 className="text-sm font-bold text-gray-900 mb-2 line-clamp-1 group-hover:text-orange-600 transition-colors">
+            {product.name}
+          </h3>
+        </Link>
 
         <div className="mt-auto flex items-center gap-2">
           <span className="text-base font-black text-gray-900">₹{product.price}</span>

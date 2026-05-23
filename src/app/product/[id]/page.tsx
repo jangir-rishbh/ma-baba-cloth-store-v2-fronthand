@@ -1,5 +1,6 @@
 import { dummyProducts } from "@/data/products";
 import { notFound } from "next/navigation";
+import ProductDetails from "@/components/products/ProductDetails";
 
 export default async function ProductPage({
   params,
@@ -13,13 +14,11 @@ export default async function ProductPage({
     notFound();
   }
 
-  return (
-    <div className="min-h-screen bg-gray-50 px-4 py-12 md:px-8">
-      <div className="container mx-auto">
-        <h1 className="text-3xl font-black text-gray-900">{product.name}</h1>
-        <p className="mt-2 text-orange-600">{product.category}</p>
-        <p className="mt-4 text-2xl font-black">₹{product.price}</p>
-      </div>
-    </div>
-  );
+  // Convert dummy product rating from string to number if necessary (types check)
+  const productWithNumericRating = {
+    ...product,
+    rating: Number(product.rating)
+  };
+
+  return <ProductDetails product={productWithNumericRating} />;
 }
