@@ -1,8 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Star, ShoppingBag, Zap, Heart, Share2, ChevronRight, Minus, Plus, ShieldCheck, RotateCcw, Truck } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Star, ShoppingBag, Zap, Heart, Share2, ChevronRight, Minus, Plus, ShieldCheck, RotateCcw, Truck, ArrowLeft } from 'lucide-react';
 import { Product } from '@/types/product';
+import { addToCart } from '@/lib/api';
+import { getStoredUser, notifyCartChange } from '@/lib/auth';
+import { useToast } from '@/components/ui/ToastProvider';
+import { useCart } from '@/components/providers/CartProvider';
 
 interface ProductDetailsProps {
   product: Product;
@@ -13,6 +19,67 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
   const [selectedColor, setSelectedColor] = useState<string>('Default');
   const [quantity, setQuantity] = useState<number>(1);
   const [mainImage, setMainImage] = useState<string>(product.image);
+
+  const { showToast } = useToast();
+  const { isInCart, refreshCart } = useCart();
+  const router = useRouter();
+  const alreadyInCart = isInCart(product.id);
+
+  const handleAddToCart = async () => {
+    const user = getStoredUser();
+    if (!user) {
+      showToast('Please login to continue', 'error');
+      router.push('/login');
+      return;
+    }
+
+    if (alreadyInCart) {
+      router.push('/cart');
+      return;
+    }
+
+    try {
+      const res = await addToCart(user.id, product.id, quantity, {
+        name: product.name,
+        price: product.price,
+        image: product.image,
+        category: product.category,
+        rating: Number(product.rating),
+        reviews: product.reviews,
+      });
+      if (res.success) {
+        notifyCartChange();
+        await refreshCart();
+        showToast('Added to bag', 'success');
+      } else {
+        showToast('Failed to add to bag', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      showToast('Something went wrong', 'error');
+    }
+  };
+
+  const handleBuyNow = async () => {
+    const user = getStoredUser();
+    if (!user) {
+      showToast('Please login to continue', 'error');
+      router.push('/login');
+      return;
+    }
+
+    const query = new URLSearchParams({
+      id: product.id.toString(),
+      name: product.name,
+      price: product.price.toString(),
+      image: product.image,
+      quantity: quantity.toString(),
+      size: selectedSize,
+      color: selectedColor
+    }).toString();
+
+    router.push(`/checkout?${query}`);
+  };
 
   // Mock data for extra details
   const sizes = ['S', 'M', 'L', 'XL', 'XXL'];
@@ -44,15 +111,23 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
     <div className="bg-white min-h-screen">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Breadcrumbs */}
-        <nav className="flex mb-8 text-sm text-gray-500 font-medium">
-          <ol className="flex items-center space-x-2">
-            <li><a href="/" className="hover:text-black">Home</a></li>
-            <ChevronRight size={14} />
-            <li><a href={`/category/${product.category.toLowerCase().replace(' ', '-')}`} className="hover:text-black">{product.category}</a></li>
-            <ChevronRight size={14} />
-            <li className="text-black truncate max-w-[150px] sm:max-w-none">{product.name}</li>
-          </ol>
-        </nav>
+        <div className="flex items-center gap-4 mb-8">
+          <button 
+            onClick={() => window.history.back()}
+            className="flex items-center text-sm font-bold text-gray-500 hover:text-black transition-colors"
+          >
+            <ArrowLeft size={16} className="mr-1" /> Back
+          </button>
+          <nav className="text-sm text-gray-500 font-medium">
+            <ol className="flex items-center space-x-2">
+              <li><Link href="/" className="hover:text-black">Home</Link></li>
+              <ChevronRight size={14} />
+              <li><Link href={`/category/${product.category.toLowerCase().replace(' ', '-')}`} className="hover:text-black">{product.category}</Link></li>
+              <ChevronRight size={14} />
+              <li className="text-black truncate max-w-[150px] sm:max-w-none">{product.name}</li>
+            </ol>
+          </nav>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           {/* Left Column: Image Section */}
@@ -112,7 +187,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
               </div>
 
               <div className="flex items-baseline space-x-3">
-                <span className="text-3xl font-black">₹{product.price}</span>
+                <span className="text-3xl font-black text-gray-900">₹{product.price}</span>
                 {product.originalPrice && (
                   <>
                     <span className="text-xl text-gray-400 line-through">₹{product.originalPrice}</span>
@@ -173,30 +248,40 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
             {/* Quantity Selector */}
             <div className="py-6 border-b">
               <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 mb-4">Quantity</h3>
-              <div className="flex items-center space-x-4 w-fit border rounded-full px-2 py-1">
+              <div className="flex items-center space-x-4 w-fit border border-gray-300 rounded-full px-2 py-1">
                 <button 
                   onClick={() => handleQuantityChange('dec')}
-                  className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                  className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-900"
                 >
-                  <Minus size={18} />
+                  <Minus size={18} strokeWidth={2.5} />
                 </button>
-                <span className="w-8 text-center font-bold text-lg">{quantity}</span>
+                <span className="w-8 text-center font-bold text-lg text-gray-900">{quantity}</span>
                 <button 
                   onClick={() => handleQuantityChange('inc')}
-                  className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+                  className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-900"
                 >
-                  <Plus size={18} />
+                  <Plus size={18} strokeWidth={2.5} />
                 </button>
               </div>
             </div>
 
             {/* CTA Buttons */}
             <div className="py-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <button className="flex items-center justify-center space-x-2 bg-pink-600 text-white h-14 rounded-lg font-bold text-lg hover:bg-pink-700 transition-colors shadow-lg shadow-pink-100">
+              <button 
+                onClick={handleAddToCart}
+                className={`flex items-center justify-center space-x-2 h-14 rounded-lg font-bold text-lg transition-colors shadow-lg ${
+                  alreadyInCart 
+                    ? 'bg-orange-600 hover:bg-orange-700 text-white' 
+                    : 'bg-pink-600 text-white hover:bg-pink-700 shadow-pink-100'
+                }`}
+              >
                 <ShoppingBag size={20} />
-                <span>ADD TO BAG</span>
+                <span>{alreadyInCart ? 'GO TO CART' : 'ADD TO BAG'}</span>
               </button>
-              <button className="flex items-center justify-center space-x-2 border-2 border-gray-900 bg-white text-gray-900 h-14 rounded-lg font-bold text-lg hover:bg-gray-50 transition-colors">
+              <button 
+                onClick={handleBuyNow}
+                className="flex items-center justify-center space-x-2 border-2 border-gray-900 bg-white text-gray-900 h-14 rounded-lg font-bold text-lg hover:bg-gray-50 transition-colors"
+              >
                 <Zap size={20} className="fill-current" />
                 <span>BUY NOW</span>
               </button>
@@ -224,7 +309,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
               <p className="text-gray-600 leading-relaxed">
                 Experience ultimate comfort and style with this premium {product.category.toLowerCase()}. 
                 Crafted from high-quality materials, this piece offers a perfect blend of durability and elegance. 
-                Whether you're heading to a casual outing or a formal event, this {product.name} is designed to make a statement.
+                Whether you&apos;re heading to a casual outing or a formal event, this {product.name} is designed to make a statement.
               </p>
               <ul className="list-disc pl-5 space-y-2 text-gray-600">
                 <li>Material: 100% Premium Cotton</li>

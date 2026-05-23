@@ -1,8 +1,11 @@
+'use client';
+
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/layout/Header";
 import AppProviders from "@/components/providers/AppProviders";
+import { usePathname } from "next/navigation";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,11 +16,6 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
-
-export const metadata: Metadata = {
-  title: "Ma Baba Cloth Store",
-  description: "Traditional and modern clothing for all occasions",
-};
 
 export default function RootLayout({
   children,
@@ -31,12 +29,23 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-gray-50">
         <AppProviders>
-          <Header />
-          <main className="flex-grow">
-            {children}
-          </main>
+          <LayoutContent>{children}</LayoutContent>
         </AppProviders>
       </body>
     </html>
+  );
+}
+
+function LayoutContent({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isCheckout = pathname === '/checkout';
+
+  return (
+    <>
+      {!isCheckout && <Header />}
+      <main className="flex-grow">
+        {children}
+      </main>
+    </>
   );
 }
