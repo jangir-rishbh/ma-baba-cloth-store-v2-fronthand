@@ -61,6 +61,11 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
   };
 
   const handleBuyNow = async () => {
+    if (!selectedSize) {
+      showToast('Please select a size', 'error');
+      return;
+    }
+
     const user = getStoredUser();
     if (!user) {
       showToast('Please login to continue', 'error');
