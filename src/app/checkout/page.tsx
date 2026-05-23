@@ -37,6 +37,14 @@ const itemVariants = {
 };
 
 export default function CheckoutPage() {
+  return (
+    <React.Suspense fallback={<div>Loading...</div>}>
+      <CheckoutContent />
+    </React.Suspense>
+  );
+}
+
+function CheckoutContent() {
   const { cartItems } = useCart();
   const searchParams = useSearchParams();
   const [directOrder, setDirectOrder] = useState<any>(null);
