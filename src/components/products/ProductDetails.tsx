@@ -48,7 +48,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
           <ol className="flex items-center space-x-2">
             <li><a href="/" className="hover:text-black">Home</a></li>
             <ChevronRight size={14} />
-            <li><a href="/category" className="hover:text-black">{product.category}</a></li>
+            <li><a href={`/category/${product.category.toLowerCase().replace(' ', '-')}`} className="hover:text-black">{product.category}</a></li>
             <ChevronRight size={14} />
             <li className="text-black truncate max-w-[150px] sm:max-w-none">{product.name}</li>
           </ol>

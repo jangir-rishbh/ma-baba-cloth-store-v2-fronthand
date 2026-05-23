@@ -35,7 +35,8 @@ const Header = () => {
   useEffect(() => {
     const sync = () => {
       setIsLoggedIn(!!getStoredUser());
-      fetchCartCount();
+      // Removed fetchCartCount() from here to speed up initial load/login
+      // Cart will load only when entering cart page or when items are added/removed
     };
 
     sync();

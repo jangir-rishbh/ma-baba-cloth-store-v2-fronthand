@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -22,8 +22,33 @@ export default function WishlistPage() {
   const router = useRouter();
   const { wishlistItems, refreshWishlist, loading } = useWishlist();
   const [addingId, setAddingId] = useState<number | null>(null);
+  const [visibleCount, setVisibleCount] = useState(10);
   const user = getStoredUser();
   const isLoggedIn = Boolean(user);
+
+  // Load wishlist only when we enter this page
+  useEffect(() => {
+    if (isLoggedIn) {
+      refreshWishlist();
+    }
+  }, [isLoggedIn, refreshWishlist]);
+
+  // Scroll logic for lazy loading
+  useEffect(() => {
+    const handleScroll = () => {
+      if (
+        window.innerHeight + document.documentElement.scrollTop >=
+        document.documentElement.offsetHeight - 500
+      ) {
+        setVisibleCount((prev) => prev + 5);
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  const visibleItems = wishlistItems.slice(0, visibleCount);
 
   const handleRemove = async (id: number) => {
     try {
@@ -166,7 +191,7 @@ export default function WishlistPage() {
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {wishlistItems.map((item) => (
+            {visibleItems.map((item) => (
               <WishlistItemCard
                 key={item.id}
                 item={item}
@@ -175,6 +200,13 @@ export default function WishlistPage() {
                 addingToCart={addingId === item.id}
               />
             ))}
+
+            {visibleCount < wishlistItems.length && (
+              <div className="py-8 text-center">
+                <div className="inline-block w-8 h-8 border-4 border-gray-100 border-t-orange-600 rounded-full animate-spin"></div>
+                <p className="text-gray-400 text-sm mt-2 font-medium">Loading more items...</p>
+              </div>
+            )}
           </div>
         )}
       </div>

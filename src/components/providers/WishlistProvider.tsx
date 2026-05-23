@@ -46,10 +46,21 @@ export const WishlistProvider = ({ children }: { children: React.ReactNode }) =>
   }, []);
 
   useEffect(() => {
-    refreshWishlist();
+    // We don't call refreshWishlist() here anymore to speed up initial load.
+    // It will be called by pages that actually need the data (like Wishlist page)
+    // or when a change event occurs.
 
     const handleWishlistChange = () => refreshWishlist();
-    const handleAuthChange = () => refreshWishlist();
+    const handleAuthChange = () => {
+      // Clear wishlist on auth change if user is gone, or we can leave it to the page to refresh
+      const user = getStoredUser();
+      if (!user) {
+        setWishlistItems([]);
+        setLoading(false);
+      } else {
+        // If logged in, we still don't fetch automatically here to keep it fast
+      }
+    };
 
     window.addEventListener("wishlist-change", handleWishlistChange);
     window.addEventListener("auth-change", handleAuthChange);

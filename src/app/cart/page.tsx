@@ -79,6 +79,24 @@ export default function CartPage() {
   const shipping = 0; // Free shipping
   const total = subtotal + shipping;
 
+  const [visibleCount, setVisibleCount] = useState(10);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (
+        window.innerHeight + document.documentElement.scrollTop >=
+        document.documentElement.offsetHeight - 500
+      ) {
+        setVisibleCount((prev) => prev + 5);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const visibleItems = cartItems.slice(0, visibleCount);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#fcfcfc] flex items-center justify-center">
@@ -166,7 +184,7 @@ export default function CartPage() {
             {/* Cart Items List */}
             <div className="lg:col-span-8 flex flex-col gap-6">
               <div className="flex flex-col gap-3">
-                {cartItems.map((item) => (
+                {visibleItems.map((item) => (
                   <CartItemCard
                     key={item.id}
                     item={item}
@@ -174,6 +192,13 @@ export default function CartPage() {
                     onUpdateQuantity={handleUpdateQuantity}
                   />
                 ))}
+                
+                {visibleCount < cartItems.length && (
+                  <div className="py-8 text-center">
+                    <div className="inline-block w-8 h-8 border-4 border-gray-100 border-t-orange-600 rounded-full animate-spin"></div>
+                    <p className="text-gray-400 text-sm mt-2 font-medium">Loading more items...</p>
+                  </div>
+                )}
               </div>
 
               {/* Secure Payment Badge */}

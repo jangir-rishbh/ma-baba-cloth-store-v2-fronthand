@@ -1,6 +1,7 @@
 import ProductCard from "@/components/products/ProductCard";
 import { dummyProducts } from "@/data/products";
 import { notFound } from "next/navigation";
+import { NAV_CATEGORIES } from "@/constants/categories";
 
 export default async function CategoryPage({
   params,
@@ -9,11 +10,12 @@ export default async function CategoryPage({
 }) {
   const { slug } = await params;
   
-  // Format slug to match our category data (e.g., 'men' -> 'Men')
-  const category = slug.charAt(0).toUpperCase() + slug.slice(1).replace('-', ' ');
-  const validCategories = ['Men', 'Women', 'Kids', 'Footwear', 'Accessories'];
+  // Find matching category from NAV_CATEGORIES
+  const category = NAV_CATEGORIES.find(
+    cat => cat.toLowerCase().replace(' ', '-') === slug
+  );
   
-  if (!validCategories.includes(category)) {
+  if (!category) {
     notFound();
   }
 
