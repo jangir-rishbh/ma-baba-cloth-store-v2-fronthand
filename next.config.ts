@@ -17,6 +17,15 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'images.unsplash.com',
       },
+      {
+        protocol: 'https',
+        hostname: 'singlecolorimage.com',
+      },
+      // Admin may paste any HTTPS image URL for variant/product images
+      {
+        protocol: 'https',
+        hostname: '**',
+      },
     ],
   },
 };

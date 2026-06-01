@@ -72,23 +72,12 @@ export default function WishlistPage() {
       item.product ??
       (item.product_data && typeof item.product_data === "object"
         ? {
-            name: String(item.product_data.name ?? ""),
-            price: Number(item.product_data.price ?? 0),
-            originalPrice:
-              item.product_data.originalPrice != null
-                ? Number(item.product_data.originalPrice)
-                : item.product_data.original_price != null
-                  ? Number(item.product_data.original_price)
-                  : undefined,
-            category: String(item.product_data.category ?? ""),
-            image: String(item.product_data.image ?? ""),
-            rating: Number(item.product_data.rating ?? 0),
-            reviews: Number(item.product_data.reviews ?? 0),
-            isNew: Boolean(item.product_data.isNew ?? item.product_data.is_new),
-            discount:
-              item.product_data.discount != null
-                ? Number(item.product_data.discount)
-                : undefined,
+            name: String((item.product_data as any).name ?? ""),
+            price: Number((item.product_data as any).price ?? 0),
+            categoryId: Number((item.product_data as any).categoryId ?? 0),
+            image: String((item.product_data as any).image ?? ""),
+            rating: Number((item.product_data as any).rating ?? 0),
+            isNew: Boolean((item.product_data as any).isNew ?? (item.product_data as any).is_new),
           }
         : null);
 
@@ -96,7 +85,7 @@ export default function WishlistPage() {
 
     setAddingId(item.id);
     try {
-      const res = await addToCart(user.id, item.product_id, 1, product);
+      const res = await addToCart(user.id, 1, item.variant_id || item.product_id, product as any);
       if (res.success) {
         notifyCartChange();
       }

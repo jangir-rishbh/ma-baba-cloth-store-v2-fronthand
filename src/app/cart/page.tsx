@@ -23,7 +23,7 @@ export default function CartPage() {
   const [loading, setLoading] = useState(true);
   const [visibleCount, setVisibleCount] = useState(10);
 
-  const fetchCart = async (userId: string) => {
+  const fetchCart = async (userId: number) => {
     try {
       const res = await getCart(userId);
       if (res.success && res.data) {

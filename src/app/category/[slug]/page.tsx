@@ -1,7 +1,7 @@
 import ProductCard from "@/components/products/ProductCard";
-import { dummyProducts } from "@/data/products";
 import { notFound } from "next/navigation";
 import { NAV_CATEGORIES } from "@/constants/categories";
+import { fetchProductsServer } from "@/lib/products";
 
 export default async function CategoryPage({
   params,
@@ -9,33 +9,38 @@ export default async function CategoryPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  
-  // Find matching category from NAV_CATEGORIES
-  const category = NAV_CATEGORIES.find(
-    cat => cat.toLowerCase().replace(' ', '-') === slug
-  );
-  
+
+  const CATEGORY_SLUGS: Record<string, { id: number; name: string }> = {
+    "men": { id: 1, name: "Men" },
+    "women": { id: 2, name: "Women" },
+    "kids": { id: 3, name: "Kids" },
+    "footwear": { id: 4, name: "Footwear" },
+    "accessories": { id: 5, name: "Accessories" },
+  };
+
+  const category = CATEGORY_SLUGS[slug.toLowerCase()];
+
   if (!category) {
     notFound();
   }
 
-  const categoryProducts = dummyProducts.filter(p => p.category === category);
+  const categoryProducts = await fetchProductsServer(category.id);
 
   return (
     <div className="py-12 px-4 md:px-8 bg-gray-50 min-h-screen">
       <div className="container mx-auto">
         <div className="mb-12">
           <h1 className="text-4xl font-black text-gray-900 tracking-tight uppercase">
-            {category} <span className="text-orange-600">Collection</span>
+            {category.name} <span className="text-orange-600">Collection</span>
           </h1>
           <p className="text-gray-500 mt-2 font-medium tracking-wide">
-            Browse our premium selection of {category.toLowerCase()} wear.
+            Browse our premium selection of {category.name.toLowerCase()} wear.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {categoryProducts.map((product) => (
-            <ProductCard key={product.id} product={product as any} />
+            <ProductCard key={product.id} product={product} />
           ))}
         </div>
       </div>

@@ -1,34 +1,40 @@
 export type OrderProduct = {
   productId: number;
-  title: string;
-  image: string;
-  price: number;
-  selectedSize: string;
-  selectedColor: string;
+  variantId: number;
   quantity: number;
+  priceAtPurchase: number;
+  // Metadata / UI helpers
+  title?: string;
+  name?: string;
+  image?: string;
+  selectedSize?: string;
+  selectedColor?: string;
 };
 
 export type OrderAddress = {
-  fullName: string;
-  phone: string;
-  address: string;
+  id: number;
+  userId: number;
+  addressLine1: string;
+  addressLine2?: string;
   city: string;
   state: string;
   pincode: string;
+  country: string;
 };
 
 export type Order = {
-  id: string;
-  userId: string;
-  products: OrderProduct[];
-  address: OrderAddress;
+  id: number;
+  userId: number;
+  addressId: number;
   paymentMethod: string;
   paymentStatus: string;
   orderStatus: string;
-  totalAmount: string;
+  totalAmount: number;
   razorpayOrderId?: string | null;
   razorpayPaymentId?: string | null;
   createdAt: string;
+  // Optional relations
+  products?: OrderProduct[];
 };
 
 export type PaymentMethod = "cod" | "razorpay";

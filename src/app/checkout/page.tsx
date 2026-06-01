@@ -46,6 +46,7 @@ const itemVariants = {
 
 type CheckoutLineItem = {
   productId: number;
+  variantId?: number;
   title: string;
   image: string;
   price: number;
@@ -135,12 +136,14 @@ function CheckoutContent() {
   useEffect(() => {
     const productId = searchParams.get('id');
     if (productId) {
+      const img = searchParams.get('image');
       setDirectOrder([
         {
           productId: parseInt(productId, 10),
+          variantId: searchParams.get('variantId') ? parseInt(searchParams.get('variantId')!, 10) : undefined,
           title: searchParams.get('name') || 'Product',
           price: parseFloat(searchParams.get('price') || '0'),
-          image: searchParams.get('image') || '',
+          image: img && img !== 'null' ? img : '',
           quantity: parseInt(searchParams.get('quantity') || '1', 10),
           selectedSize: searchParams.get('size') || 'N/A',
           selectedColor: searchParams.get('color') || 'Default',
@@ -156,6 +159,7 @@ function CheckoutContent() {
       const data = item.product_data as Record<string, unknown> | null | undefined;
       return {
         productId: item.product_id,
+        variantId: item.variant_id || (data?.variantId as number),
         title: p?.name || (data?.name as string) || 'Product',
         image: p?.image || (data?.image as string) || '',
         price: Number(p?.price ?? data?.price ?? 0),
@@ -177,21 +181,26 @@ function CheckoutContent() {
   const discount = subtotal > 0 ? 150 : 0;
   const total = Math.max(0, subtotal + shipping - discount);
 
-  const addressPayload = useCallback((): OrderAddress => ({
-    fullName: formData.fullName.trim(),
-    phone: formData.phone.trim(),
-    address: formData.address.trim(),
-    city: formData.city.trim(),
-    state: formData.state.trim(),
-    pincode: formData.pincode.trim(),
-  }), [formData]);
+  const addressPayload = useCallback((): OrderAddress => {
+    const user = getStoredUser();
+    return {
+      id: 0, // Backend will generate this or we'll fetch existing
+      userId: user?.id || 0,
+      addressLine1: formData.address.trim(),
+      city: formData.city.trim(),
+      state: formData.state.trim(),
+      pincode: formData.pincode.trim(),
+      country: 'India',
+    };
+  }, [formData]);
 
   const productsPayload = useCallback((): OrderProduct[] =>
     checkoutItems.map((item) => ({
       productId: item.productId,
+      variantId: item.variantId || 0,
       title: item.title,
       image: item.image,
-      price: item.price,
+      priceAtPurchase: item.price,
       selectedSize: item.selectedSize,
       selectedColor: item.selectedColor,
       quantity: item.quantity,
@@ -238,7 +247,7 @@ function CheckoutContent() {
       address: addressPayload(),
       paymentMethod: opts.paymentMethod,
       paymentStatus: opts.paymentStatus,
-      orderStatus: 'placed',
+      orderStatus: 'pending',
       totalAmount: total,
       razorpayOrderId: opts.razorpayOrderId,
       razorpayPaymentId: opts.razorpayPaymentId,
@@ -535,7 +544,11 @@ function CheckoutContent() {
                             fill
                             className="object-cover group-hover:scale-110 transition-transform duration-500"
                           />
-                        ) : null}
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-gray-100 text-[10px] text-gray-400">
+                            No Image
+                          </div>
+                        )}
                       </div>
                       <div className="flex-grow min-w-0">
                         <h3 className="font-bold text-sm line-clamp-1 text-gray-900">{item.title}</h3>

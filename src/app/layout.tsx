@@ -38,12 +38,12 @@ export default function RootLayout({
 
 function LayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isCheckout = pathname === '/checkout';
+  const hideStoreHeader = pathname === '/checkout' || pathname.startsWith('/admin');
 
   return (
     <>
-      {!isCheckout && <Header />}
-      <main className="flex-grow">
+      {!hideStoreHeader && <Header />}
+      <main className={hideStoreHeader ? "h-screen overflow-hidden" : "flex-grow"}>
         {children}
       </main>
     </>

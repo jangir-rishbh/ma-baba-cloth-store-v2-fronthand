@@ -1,4 +1,5 @@
 import { Product } from "@/types/product";
+import { ProductVariant } from "@/types/productVariant";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
 
@@ -25,26 +26,26 @@ export type AuthSession = {
 };
 
 export type Profile = {
-  id: string;
+  id: number;
   full_name: string;
   email: string;
   phone?: string | null;
   gender?: string | null;
   dob?: string | null;
-  profile_image?: string | null;
   created_at?: string;
-  updated_at?: string;
 };
 
 export type AuthUser = Profile;
 
 export type CartItem = {
   id: number;
-  user_id: string;
+  user_id: number;
   product_id: number;
+  variant_id: number;
   quantity?: number;
   created_at: string;
   product?: Product;
+  variant?: ProductVariant;
   product_data?: Record<string, unknown> | null;
 };
 
@@ -82,7 +83,6 @@ export async function signup(payload: {
   password: string;
   gender?: string;
   dob?: string;
-  profileImage?: string;
 }) {
   return request<{ user: AuthUser; session: AuthSession | null }>("/auth/signup", {
     method: "POST",
@@ -126,21 +126,21 @@ export async function updateProfile(
   });
 }
 
-export async function getCart(userId: string) {
+export async function getCart(userId: number) {
   return request<CartItem[]>(`/cart/${userId}`, {
     method: "GET",
   });
 }
 
 export async function addToCart(
-  userId: string,
-  productId: number,
+  userId: number,
   quantity: number = 1,
-  product?: Pick<Product, "name" | "price" | "category" | "image" | "originalPrice" | "rating" | "reviews" | "isNew" | "discount">
+  variantId: number,
+  product?: Pick<Product, "name" | "price" | "categoryId" | "image" | "rating" | "isNew">
 ) {
   return request<CartItem>("/cart", {
     method: "POST",
-    body: JSON.stringify({ userId, productId, quantity, product }),
+    body: JSON.stringify({ userId, variantId, quantity, product }),
   });
 }
 
@@ -157,13 +157,13 @@ export async function removeFromCart(cartItemId: number) {
   });
 }
 
-export async function getWishlist(userId: string) {
+export async function getWishlist(userId: number) {
   return request<CartItem[]>(`/wishlist/${userId}`, {
     method: "GET",
   });
 }
 
-export async function addToWishlist(userId: string, productId: number, product?: any) {
+export async function addToWishlist(userId: number, productId: number, product?: any) {
   return request<CartItem>("/wishlist", {
     method: "POST",
     body: JSON.stringify({ userId, productId, product }),

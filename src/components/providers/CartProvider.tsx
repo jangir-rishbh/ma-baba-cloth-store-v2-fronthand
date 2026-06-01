@@ -65,8 +65,8 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, [refreshCart]);
 
-  const isInCart = (productId: number) => {
-    return cartItems.some((item) => item.product_id === productId);
+  const isInCart = (variantId: number) => {
+    return cartItems.some((item) => item.variant_id === variantId);
   };
 
   return (

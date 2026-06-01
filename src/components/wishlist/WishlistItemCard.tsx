@@ -27,18 +27,12 @@ function getProduct(item: CartItem): Product | null {
     id: item.product_id,
     name: String(d.name ?? "Product"),
     price: Number(d.price ?? 0),
-    originalPrice:
-      d.originalPrice != null
-        ? Number(d.originalPrice)
-        : d.original_price != null
-          ? Number(d.original_price)
-          : undefined,
-    category: String(d.category ?? ""),
+    stock: Number(d.stock ?? 0),
+    categoryId: Number(d.categoryId ?? 0),
     image: String(d.image ?? ""),
     rating: Number(d.rating ?? 0),
-    reviews: Number(d.reviews ?? 0),
     isNew: Boolean(d.isNew ?? d.is_new),
-    discount: d.discount != null ? Number(d.discount) : undefined,
+    isVariableProduct: Boolean(d.isVariableProduct ?? d.is_variable_product),
   };
 }
 
@@ -52,7 +46,15 @@ export default function WishlistItemCard({
   const { isInCart } = useCart();
   const product = getProduct(item);
   const rating = product?.rating ? Number(product.rating) : 0;
-  const alreadyInCart = isInCart(item.product_id);
+  const alreadyInCart = isInCart(item.variant_id ?? item.product_id);
+
+  const CATEGORY_MAP: Record<number, string> = {
+    1: "Men",
+    2: "Women",
+    3: "Kids",
+    4: "Footwear",
+    5: "Accessories",
+  };
 
   return (
     <div className="group flex gap-3 rounded-xl border border-gray-100 bg-white p-3 transition-all duration-300 hover:shadow-md sm:gap-4 sm:p-4">
@@ -73,11 +75,6 @@ export default function WishlistItemCard({
             No image
           </div>
         )}
-        {product?.discount ? (
-          <span className="absolute left-1.5 top-1.5 rounded-sm bg-red-600 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider text-white">
-            -{product.discount}%
-          </span>
-        ) : null}
       </Link>
 
       <div className="flex min-w-0 flex-1 flex-col justify-between">
@@ -95,11 +92,10 @@ export default function WishlistItemCard({
                     />
                   ))}
                 </div>
-                <span className="text-[9px] text-gray-400">({product.reviews ?? 0})</span>
               </div>
             )}
             <p className="mb-0.5 text-[10px] font-bold uppercase tracking-widest text-orange-600">
-              {product?.category}
+              {product?.categoryId ? CATEGORY_MAP[product.categoryId] : ""}
             </p>
             <Link
               href={`/product/${item.product_id}`}
@@ -109,11 +105,6 @@ export default function WishlistItemCard({
             </Link>
             <div className="mt-1 flex items-center gap-2">
               <span className="text-sm font-black text-gray-900">₹{product?.price ?? "—"}</span>
-              {product?.originalPrice != null && (
-                <span className="text-[10px] text-gray-400 line-through">
-                  ₹{product.originalPrice}
-                </span>
-              )}
             </div>
           </div>
           <button

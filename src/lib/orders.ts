@@ -24,7 +24,7 @@ async function parseJson<T>(res: Response): Promise<T> {
 }
 
 export type CreateOrderPayload = {
-  userId: string;
+  userId: number;
   products: OrderProduct[];
   address: OrderAddress;
   paymentMethod: "cod" | "razorpay";
@@ -48,8 +48,8 @@ export async function createOrder(payload: CreateOrderPayload) {
   return body.data as Order;
 }
 
-export async function getMyOrders(userId: string) {
-  const res = await fetch(apiUrl(`/orders/my-orders?userId=${encodeURIComponent(userId)}`), {
+export async function getMyOrders(userId: number) {
+  const res = await fetch(apiUrl(`/orders/my-orders?userId=${encodeURIComponent(userId.toString())}`), {
     method: "GET",
     headers: { "Content-Type": "application/json" },
   });

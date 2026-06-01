@@ -82,6 +82,7 @@ function formatDate(iso: string) {
 function OrderCard({ order, index }: { order: Order; index: number }) {
   const products = (order.products || []) as OrderProduct[];
   const first = products[0];
+  const firstImage = first?.image && first.image !== 'null' ? first.image : null;
   const extraCount = products.length - 1;
   const PaymentIcon = order.paymentMethod === "cod" ? Banknote : CreditCard;
 
@@ -94,8 +95,8 @@ function OrderCard({ order, index }: { order: Order; index: number }) {
     >
       <div className="flex flex-col sm:flex-row">
         <div className="relative h-40 sm:h-auto sm:w-36 flex-shrink-0 bg-gray-50">
-          {first?.image ? (
-            <Image src={first.image} alt={first.title} fill className="object-cover" sizes="144px" />
+          {firstImage ? (
+            <Image src={firstImage} alt={first?.title || "Product"} fill className="object-cover" sizes="144px" />
           ) : (
             <div className="flex h-full items-center justify-center text-gray-300">
               <Package className="h-10 w-10" />
@@ -112,7 +113,7 @@ function OrderCard({ order, index }: { order: Order; index: number }) {
           <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">
-                Order #{order.id.slice(0, 8).toUpperCase()}
+                Order #{order.id}
               </p>
               <h2 className="font-black text-gray-900 text-lg line-clamp-1">
                 {first?.title || "Order"}

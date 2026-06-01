@@ -18,13 +18,22 @@ export default function CartItemCard({
   onRemove,
   onUpdateQuantity,
 }: CartItemCardProps) {
+  const variant = item.variant;
   const product = item.product;
   const quantity = item.quantity ?? 1;
-  const lineTotal = (product?.price || 0) * quantity;
-  const originalPrice =
-    product?.originalPrice ??
-    (product as { original_price?: number } | undefined)?.original_price;
+  const price = variant?.price ?? product?.price ?? 0;
+  const lineTotal = Number(price) * quantity;
   const rating = product?.rating ? Number(product.rating) : 0;
+  
+  const image = variant?.image ?? product?.image;
+
+  const CATEGORY_MAP: Record<number, string> = {
+    1: "Men",
+    2: "Women",
+    3: "Kids",
+    4: "Footwear",
+    5: "Accessories",
+  };
 
   return (
     <motion.article
@@ -38,10 +47,10 @@ export default function CartItemCard({
     >
       {/* Product image */}
       <div className="relative h-[100px] w-[78px] flex-shrink-0 overflow-hidden rounded-xl bg-gray-50 sm:h-[112px] sm:w-[88px]">
-        {product?.image ? (
+        {image ? (
           <Image
-            src={product.image}
-            alt={product.name}
+            src={image}
+            alt={product?.name || "Product"}
             fill
             className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
             sizes="(max-width: 640px) 78px, 88px"
@@ -51,11 +60,6 @@ export default function CartItemCard({
             No image
           </div>
         )}
-        {product?.discount ? (
-          <span className="absolute left-1.5 top-1.5 rounded-md bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white shadow-sm">
-            -{product.discount}%
-          </span>
-        ) : null}
       </div>
 
       {/* Content */}
@@ -74,14 +78,11 @@ export default function CartItemCard({
                     />
                   ))}
                 </div>
-                <span className="text-[10px] text-gray-400">
-                  ({product.reviews ?? 0})
-                </span>
               </div>
             )}
-            {product?.category && (
+            {product?.categoryId && (
               <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-orange-600">
-                {product.category}
+                {CATEGORY_MAP[product.categoryId]}
               </p>
             )}
             <h3 className="line-clamp-2 text-[13px] font-semibold leading-snug text-gray-900 transition-colors duration-200 group-hover:text-orange-600 sm:text-sm">
@@ -89,13 +90,8 @@ export default function CartItemCard({
             </h3>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
               <span className="text-sm font-bold text-gray-900 sm:text-[15px]">
-                ₹{product?.price?.toLocaleString("en-IN")}
+                ₹{Number(price).toLocaleString("en-IN")}
               </span>
-              {originalPrice != null && originalPrice > (product?.price ?? 0) && (
-                <span className="text-[11px] text-gray-400 line-through">
-                  ₹{originalPrice.toLocaleString("en-IN")}
-                </span>
-              )}
             </div>
           </div>
           <motion.button

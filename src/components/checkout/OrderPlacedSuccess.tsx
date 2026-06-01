@@ -6,7 +6,7 @@ import { CheckCircle2, Package, Sparkles, ArrowRight, Home } from "lucide-react"
 import type { PaymentMethod } from "@/types/order";
 
 type Props = {
-  orderId: string;
+  orderId: number;
   totalAmount: number;
   itemCount: number;
   paymentMethod: PaymentMethod;
@@ -20,7 +20,7 @@ export default function OrderPlacedSuccess({
   paymentMethod,
   customerName,
 }: Props) {
-  const shortId = orderId.slice(0, 8).toUpperCase();
+  const shortId = orderId.toString();
   const isPaid = paymentMethod === "razorpay";
 
   return (
