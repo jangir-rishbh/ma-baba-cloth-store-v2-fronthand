@@ -113,10 +113,10 @@ export default function AdminProductsManager() {
   }
 
   useEffect(() => {
-    if (modal === "add") {
+    if (modal === "add" || (modal === "edit" && form.isVariableProduct)) {
       loadCatalogVariables();
     }
-  }, [modal]);
+  }, [modal, form.isVariableProduct]);
 
   async function loadProducts() {
     setLoading(true);
@@ -179,6 +179,21 @@ export default function AdminProductsManager() {
       imageFile: null,
       isVariableProduct: product.isVariableProduct ?? false,
     });
+
+    if (product.variants && product.variants.length > 0) {
+      setVariationRows(
+        product.variants.map((v) => ({
+          id: String(v.id),
+          attributes: v.attributes,
+          price: String(v.price),
+          stock: String(v.stock),
+          image: v.image || "",
+          imageFile: null,
+        }))
+      );
+    } else {
+      setVariationRows([]);
+    }
   }
 
   function openAddModal() {
@@ -319,6 +334,16 @@ export default function AdminProductsManager() {
           if (modal === "edit") {
             payload.name = form.name.trim() || activeProduct.name;
             payload.categoryId = form.categoryId;
+            payload.isVariableProduct = form.isVariableProduct;
+
+            if (form.isVariableProduct) {
+              const variationError = validateVariationRows(variationRows);
+              if (variationError) {
+                showToast(variationError);
+                return;
+              }
+              payload.variants = await uploadVariantImages(variationRows);
+            }
           }
           if (modal === "price" || modal === "edit") {
             payload.price = Number(form.price) || activeProduct.price;
@@ -718,44 +743,46 @@ export default function AdminProductsManager() {
                         </label>
                       )}
 
-                    {modal === "add" && (
+                    {(modal === "add" || (modal === "edit" && form.isVariableProduct)) && (
                       <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3">
-                        <label className="flex cursor-pointer items-center justify-between gap-3">
-                          <span className="text-sm font-medium text-slate-700">
-                            This is a variable product
-                          </span>
-                          <div className="flex items-center gap-3">
-                            <span
-                              className={`min-w-[28px] text-sm font-semibold ${form.isVariableProduct ? "text-violet-600" : "text-slate-500"
-                                }`}
-                            >
-                              {form.isVariableProduct ? "Yes" : "No"}
+                        {modal === "add" && (
+                          <label className="flex cursor-pointer items-center justify-between gap-3 mb-4">
+                            <span className="text-sm font-medium text-slate-700">
+                              This is a variable product
                             </span>
-                            <input
-                              type="checkbox"
-                              checked={form.isVariableProduct}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setForm((f) => ({
-                                  ...f,
-                                  isVariableProduct: checked,
-                                }));
-                                if (!checked) {
-                                  setVariationRows([]);
-                                  setSelectedAttributeValues(
-                                    catalogVariables.length
-                                      ? getDefaultSelectedValues(catalogVariables)
-                                      : {}
-                                  );
-                                }
-                              }}
-                              className="h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
-                            />
-                          </div>
-                        </label>
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`min-w-[28px] text-sm font-semibold ${form.isVariableProduct ? "text-violet-600" : "text-slate-500"
+                                  }`}
+                              >
+                                {form.isVariableProduct ? "Yes" : "No"}
+                              </span>
+                              <input
+                                type="checkbox"
+                                checked={form.isVariableProduct}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setForm((f) => ({
+                                    ...f,
+                                    isVariableProduct: checked,
+                                  }));
+                                  if (!checked) {
+                                    setVariationRows([]);
+                                    setSelectedAttributeValues(
+                                      catalogVariables.length
+                                        ? getDefaultSelectedValues(catalogVariables)
+                                        : {}
+                                    );
+                                  }
+                                }}
+                                className="h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
+                              />
+                            </div>
+                          </label>
+                        )}
 
                         {form.isVariableProduct && (
-                          <div className="mt-4 border-t border-slate-200 pt-4">
+                          <div className={modal === "add" ? "mt-4 border-t border-slate-200 pt-4" : ""}>
                             {variablesLoading ? (
                               <p className="text-sm text-slate-500">Variables load ho rahe hain...</p>
                             ) : (

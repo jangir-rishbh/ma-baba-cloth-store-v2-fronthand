@@ -9,6 +9,7 @@ export type AdminProduct = {
   image: string | null;
   imageCount: number;
   discount?: number;
+  variants?: import("@/types/productVariant").ProductVariant[];
 };
 
 export type ProductModalMode =

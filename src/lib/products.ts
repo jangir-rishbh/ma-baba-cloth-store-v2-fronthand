@@ -131,6 +131,7 @@ export function productToAdmin(p: Product) {
     image: p.image,
     imageCount: p.image ? 1 : 0,
     discount: p.discount,
+    variants: p.variants,
   };
 }
 
