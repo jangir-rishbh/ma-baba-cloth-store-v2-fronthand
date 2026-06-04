@@ -1,6 +1,6 @@
 import type { Product } from "@/types/product";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
@@ -8,13 +8,15 @@ function apiUrl(path: string) {
     const base = API_BASE.endsWith("/api") ? API_BASE : `${API_BASE}/api`;
     return `${base}${normalized}`;
   }
+  // Fallback to proxy path if no URL is defined
   return `/api/backend${normalized}`;
 }
 
 function serverApiUrl(path: string) {
-  const base = (process.env.BACKEND_URL || "http://localhost:5000").replace(/\/$/, "");
+  const base = (process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/$/, "");
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  return `${base}/api${normalized}`;
+  const apiBase = base.endsWith("/api") ? base : `${base}/api`;
+  return `${apiBase}${normalized}`;
 }
 
 type ApiResponse<T> = {
@@ -49,11 +51,14 @@ export async function fetchProductsServer(categoryId?: number): Promise<Product[
   const url = serverApiUrl(`/products${qs}`);
 
   try {
-    const res = await fetch(url, { cache: "no-store" });
+    // Use ISR instead of no-store to allow build to pass and have fast loads
+    const res = await fetch(url, { next: { revalidate: 60 } });
     const body = await parseResponse<Product[]>(res);
     if (body.success && body.data) return body.data;
   } catch (err) {
-    console.error("fetchProductsServer:", err);
+    // During build, the backend might not be reachable. 
+    // We catch the error so the build can complete.
+    console.error("fetchProductsServer error (this is expected during build if backend is down):", err);
   }
 
   return [];
@@ -61,11 +66,11 @@ export async function fetchProductsServer(categoryId?: number): Promise<Product[
 
 export async function fetchProductByIdServer(id: number): Promise<Product | null> {
   try {
-    const res = await fetch(serverApiUrl(`/products/${id}`), { cache: "no-store" });
+    const res = await fetch(serverApiUrl(`/products/${id}`), { next: { revalidate: 60 } });
     const body = await parseResponse<Product>(res);
     if (body.success && body.data) return body.data;
   } catch (err) {
-    console.error("fetchProductByIdServer:", err);
+    console.error("fetchProductByIdServer error:", err);
   }
 
   return null;
