@@ -23,7 +23,7 @@ export type OrderAddress = {
 };
 
 export type Order = {
-  id: number;
+  id: string | number;
   userId: number;
   addressId: number;
   paymentMethod: string;
@@ -33,6 +33,8 @@ export type Order = {
   razorpayOrderId?: string | null;
   razorpayPaymentId?: string | null;
   createdAt: string;
+  customerName?: string;
+  shippingAddress?: OrderAddress;
   // Optional relations
   products?: OrderProduct[];
 };

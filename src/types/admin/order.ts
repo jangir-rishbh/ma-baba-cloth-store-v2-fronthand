@@ -1,15 +1,15 @@
 export const ORDER_STATUSES = [
-  "pending",
-  "processing",
-  "shipped",
-  "delivered",
-  "cancelled",
-  "refunded",
+  "Pending",
+  "Processing",
+  "Shipped",
+  "Delivered",
+  "Cancelled",
+  "Refunded",
 ] as const;
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
-export const PAYMENT_STATUSES = ["pending", "paid", "failed"] as const;
+export const PAYMENT_STATUSES = ["Pending", "Paid", "Failed"] as const;
 
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
@@ -69,9 +69,12 @@ export type AdminOrderDetail = {
     fullName?: string;
     phone?: string;
     address?: string;
+    address_line1?: string;
+    address_line2?: string;
     city?: string;
     state?: string;
     pincode?: string;
+    country?: string;
   };
   products: AdminOrderLineItem[];
   payment: {

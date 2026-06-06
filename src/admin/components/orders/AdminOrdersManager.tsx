@@ -149,7 +149,7 @@ export default function AdminOrdersManager() {
                 <option value="">All statuses</option>
                 {ORDER_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                    {s}
                   </option>
                 ))}
               </select>
@@ -167,7 +167,7 @@ export default function AdminOrdersManager() {
                 <option value="">All payments</option>
                 {PAYMENT_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                    {s}
                   </option>
                 ))}
               </select>

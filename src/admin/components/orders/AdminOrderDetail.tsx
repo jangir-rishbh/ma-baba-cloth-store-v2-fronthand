@@ -10,32 +10,41 @@ import {
   CreditCard,
   Package,
   Clock,
-  MessageSquare,
+  Phone,
+  Mail,
+  Truck,
+  Box,
+  CheckCircle2,
+  Calendar,
   Loader2,
+  ExternalLink,
 } from "lucide-react";
 import AdminTopBar from "@/admin/components/AdminTopBar";
-import StatusBadge from "@/admin/components/StatusBadge";
-import OrderStatusSelect from "@/admin/components/orders/OrderStatusSelect";
 import {
-  addAdminOrderNote,
   fetchAdminOrder,
   formatMoney,
   formatOrderDate,
   updateAdminOrderStatus,
 } from "@/lib/adminOrders";
 import type { AdminOrderDetail, OrderStatus } from "@/types/admin/order";
+import { ORDER_STATUSES } from "@/types/admin/order";
 
 type Props = {
   orderId: string;
 };
+
+const statusSteps = [
+  { label: "Pending", icon: Clock, color: "text-amber-500", bg: "bg-amber-50" },
+  { label: "Processing", icon: Box, color: "text-blue-500", bg: "bg-blue-50" },
+  { label: "Shipped", icon: Truck, color: "text-purple-500", bg: "bg-purple-50" },
+  { label: "Delivered", icon: CheckCircle2, color: "text-emerald-500", bg: "bg-emerald-50" },
+];
 
 export default function AdminOrderDetailView({ orderId }: Props) {
   const [order, setOrder] = useState<AdminOrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
-  const [noteText, setNoteText] = useState("");
-  const [noteSaving, setNoteSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,21 +76,6 @@ export default function AdminOrderDetailView({ orderId }: Props) {
     }
   };
 
-  const handleAddNote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!order || !noteText.trim()) return;
-    setNoteSaving(true);
-    try {
-      const updated = await addAdminOrderNote(order.id, noteText.trim());
-      setOrder(updated);
-      setNoteText("");
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to add note");
-    } finally {
-      setNoteSaving(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center p-6">
@@ -107,239 +101,249 @@ export default function AdminOrderDetailView({ orderId }: Props) {
     );
   }
 
+  const currentStepIndex = statusSteps.findIndex(s => s.label.toLowerCase() === order.orderStatus.toLowerCase());
   const addr = order.shippingAddress;
 
   return (
     <>
       <AdminTopBar
-        title={order.orderNumber}
-        subtitle={`Placed ${formatOrderDate(order.createdAt)}`}
+        title="Order Management"
+        subtitle={`Viewing details for ${order.orderNumber}`}
       />
 
-      <div className="admin-page-content space-y-6 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="admin-page-content space-y-8 p-6 lg:p-10 max-w-6xl mx-auto">
+        {/* Navigation & Quick Stats */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <Link
             href="/admin/orders"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-violet-700"
+            className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-violet-600 transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
-            All orders
+            Back to Orders List
           </Link>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Order status
-            </span>
-            <OrderStatusSelect
-              value={order.orderStatus}
-              disabled={statusUpdating}
-              onChange={handleStatusChange}
-            />
-            {statusUpdating && <Loader2 className="h-4 w-4 animate-spin text-violet-600" />}
+          <div className="flex flex-wrap items-center gap-4 bg-white p-2 rounded-2xl border border-slate-100 shadow-sm">
+            <div className="px-4 py-2">
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Status Management</p>
+              <div className="flex items-center gap-3 mt-1">
+                <select 
+                  value={order.orderStatus}
+                  onChange={(e) => handleStatusChange(e.target.value as OrderStatus)}
+                  disabled={statusUpdating}
+                  className="bg-slate-50 border-none rounded-lg px-3 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-violet-500 transition-all"
+                >
+                  {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+                {statusUpdating && <Loader2 className="h-4 w-4 animate-spin text-violet-600" />}
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
-                <Package className="h-4 w-4 text-violet-600" />
-                Ordered products
-              </h2>
-              <ul className="divide-y divide-slate-100">
-                {order.products.map((item, idx) => (
-                  <li key={`${item.productId}-${idx}`} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-                    <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">
-                      {item.image ? (
-                        <Image
-                          src={item.image}
-                          alt={item.title}
-                          fill
-                          className="object-cover"
-                          sizes="64px"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                          No img
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-slate-900">{item.title}</p>
-                      <p className="text-xs text-slate-500">Product ID: {item.productId}</p>
-                      {(item.selectedColor || item.selectedSize) && (
-                        <p className="mt-1 text-sm text-slate-600">
-                          {item.selectedColor && (
-                            <span>
-                              <span className="font-medium">Color:</span> {item.selectedColor}
-                            </span>
-                          )}
-                          {item.selectedColor && item.selectedSize && " · "}
-                          {item.selectedSize && (
-                            <span>
-                              <span className="font-medium">Size:</span> {item.selectedSize}
-                            </span>
-                          )}
-                        </p>
-                      )}
-                      {item.variantAttributes && (
-                        <p className="mt-0.5 text-xs text-violet-600">
-                          {Object.entries(item.variantAttributes)
-                            .map(([k, v]) => `${k}: ${v}`)
-                            .join(" · ")}
-                        </p>
-                      )}
-                      <p className="mt-1 text-sm text-slate-600">
-                        Qty: {item.quantity} × {formatMoney(item.price)} ={" "}
-                        <span className="font-bold">{formatMoney(item.lineTotal)}</span>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-8">
+            {/* Section 1: Order Summary */}
+            <section className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 shadow-sm overflow-hidden relative">
+              <div className="flex items-start justify-between mb-8">
+                <div>
+                  <h2 className="text-xl font-black text-slate-900">Order Summary</h2>
+                  <p className="text-sm text-slate-500 font-medium mt-1">Details and tracking timeline</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-2xl font-black text-violet-600">{formatMoney(order.totalAmount)}</span>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Total Amount</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 mb-10 pb-8 border-b border-slate-50">
+                <div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Order ID</p>
+                  <p className="text-sm font-bold text-slate-900">{order.id}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Date</p>
+                  <p className="text-sm font-bold text-slate-900">{formatOrderDate(order.createdAt)}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Payment Method</p>
+                  <p className="text-sm font-bold text-slate-900 uppercase">{order.payment.method}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Payment Status</p>
+                  <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    order.payment.status === 'Paid' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+                  }`}>
+                    {order.payment.status}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Order Status</p>
+                  <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    order.orderStatus === 'Cancelled' ? 'bg-rose-50 text-rose-600' : 'bg-violet-50 text-violet-600'
+                  }`}>
+                    {order.orderStatus}
+                  </span>
+                </div>
+              </div>
+
+              {/* Order Timeline */}
+              <div className="relative flex justify-between items-start pt-4">
+                <div className="absolute top-[1.35rem] left-0 w-full h-0.5 bg-slate-100 -z-0" />
+                <div 
+                  className="absolute top-[1.35rem] left-0 h-0.5 bg-violet-500 transition-all duration-500 -z-0" 
+                  style={{ width: `${Math.max(0, (currentStepIndex / (statusSteps.length - 1)) * 100)}%` }}
+                />
+                
+                {statusSteps.map((step, idx) => {
+                  const Icon = step.icon;
+                  const isActive = idx <= currentStepIndex;
+                  return (
+                    <div key={step.label} className="relative z-10 flex flex-col items-center">
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-500 ${
+                        isActive ? 'bg-violet-600 text-white shadow-lg shadow-violet-200' : 'bg-white border-2 border-slate-100 text-slate-300'
+                      }`}>
+                        <Icon size={18} />
+                      </div>
+                      <p className={`mt-3 text-[10px] font-black uppercase tracking-wider ${isActive ? 'text-slate-900' : 'text-slate-400'}`}>
+                        {step.label}
                       </p>
                     </div>
-                  </li>
-                ))}
-              </ul>
+                  );
+                })}
+              </div>
+            </section>
 
-              <div className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-sm">
-                <div className="flex justify-between text-slate-600">
-                  <span>Subtotal</span>
-                  <span className="font-semibold">{formatMoney(order.subtotal)}</span>
+            {/* Section 4: Ordered Products Table */}
+            <section className="bg-white rounded-3xl border border-slate-100 overflow-hidden shadow-sm">
+              <div className="p-6 sm:p-8 border-b border-slate-50">
+                <h2 className="text-lg font-black text-slate-900">Ordered Products</h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/50">
+                      <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Product Info</th>
+                      <th className="px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Qty</th>
+                      <th className="px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Unit Price</th>
+                      <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {order.products.map((item, idx) => (
+                      <tr key={idx} className="group hover:bg-slate-50/30 transition-colors">
+                        <td className="px-8 py-6">
+                          <div className="flex items-center gap-4">
+                            <div className="relative h-16 w-12 bg-slate-50 rounded-lg overflow-hidden border border-slate-100 flex-shrink-0">
+                              {item.image ? (
+                                <Image src={item.image} alt={item.title} fill className="object-cover" sizes="64px" />
+                              ) : (
+                                <div className="h-full w-full flex items-center justify-center text-slate-300">
+                                  <Package size={24} />
+                                </div>
+                              )}
+                            </div>
+                            <div>
+                              <p className="font-bold text-slate-900 text-sm">{item.title}</p>
+                              <p className="text-[10px] text-slate-400 mt-1 font-bold uppercase tracking-wider">
+                                {item.selectedSize || "N/A"} / {item.selectedColor || "Default"}
+                              </p>
+                              <p className="text-[10px] text-violet-500 font-bold mt-1">ID: {item.productId}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-6 font-bold text-slate-700 text-sm text-center">{item.quantity}</td>
+                        <td className="px-4 py-6 font-bold text-slate-700 text-sm">{formatMoney(item.price)}</td>
+                        <td className="px-8 py-6 font-black text-slate-900 text-sm text-right">
+                          {formatMoney(item.lineTotal)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="bg-slate-50/50 px-8 py-6 flex justify-between items-center">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Final Amount</span>
+                <span className="text-2xl font-black text-slate-900">{formatMoney(order.totalAmount)}</span>
+              </div>
+            </section>
+          </div>
+
+          {/* Aside Section */}
+          <div className="space-y-8">
+            {/* Section 2: Customer Information */}
+            <section className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 shadow-sm">
+              <h3 className="text-sm font-black text-slate-900 mb-6 uppercase tracking-wider border-b border-slate-50 pb-4 flex items-center gap-2">
+                <User size={16} className="text-violet-500" />
+                Customer Info
+              </h3>
+              <div className="space-y-6">
+                <div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Full Name</p>
+                  <p className="text-sm font-bold text-slate-900">{order.customer.name || "N/A"}</p>
                 </div>
-                <div className="flex justify-between text-base font-black text-slate-900">
-                  <span>Total</span>
-                  <span>{formatMoney(order.totalAmount)}</span>
+                <div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Email Address</p>
+                  <div className="flex items-center gap-2">
+                    <Mail size={14} className="text-slate-400" />
+                    <p className="text-sm font-medium text-slate-700 break-all">{order.customer.email || "N/A"}</p>
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Phone Number</p>
+                  <div className="flex items-center gap-2">
+                    <Phone size={14} className="text-slate-400" />
+                    <p className="text-sm font-medium text-slate-700">{order.customer.phone || "N/A"}</p>
+                  </div>
                 </div>
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
-                <Clock className="h-4 w-4 text-violet-600" />
-                Order timeline
-              </h2>
-              {order.timeline.length === 0 ? (
-                <p className="text-sm text-slate-500">No timeline events yet.</p>
-              ) : (
-                <ol className="relative space-y-4 border-l-2 border-violet-100 pl-6">
-                  {order.timeline.map((entry) => (
-                    <li key={entry.id} className="relative">
-                      <span className="absolute -left-[1.55rem] top-1.5 h-3 w-3 rounded-full border-2 border-white bg-violet-500 ring-2 ring-violet-100" />
-                      <p className="text-sm font-semibold text-slate-900">{entry.message}</p>
-                      <p className="text-xs text-slate-500">{formatOrderDate(entry.createdAt)}</p>
-                      {entry.status && (
-                        <span className="mt-1 inline-block">
-                          <StatusBadge status={entry.status} />
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </section>
-          </div>
-
-          <div className="space-y-6">
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
-                <User className="h-4 w-4 text-violet-600" />
-                Customer
-              </h2>
-              <dl className="space-y-2 text-sm">
-                <div>
-                  <dt className="text-slate-500">Name</dt>
-                  <dd className="font-semibold text-slate-900">{order.customer.name}</dd>
-                </div>
-                {order.customer.email && (
-                  <div>
-                    <dt className="text-slate-500">Email</dt>
-                    <dd className="text-slate-800">{order.customer.email}</dd>
-                  </div>
-                )}
-                {order.customer.phone && (
-                  <div>
-                    <dt className="text-slate-500">Phone</dt>
-                    <dd className="text-slate-800">{order.customer.phone}</dd>
-                  </div>
-                )}
-              </dl>
-            </section>
-
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
-                <MapPin className="h-4 w-4 text-violet-600" />
-                Shipping address
-              </h2>
-              <address className="not-italic text-sm leading-relaxed text-slate-700">
-                <p className="font-semibold text-slate-900">{addr.fullName}</p>
+            {/* Section 3: Shipping Address */}
+            <section className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 shadow-sm">
+              <h3 className="text-sm font-black text-slate-900 mb-6 uppercase tracking-wider border-b border-slate-50 pb-4 flex items-center gap-2">
+                <MapPin size={16} className="text-violet-500" />
+                Shipping Details
+              </h3>
+              <div className="space-y-1 text-sm font-medium text-slate-700 leading-relaxed">
+                <p className="font-bold text-slate-900 mb-2">{addr.fullName || order.customer.name}</p>
                 <p>{addr.address}</p>
-                <p>
-                  {addr.city}, {addr.state} {addr.pincode}
-                </p>
-                {addr.phone && <p className="mt-2">Phone: {addr.phone}</p>}
-              </address>
+                <p>{addr.city}, {addr.state} - {addr.pincode}</p>
+                <p>{addr.country || "India"}</p>
+                {addr.phone && (
+                  <p className="mt-4 pt-4 border-t border-slate-50 flex items-center gap-2">
+                    <Phone size={14} className="text-slate-400" />
+                    <span className="font-bold text-slate-900">{addr.phone}</span>
+                  </p>
+                )}
+              </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
-                <CreditCard className="h-4 w-4 text-violet-600" />
-                Payment
-              </h2>
-              <dl className="space-y-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <dt className="text-slate-500">Method</dt>
-                  <dd className="font-semibold uppercase">{order.payment.method}</dd>
+            {/* Payment Details */}
+            <section className="bg-white rounded-3xl border border-slate-100 p-6 sm:p-8 shadow-sm">
+              <h3 className="text-sm font-black text-slate-900 mb-6 uppercase tracking-wider border-b border-slate-50 pb-4 flex items-center gap-2">
+                <CreditCard size={16} className="text-violet-500" />
+                Payment Record
+              </h3>
+              <div className="space-y-4">
+                <div className="flex justify-between">
+                  <span className="text-xs font-bold text-slate-400 uppercase">Method</span>
+                  <span className="text-xs font-black text-slate-900 uppercase">{order.payment.method}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-slate-500">Status</dt>
-                  <dd>
-                    <StatusBadge status={order.payment.status} />
-                  </dd>
+                <div className="flex justify-between">
+                  <span className="text-xs font-bold text-slate-400 uppercase">Status</span>
+                  <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                    order.payment.status === 'Paid' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+                  }`}>
+                    {order.payment.status}
+                  </span>
                 </div>
                 {order.payment.razorpayPaymentId && (
-                  <div>
-                    <dt className="text-slate-500">Payment ID</dt>
-                    <dd className="mt-0.5 break-all font-mono text-xs">{order.payment.razorpayPaymentId}</dd>
+                  <div className="pt-3 border-t border-slate-50">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Transaction ID</p>
+                    <p className="text-[10px] font-mono font-bold text-slate-600 break-all">{order.payment.razorpayPaymentId}</p>
                   </div>
                 )}
-              </dl>
-            </section>
-
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-900">
-                <MessageSquare className="h-4 w-4 text-violet-600" />
-                Order notes
-              </h2>
-
-              <form onSubmit={handleAddNote} className="mb-4 space-y-2">
-                <textarea
-                  value={noteText}
-                  onChange={(e) => setNoteText(e.target.value)}
-                  placeholder="Add a private note for this order…"
-                  rows={3}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
-                />
-                <button
-                  type="submit"
-                  disabled={noteSaving || !noteText.trim()}
-                  className="w-full rounded-xl bg-violet-600 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
-                >
-                  {noteSaving ? "Saving…" : "Add note"}
-                </button>
-              </form>
-
-              {order.notes.length === 0 ? (
-                <p className="text-sm text-slate-500">No notes yet.</p>
-              ) : (
-                <ul className="max-h-64 space-y-3 overflow-y-auto">
-                  {order.notes.map((note) => (
-                    <li
-                      key={note.id}
-                      className="rounded-xl border border-amber-100 bg-amber-50/50 px-3 py-2 text-sm"
-                    >
-                      <p className="text-slate-800">{note.content}</p>
-                      <p className="mt-1 text-xs text-slate-500">{formatOrderDate(note.createdAt)}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              </div>
             </section>
           </div>
         </div>
@@ -347,3 +351,4 @@ export default function AdminOrderDetailView({ orderId }: Props) {
     </>
   );
 }
+

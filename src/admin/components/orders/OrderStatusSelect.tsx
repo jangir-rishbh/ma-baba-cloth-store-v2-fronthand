@@ -12,12 +12,12 @@ type OrderStatusSelectProps = {
 };
 
 const statusColors: Record<string, string> = {
-  pending: "border-slate-300 bg-slate-50 text-slate-700",
-  processing: "border-amber-300 bg-amber-50 text-amber-800",
-  shipped: "border-blue-300 bg-blue-50 text-blue-800",
-  delivered: "border-emerald-300 bg-emerald-50 text-emerald-800",
-  cancelled: "border-rose-300 bg-rose-50 text-rose-800",
-  refunded: "border-violet-300 bg-violet-50 text-violet-800",
+  Pending: "border-slate-300 bg-slate-50 text-slate-700",
+  Processing: "border-amber-300 bg-amber-50 text-amber-800",
+  Shipped: "border-blue-300 bg-blue-50 text-blue-800",
+  Delivered: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  Cancelled: "border-rose-300 bg-rose-50 text-rose-800",
+  Refunded: "border-violet-300 bg-violet-50 text-violet-800",
 };
 
 export default function OrderStatusSelect({
@@ -27,23 +27,22 @@ export default function OrderStatusSelect({
   compact = false,
   className = "",
 }: OrderStatusSelectProps) {
-  const normalized = value === "placed" ? "pending" : value;
-  const colorClass = statusColors[normalized] ?? statusColors.pending;
+  const colorClass = statusColors[value] || statusColors.Pending;
 
   return (
     <select
-      value={normalized}
+      value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value as OrderStatus)}
       onClick={(e) => e.stopPropagation()}
-      className={`cursor-pointer rounded-lg border font-semibold capitalize outline-none transition focus:ring-2 focus:ring-violet-500/30 disabled:cursor-not-allowed disabled:opacity-60 ${colorClass} ${
+      className={`cursor-pointer rounded-lg border font-semibold outline-none transition focus:ring-2 focus:ring-violet-500/30 disabled:cursor-not-allowed disabled:opacity-60 ${colorClass} ${
         compact ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm"
       } ${className}`}
       aria-label="Order status"
     >
       {ORDER_STATUSES.map((s) => (
         <option key={s} value={s}>
-          {statusLabel(s)}
+          {s}
         </option>
       ))}
     </select>

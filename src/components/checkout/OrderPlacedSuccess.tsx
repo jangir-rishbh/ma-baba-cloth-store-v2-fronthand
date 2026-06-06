@@ -6,7 +6,7 @@ import { CheckCircle2, Package, Sparkles, ArrowRight, Home } from "lucide-react"
 import type { PaymentMethod } from "@/types/order";
 
 type Props = {
-  orderId: number;
+  orderId: string | number;
   totalAmount: number;
   itemCount: number;
   paymentMethod: PaymentMethod;
