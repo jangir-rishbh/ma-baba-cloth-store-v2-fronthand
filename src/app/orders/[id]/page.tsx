@@ -45,9 +45,10 @@ async function updateStatus(id: string, status: string) {
 }
 
 const statusSteps = [
-  { label: "Pending", icon: Clock, color: "text-amber-500", bg: "bg-amber-50" },
+  { label: "Placed", icon: Package, color: "text-slate-500", bg: "bg-slate-50" },
   { label: "Processing", icon: Box, color: "text-blue-500", bg: "bg-blue-50" },
   { label: "Shipped", icon: Truck, color: "text-purple-500", bg: "bg-purple-50" },
+  { label: "Out for Delivery", icon: MapPin, color: "text-amber-500", bg: "bg-amber-50" },
   { label: "Delivered", icon: CheckCircle2, color: "text-emerald-500", bg: "bg-emerald-50" },
 ];
 

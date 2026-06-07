@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: 'https',
@@ -21,10 +22,10 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'singlecolorimage.com',
       },
-      // Admin may paste any HTTPS image URL for variant/product images
       {
         protocol: 'https',
-        hostname: '**',
+        hostname: 'teylhzljunyagwlagrrh.supabase.co',
+        pathname: '/storage/v1/object/public/**',
       },
     ],
   },
