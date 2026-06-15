@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, RefreshCw, Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
+import { Eye, RefreshCw, Search, Filter, ChevronLeft, ChevronRight, Check, X } from "lucide-react";
 import AdminTopBar from "@/admin/components/AdminTopBar";
 import StatusBadge from "@/admin/components/StatusBadge";
 import OrderStatusSelect from "@/admin/components/orders/OrderStatusSelect";
@@ -281,12 +281,33 @@ export default function AdminOrdersManager() {
                         <StatusBadge status={order.paymentStatus} />
                       </td>
                       <td className="px-5 py-3.5">
-                        <OrderStatusSelect
-                          compact
-                          value={order.orderStatus}
-                          disabled={updatingId === order.id}
-                          onChange={(s) => handleStatusChange(order.id, s)}
-                        />
+                        {order.orderStatus === "Pending" ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => handleStatusChange(order.id, "Placed")}
+                              disabled={updatingId === order.id}
+                              className="rounded-full bg-emerald-100 p-1.5 text-emerald-700 hover:bg-emerald-200 transition disabled:opacity-50"
+                              title="Approve Order"
+                            >
+                              <Check className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => handleStatusChange(order.id, "Cancelled")}
+                              disabled={updatingId === order.id}
+                              className="rounded-full bg-rose-100 p-1.5 text-rose-700 hover:bg-rose-200 transition disabled:opacity-50"
+                              title="Reject Order"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <OrderStatusSelect
+                            compact
+                            value={order.orderStatus}
+                            disabled={updatingId === order.id}
+                            onChange={(s) => handleStatusChange(order.id, s)}
+                          />
+                        )}
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap text-slate-600">
                         {formatOrderDate(order.createdAt)}

@@ -13,6 +13,7 @@ type OrderStatusSelectProps = {
 
 const statusColors: Record<string, string> = {
   Pending: "border-slate-300 bg-slate-50 text-slate-700",
+  Placed: "border-indigo-300 bg-indigo-50 text-indigo-800",
   Processing: "border-amber-300 bg-amber-50 text-amber-800",
   Shipped: "border-blue-300 bg-blue-50 text-blue-800",
   Delivered: "border-emerald-300 bg-emerald-50 text-emerald-800",

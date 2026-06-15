@@ -45,6 +45,7 @@ async function updateStatus(id: string, status: string) {
 }
 
 const statusSteps = [
+  { label: "Pending", icon: Clock, color: "text-amber-500", bg: "bg-amber-50" },
   { label: "Placed", icon: Package, color: "text-slate-500", bg: "bg-slate-50" },
   { label: "Processing", icon: Box, color: "text-blue-500", bg: "bg-blue-50" },
   { label: "Shipped", icon: Truck, color: "text-purple-500", bg: "bg-purple-50" },
@@ -114,7 +115,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
             <h1 className="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">Order Details</h1>
             <p className="text-gray-500 mt-2 font-medium flex items-center gap-2">
               Order <span className="text-gray-900 font-bold">{order.orderNumber}</span> 
-              • Placed on {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+              • Placed on {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : 'N/A'}
             </p>
           </div>
         </div>

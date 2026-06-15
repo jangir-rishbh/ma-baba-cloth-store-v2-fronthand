@@ -66,20 +66,23 @@ function deliveryTone(status: string): "blue" | "green" | "amber" | "gray" | "ro
   const s = status.toLowerCase();
   if (s === "delivered") return "green";
   if (s === "shipped") return "blue";
-  if (s === "processing" || s === "placed") return "amber";
+  if (s === "processing" || s === "placed" || s === "pending") return "amber";
   if (s === "cancelled") return "rose";
   return "gray";
 }
 
 function formatDate(iso: string) {
+  if (!iso) return "N/A";
   try {
-    return new Date(iso).toLocaleDateString("en-IN", {
+    const date = new Date(iso);
+    if (isNaN(date.getTime())) return "N/A";
+    return date.toLocaleDateString("en-IN", {
       day: "numeric",
       month: "short",
       year: "numeric",
     });
   } catch {
-    return iso;
+    return "N/A";
   }
 }
 
@@ -118,18 +121,6 @@ function OrderCard({ order, index }: { order: Order; index: number }) {
           {statusBadge(order.orderStatus, deliveryTone(order.orderStatus))}
         </div>
       </div>
-
-      {/* Shipping Address */}
-      {(order as any).shippingAddress && (
-        <div className="px-5 py-2 bg-gray-50/30 border-b border-gray-100">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 flex items-center gap-1">
-            <Truck size={10} /> Shipping to
-          </p>
-          <p className="text-[11px] text-gray-600 line-clamp-1">
-            {(order as any).shippingAddress.address_line1}, {(order as any).shippingAddress.city}, {(order as any).shippingAddress.state} - {(order as any).shippingAddress.pincode}
-          </p>
-        </div>
-      )}
 
       {/* Items Section */}
       <div className="p-5 space-y-4">

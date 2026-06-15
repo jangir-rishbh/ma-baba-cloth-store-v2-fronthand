@@ -18,6 +18,8 @@ import {
   Calendar,
   Loader2,
   ExternalLink,
+  Check,
+  X,
 } from "lucide-react";
 import AdminTopBar from "@/admin/components/AdminTopBar";
 import {
@@ -34,6 +36,7 @@ type Props = {
 };
 
 const statusSteps = [
+  { label: "Pending", icon: Clock, color: "text-slate-400", bg: "bg-slate-50" },
   { label: "Placed", icon: Package, color: "text-slate-500", bg: "bg-slate-50" },
   { label: "Processing", icon: Box, color: "text-blue-500", bg: "bg-blue-50" },
   { label: "Shipped", icon: Truck, color: "text-purple-500", bg: "bg-purple-50" },
@@ -127,14 +130,35 @@ export default function AdminOrderDetailView({ orderId }: Props) {
             <div className="px-4 py-2">
               <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Status Management</p>
               <div className="flex items-center gap-3 mt-1">
-                <select 
-                  value={order.orderStatus}
-                  onChange={(e) => handleStatusChange(e.target.value as OrderStatus)}
-                  disabled={statusUpdating}
-                  className="bg-slate-50 border-none rounded-lg px-3 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-violet-500 transition-all"
-                >
-                  {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
+                {order.orderStatus === "Pending" ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleStatusChange("Placed")}
+                      disabled={statusUpdating}
+                      className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 transition disabled:opacity-50 shadow-sm"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => handleStatusChange("Cancelled")}
+                      disabled={statusUpdating}
+                      className="flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-rose-700 transition disabled:opacity-50 shadow-sm"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Reject
+                    </button>
+                  </div>
+                ) : (
+                  <select 
+                    value={order.orderStatus}
+                    onChange={(e) => handleStatusChange(e.target.value as OrderStatus)}
+                    disabled={statusUpdating}
+                    className="bg-slate-50 border-none rounded-lg px-3 py-1.5 text-xs font-bold outline-none focus:ring-2 focus:ring-violet-500 transition-all cursor-pointer"
+                  >
+                    {ORDER_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                )}
                 {statusUpdating && <Loader2 className="h-4 w-4 animate-spin text-violet-600" />}
               </div>
             </div>

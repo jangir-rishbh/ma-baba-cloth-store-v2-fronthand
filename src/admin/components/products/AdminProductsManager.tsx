@@ -51,6 +51,9 @@ const CATEGORIES = [
   { id: 5, name: "Accessories" },
 ];
 
+const MIN_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+
 const productMenuActions = [
   { mode: "edit" as const, label: "Edit Product", icon: Pencil, color: "text-blue-600" },
   { mode: "delete" as const, label: "Delete Product", icon: Trash2, color: "text-rose-600" },
@@ -628,7 +631,7 @@ export default function AdminProductsManager() {
                           Click to browse files
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                          {form.imageFile ? form.imageFile.name : "Max 50MB (JPG, PNG, WebP)"}
+                          {form.imageFile ? form.imageFile.name : "Size: 2MB - 5MB (JPG, PNG, WebP)"}
                         </p>
                         <input
                           type="file"
@@ -636,7 +639,18 @@ export default function AdminProductsManager() {
                           className="hidden"
                           onChange={(e) => {
                             if (e.target.files && e.target.files[0]) {
-                              setForm(f => ({ ...f, imageFile: e.target.files![0] }));
+                              const file = e.target.files[0];
+                              if (file.size < MIN_IMAGE_SIZE) {
+                                showToast("Warning: Photo size minimum 2MB honi chahiye. Dusri upload karein.");
+                                e.target.value = "";
+                                return;
+                              }
+                              if (file.size > MAX_IMAGE_SIZE) {
+                                showToast("Warning: Photo size maximum 5MB honi chahiye. Dusri upload karein.");
+                                e.target.value = "";
+                                return;
+                              }
+                              setForm(f => ({ ...f, imageFile: file }));
                             }
                           }}
                         />
@@ -694,7 +708,7 @@ export default function AdminProductsManager() {
                               {form.imageFile ? "Change image" : "Click to choose image"}
                             </p>
                             <p className="mt-1 text-xs text-slate-500">
-                              {form.imageFile ? form.imageFile.name : "Max 50MB (JPG, PNG, WebP)"}
+                              {form.imageFile ? form.imageFile.name : "Size: 2MB - 5MB (JPG, PNG, WebP)"}
                             </p>
                             <input
                               type="file"
@@ -702,7 +716,18 @@ export default function AdminProductsManager() {
                               className="hidden"
                               onChange={(e) => {
                                 if (e.target.files && e.target.files[0]) {
-                                  setForm(f => ({ ...f, imageFile: e.target.files![0] }));
+                                  const file = e.target.files[0];
+                                  if (file.size < MIN_IMAGE_SIZE) {
+                                    showToast("Warning: Photo size minimum 2MB honi chahiye. Dusri upload karein.");
+                                    e.target.value = "";
+                                    return;
+                                  }
+                                  if (file.size > MAX_IMAGE_SIZE) {
+                                    showToast("Warning: Photo size maximum 5MB honi chahiye. Dusri upload karein.");
+                                    e.target.value = "";
+                                    return;
+                                  }
+                                  setForm(f => ({ ...f, imageFile: file }));
                                 }
                               }}
                             />
@@ -793,6 +818,7 @@ export default function AdminProductsManager() {
                                 selectedValues={selectedAttributeValues}
                                 onSelectedValuesChange={setSelectedAttributeValues}
                                 defaultPrice={form.price}
+                                showToast={showToast}
                               />
                             )}
                           </div>

@@ -1,4 +1,5 @@
 export const ORDER_STATUSES = [
+  "Pending",
   "Placed",
   "Processing",
   "Shipped",

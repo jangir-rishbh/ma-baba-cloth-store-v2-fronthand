@@ -19,6 +19,7 @@ type VariationTableProps = {
   selectedValues: Record<string, string[]>;
   onSelectedValuesChange: (next: Record<string, string[]>) => void;
   defaultPrice?: string;
+  showToast?: (msg: string) => void;
 };
 
 export default function VariationTable({
@@ -28,6 +29,7 @@ export default function VariationTable({
   selectedValues,
   onSelectedValuesChange,
   defaultPrice = "",
+  showToast,
 }: VariationTableProps) {
   const attrNames = sortAttributeNames(catalog.map((v) => v.name));
 
@@ -128,6 +130,7 @@ export default function VariationTable({
                   onChange={(next) => updateRow(row.id, next)}
                   onDelete={() => deleteRow(row.id)}
                   canDelete={rows.length > 1}
+                  showToast={showToast}
                 />
               ))}
             </tbody>
@@ -146,4 +149,3 @@ export default function VariationTable({
     </div>
   );
 }
-
