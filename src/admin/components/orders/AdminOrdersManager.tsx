@@ -2,24 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, RefreshCw, Search, Filter, ChevronLeft, ChevronRight, Check, X } from "lucide-react";
+import { Eye, RefreshCw, Search, Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import AdminTopBar from "@/admin/components/AdminTopBar";
 import StatusBadge from "@/admin/components/StatusBadge";
-import OrderStatusSelect from "@/admin/components/orders/OrderStatusSelect";
 import {
   fetchAdminOrders,
   formatMoney,
   formatOrderDate,
-  updateAdminOrderStatus,
+  formatProductsSummary,
 } from "@/lib/adminOrders";
-import type { AdminOrderListItem, OrderStatus } from "@/types/admin/order";
+import type { AdminOrderListItem } from "@/types/admin/order";
 import { ORDER_STATUSES, PAYMENT_STATUSES } from "@/types/admin/order";
 
 export default function AdminOrdersManager() {
   const [orders, setOrders] = useState<AdminOrderListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -76,21 +74,6 @@ export default function AdminOrdersManager() {
     setDateFrom("");
     setDateTo("");
     setPage(1);
-  };
-
-  const handleStatusChange = async (orderId: string, status: OrderStatus) => {
-    setUpdatingId(orderId);
-    try {
-      await updateAdminOrderStatus(orderId, status);
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, orderStatus: status } : o))
-      );
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Update failed");
-      await loadOrders();
-    } finally {
-      setUpdatingId(null);
-    }
   };
 
   return (
@@ -270,9 +253,8 @@ export default function AdminOrdersManager() {
                           <p className="text-xs text-slate-500">{order.customerEmail}</p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-slate-600">
-                        {order.productsCount} item{order.productsCount !== 1 ? "s" : ""}
-                        <span className="text-slate-400"> · {order.lineItemsCount} line</span>
+                      <td className="px-5 py-3.5 text-slate-600 font-medium">
+                        {formatProductsSummary(order.productsCount, order.lineItemsCount)}
                       </td>
                       <td className="px-5 py-3.5 font-bold text-slate-900">
                         {formatMoney(order.totalAmount)}
@@ -281,33 +263,7 @@ export default function AdminOrdersManager() {
                         <StatusBadge status={order.paymentStatus} />
                       </td>
                       <td className="px-5 py-3.5">
-                        {order.orderStatus === "Pending" ? (
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleStatusChange(order.id, "Placed")}
-                              disabled={updatingId === order.id}
-                              className="rounded-full bg-emerald-100 p-1.5 text-emerald-700 hover:bg-emerald-200 transition disabled:opacity-50"
-                              title="Approve Order"
-                            >
-                              <Check className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => handleStatusChange(order.id, "Cancelled")}
-                              disabled={updatingId === order.id}
-                              className="rounded-full bg-rose-100 p-1.5 text-rose-700 hover:bg-rose-200 transition disabled:opacity-50"
-                              title="Reject Order"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-                          </div>
-                        ) : (
-                          <OrderStatusSelect
-                            compact
-                            value={order.orderStatus}
-                            disabled={updatingId === order.id}
-                            onChange={(s) => handleStatusChange(order.id, s)}
-                          />
-                        )}
+                        <StatusBadge status={order.orderStatus} />
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap text-slate-600">
                         {formatOrderDate(order.createdAt)}

@@ -10,6 +10,7 @@ export type AdminProduct = {
   imageCount: number;
   discount?: number;
   variants?: import("@/types/productVariant").ProductVariant[];
+  createdAt?: string;
 };
 
 export type ProductModalMode =

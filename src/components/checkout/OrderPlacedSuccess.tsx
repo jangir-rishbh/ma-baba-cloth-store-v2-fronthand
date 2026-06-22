@@ -98,8 +98,10 @@ export default function OrderPlacedSuccess({
               <span className="text-sm font-bold text-gray-900">{itemCount}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700/80">Total paid</span>
-              <span className="text-lg font-black text-emerald-700">₹{totalAmount.toLocaleString("en-IN")}</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700/80">
+                {isPaid ? "Total paid" : "Total amount"}
+              </span>
+              <span className="text-lg font-black text-emerald-700">{totalAmount ? `₹${totalAmount.toLocaleString("en-IN")}` : "₹0"}</span>
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-emerald-100">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-700/80">Payment</span>

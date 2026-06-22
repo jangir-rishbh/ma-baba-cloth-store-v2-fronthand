@@ -186,3 +186,10 @@ export async function checkBackendHealth(): Promise<boolean> {
     return false;
   }
 }
+
+export async function checkAdminStatus(userId: number) {
+  return request<{ isAdmin: boolean; isSuperAdmin: boolean }>(`/auth/check-admin?userId=${userId}`, {
+    method: "GET",
+  });
+}
+

@@ -118,3 +118,8 @@ export function formatMoney(amount: number | null | undefined) {
 export function statusLabel(status: string) {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
+
+export function formatProductsSummary(productsCount: number, totalQuantity: number) {
+  const productText = productsCount === 1 ? "Product" : "Products";
+  return `${productsCount} ${productText} · Qty ${totalQuantity}`;
+}

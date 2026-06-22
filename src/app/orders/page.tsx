@@ -37,38 +37,50 @@ function OrdersSkeleton() {
   );
 }
 
-function statusBadge(label: string, tone: "green" | "amber" | "blue" | "gray" | "rose") {
+function statusBadge(type: "Payment" | "Order", label: string, tone: "green" | "yellow" | "red" | "blue" | "purple" | "indigo" | "orange" | "gray") {
   const tones = {
     green: "bg-emerald-50 text-emerald-700 border-emerald-100",
-    amber: "bg-amber-50 text-amber-700 border-amber-100",
+    yellow: "bg-amber-50 text-amber-700 border-amber-100",
+    red: "bg-rose-50 text-rose-700 border-rose-100",
     blue: "bg-blue-50 text-blue-700 border-blue-100",
-    gray: "bg-gray-50 text-gray-600 border-gray-100",
-    rose: "bg-rose-50 text-rose-700 border-rose-100",
+    purple: "bg-purple-50 text-purple-700 border-purple-100",
+    indigo: "bg-indigo-50 text-indigo-700 border-indigo-100",
+    orange: "bg-orange-50 text-orange-700 border-orange-100",
+    gray: "bg-slate-50 text-slate-600 border-slate-100",
   };
+  
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${tones[tone]}`}>
-      {label}
-    </span>
+    <div className="flex items-center gap-1.5">
+      <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+        {type}:
+      </span>
+      <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${tones[tone]}`}>
+        {label}
+      </span>
+    </div>
   );
 }
 
-function paymentTone(status: string): "green" | "amber" | "rose" | "gray" {
+function paymentTone(status: string): "green" | "yellow" | "red" | "gray" {
   if (!status) return "gray";
   const s = status.toLowerCase();
   if (s === "paid") return "green";
-  if (s === "pending") return "amber";
-  if (s === "failed") return "rose";
+  if (s === "pending") return "yellow";
+  if (s === "failed") return "red";
   return "gray";
 }
 
-function deliveryTone(status: string): "blue" | "green" | "amber" | "gray" | "rose" {
+function deliveryTone(status: string): "blue" | "purple" | "indigo" | "orange" | "green" | "red" | "gray" {
   if (!status) return "gray";
   const s = status.toLowerCase();
   if (s === "delivered") return "green";
-  if (s === "shipped") return "blue";
-  if (s === "processing" || s === "placed" || s === "pending") return "amber";
-  if (s === "cancelled") return "rose";
-  return "gray";
+  if (s === "shipped") return "indigo";
+  if (s === "out for delivery") return "orange";
+  if (s === "processing") return "purple";
+  if (s === "placed") return "blue";
+  if (s === "cancelled") return "red";
+  if (s === "refunded") return "gray";
+  return "blue"; // Default to blue for others
 }
 
 function formatDate(iso: string) {
@@ -86,104 +98,139 @@ function formatDate(iso: string) {
   }
 }
 
+function getExpectedDelivery(iso: string) {
+  if (!iso) return "N/A";
+  try {
+    const date = new Date(iso);
+    date.setDate(date.getDate() + 5); 
+    return date.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return "N/A";
+  }
+}
+
 function OrderCard({ order, index }: { order: Order; index: number }) {
   const products = (order.products || []) as OrderProduct[];
-  const [isExpanded, setIsExpanded] = useState(false);
-  const PaymentIcon = order.paymentMethod === "cod" ? Banknote : CreditCard;
+  const uniqueProductsCount = products.length;
+  const totalQuantity = products.reduce((sum, p) => sum + (p.quantity || 1), 0);
+  const productsSummary = `${uniqueProductsCount} ${uniqueProductsCount === 1 ? "Product" : "Products"} · Qty ${totalQuantity}`;
 
   return (
     <motion.article
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.06, duration: 0.4 }}
-      className="rounded-2xl border border-gray-100 bg-white shadow-sm shadow-gray-100/60 overflow-hidden hover:shadow-md hover:border-gray-200 transition-all duration-300"
+      className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden hover:shadow-md transition-all duration-300"
     >
-      {/* Header Info */}
-      <div className="bg-gray-50/50 px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Order ID</p>
-            <p className="text-xs font-black text-gray-900">#{order.id.toString().toUpperCase()}</p>
+      {/* Order Header - Amazon/Flipkart Style */}
+      <div className="bg-slate-50/80 px-4 py-4 sm:px-6 border-b border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-y-4">
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Order ID</p>
+              <p className="text-xs font-bold text-slate-900 mt-0.5">#{order.id.toString().toUpperCase()}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Date Placed</p>
+              <p className="text-xs font-bold text-slate-700 mt-0.5">{formatDate(order.createdAt)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Total Items</p>
+              <p className="text-xs font-bold text-slate-700 mt-0.5">{productsSummary}</p>
+            </div>
           </div>
-          <div className="h-8 w-px bg-gray-200 hidden sm:block" />
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Customer</p>
-            <p className="text-xs font-bold text-gray-900">{order.customerName || 'Guest'}</p>
+          <div className="text-left sm:text-right">
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Total Amount</p>
+            <p className="text-sm font-black text-slate-900 mt-0.5">₹{Number(order.totalAmount).toLocaleString("en-IN")}</p>
           </div>
-          <div className="h-8 w-px bg-gray-200 hidden sm:block" />
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Date Placed</p>
-            <p className="text-xs font-bold text-gray-700">{formatDate(order.createdAt)}</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          {statusBadge(order.paymentStatus, paymentTone(order.paymentStatus))}
-          {statusBadge(order.orderStatus, deliveryTone(order.orderStatus))}
         </div>
       </div>
 
-      {/* Items Section */}
-      <div className="p-5 space-y-4">
-        {products.slice(0, isExpanded ? undefined : 1).map((item, idx) => (
-          <div key={idx} className="flex gap-4 group">
-            <div className="relative h-20 w-16 flex-shrink-0 bg-gray-50 rounded-lg overflow-hidden border border-gray-100">
-              {item.image && item.image !== 'null' ? (
-                <Image src={item.image} alt={item.title || "Product"} fill className="object-cover group-hover:scale-105 transition-transform duration-500" sizes="64px" />
-              ) : (
-                <div className="flex h-full items-center justify-center text-gray-300">
-                  <Package className="h-6 w-6" />
-                </div>
-              )}
-            </div>
-            <div className="flex-1 min-w-0 py-1">
-              <h3 className="font-bold text-gray-900 text-sm line-clamp-1 group-hover:text-pink-600 transition-colors">
-                {item.title || "Product Item"}
-              </h3>
-              <p className="text-[11px] text-gray-500 mt-1 font-medium">
-                {item.selectedSize !== 'N/A' && `Size: ${item.selectedSize}`} 
-                {item.selectedColor !== 'Default' && ` • Color: ${item.selectedColor}`}
-                {` • Qty: ${item.quantity}`}
-              </p>
-              <p className="font-black text-gray-900 mt-1 text-sm">₹{Number(item.priceAtPurchase || 0).toLocaleString("en-IN")}</p>
-            </div>
+      {/* Status Bar */}
+      <div className="px-4 py-3 sm:px-6 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {statusBadge("Payment", order.paymentStatus, paymentTone(order.paymentStatus))}
+          {statusBadge("Order", order.orderStatus, deliveryTone(order.orderStatus))}
+        </div>
+        {order.orderStatus !== "Cancelled" && order.orderStatus !== "Delivered" && (
+          <div className="flex items-center gap-2">
+            <Calendar className="h-3.5 w-3.5 text-slate-400" />
+            <p className="text-[11px] font-bold text-slate-500">
+              Expected Delivery: <span className="text-slate-900 font-black ml-1">{getExpectedDelivery(order.createdAt)}</span>
+            </p>
           </div>
-        ))}
-
-        {products.length > 1 && (
-          <button 
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="text-[11px] font-bold text-pink-600 hover:text-pink-700 transition-colors flex items-center gap-1 mt-2"
-          >
-            {isExpanded ? "Show less" : `+ ${products.length - 1} more items...`}
-          </button>
         )}
       </div>
 
-      {/* Footer / Summary */}
-      <div className="px-5 py-4 bg-white border-t border-gray-100 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gray-50 rounded-lg">
-            <PaymentIcon className="h-4 w-4 text-gray-600" />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Payment</p>
-            <p className="text-xs font-bold text-gray-700 capitalize">{order.paymentMethod}</p>
-          </div>
-        </div>
+      {/* Items Section */}
+      <div className="divide-y divide-slate-50">
+        {products.map((item, idx) => (
+          <div key={idx} className="p-4 sm:p-6 flex flex-col sm:flex-row gap-4 sm:gap-6 group">
+            {/* Image Container */}
+            <div className="relative h-24 w-24 sm:h-28 sm:w-24 flex-shrink-0 bg-slate-50 rounded-lg overflow-hidden border border-slate-100 mx-auto sm:mx-0">
+              {item.image && item.image !== 'null' ? (
+                <Image src={item.image} alt={item.title || "Product"} fill className="object-cover group-hover:scale-105 transition-transform duration-500" sizes="100px" />
+              ) : (
+                <div className="flex h-full items-center justify-center text-slate-300">
+                  <Package className="h-10 w-10" />
+                </div>
+              )}
+            </div>
 
-        <div className="flex items-center gap-6">
-          <div className="text-right">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Total Amount</p>
-            <p className="text-lg font-black text-gray-900">₹{Number(order.totalAmount).toLocaleString("en-IN")}</p>
+            {/* Product Info */}
+            <div className="flex-1 min-w-0 flex flex-col justify-center">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                <div className="flex-1">
+                  <h3 className="font-bold text-slate-900 text-base line-clamp-2 hover:text-orange-600 transition-colors cursor-pointer leading-tight">
+                    {item.title || "Product Item"}
+                  </h3>
+                  
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {item.selectedColor && item.selectedColor !== 'Default' && (
+                      <p className="text-[12px] font-medium text-slate-500">
+                        Color: <span className="text-slate-900 font-bold">{item.selectedColor}</span>
+                      </p>
+                    )}
+                    {item.selectedSize && item.selectedSize !== 'N/A' && (
+                      <p className="text-[12px] font-medium text-slate-500">
+                        Size: <span className="text-slate-900 font-bold">{item.selectedSize}</span>
+                      </p>
+                    )}
+                    <p className="text-[12px] font-medium text-slate-500">
+                      Qty: <span className="text-slate-900 font-bold">{item.quantity}</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="sm:text-right flex flex-row sm:flex-col items-center sm:items-end gap-2 sm:gap-0 mt-1 sm:mt-0">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter sm:tracking-normal">Unit Price</p>
+                  <p className="font-black text-slate-900 text-sm sm:text-base">₹{Number(item.priceAtPurchase || 0).toLocaleString("en-IN")}</p>
+                </div>
+              </div>
+            </div>
           </div>
-          <Link
-            href={`/orders/${order.id}`}
-            className="inline-flex items-center gap-2 rounded-xl bg-gray-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-pink-600 transition-all shadow-sm active:scale-95"
-          >
-            <Truck className="h-4 w-4" />
-            Track
-          </Link>
-        </div>
+        ))}
+      </div>
+
+      {/* Footer Actions */}
+      <div className="px-4 py-4 sm:px-6 bg-slate-50/50 flex flex-row items-center justify-end gap-3">
+        <Link
+          href={`/orders/${order.id}`}
+          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all shadow-sm active:scale-95"
+        >
+          View Details
+        </Link>
+        <Link
+          href={`/orders/${order.id}/track`}
+          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-7 py-2.5 text-xs font-bold text-white hover:bg-orange-600 transition-all shadow-sm active:scale-95"
+        >
+          <Truck className="h-4 w-4" />
+          Track
+        </Link>
       </div>
     </motion.article>
   );

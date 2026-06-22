@@ -14,7 +14,7 @@ import {
   X,
   Upload,
   Check,
-  ChevronDown,
+  MoreVertical,
 } from "lucide-react";
 import type { AdminProduct, ProductModalMode } from "@/admin/types/product";
 import StatusBadge from "@/admin/components/StatusBadge";
@@ -54,17 +54,25 @@ const CATEGORIES = [
 const MIN_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
-const productMenuActions = [
-  { mode: "edit" as const, label: "Edit Product", icon: Pencil, color: "text-blue-600" },
-  { mode: "delete" as const, label: "Delete Product", icon: Trash2, color: "text-rose-600" },
-  { mode: "images" as const, label: "Upload Images", icon: ImagePlus, color: "text-emerald-600" },
-  { mode: "price" as const, label: "Change Price", icon: IndianRupee, color: "text-amber-600" },
-  { mode: "stock" as const, label: "Manage Stock", icon: Package, color: "text-indigo-600" },
-];
+
 
 function formatPrice(n: number | null | undefined) {
   if (n == null) return "₹0";
   return `₹${n.toLocaleString("en-IN")}`;
+}
+
+function formatDate(dateStr: string | null | undefined) {
+  if (!dateStr) return "—";
+  try {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    return "—";
+  }
 }
 
 const emptyForm = {
@@ -93,10 +101,6 @@ export default function AdminProductsManager() {
     Record<string, string[]>
   >({});
 
-  useEffect(() => {
-    loadProducts();
-  }, []);
-
   async function loadCatalogVariables() {
     setVariablesLoading(true);
     try {
@@ -115,16 +119,10 @@ export default function AdminProductsManager() {
     }
   }
 
-  useEffect(() => {
-    if (modal === "add" || (modal === "edit" && form.isVariableProduct)) {
-      loadCatalogVariables();
-    }
-  }, [modal, form.isVariableProduct]);
-
   async function loadProducts() {
     setLoading(true);
     try {
-      let res = await fetchProducts();
+      const res = await fetchProducts();
       if (res.success && res.data) {
         setProducts(res.data.map(productToAdmin));
       } else {
@@ -139,6 +137,16 @@ export default function AdminProductsManager() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
+  useEffect(() => {
+    if (modal === "add" || (modal === "edit" && form.isVariableProduct)) {
+      loadCatalogVariables();
+    }
+  }, [modal, form.isVariableProduct]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return products;
@@ -431,129 +439,216 @@ export default function AdminProductsManager() {
           </div>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((product, i) => {
-                const menuOpen = openMenuId === product.id;
-
-                return (
-                  <motion.article
-                    key={product.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.04 }}
-                    className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition hover:shadow-md"
-                  >
-                    <div className="relative h-36 overflow-hidden bg-slate-100">
-                      {product.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-2xl font-bold text-violet-400">
-                          {product.name.charAt(0)}
-                        </div>
-                      )}
-                      {(product.discount ?? 0) > 0 && (
-                        <span className="absolute left-3 top-3 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
-                          -{product.discount}%
-                        </span>
-                      )}
-                      <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-white backdrop-blur-sm">
-                        <ImagePlus className="h-3 w-3" />
-                        {product.imageCount}
-                      </span>
-                    </div>
-
-                    <div className="space-y-3 p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[10px] font-semibold uppercase tracking-wider text-violet-600">
-                            {product.id}
-                          </p>
-                          <h3 className="truncate font-bold text-slate-900">{product.name}</h3>
-                          <p className="text-xs text-slate-500">
-                            {product.categoryId ? CATEGORY_MAP[product.categoryId] : "Uncategorized"}
-                          </p>
-                        </div>
-                        <StatusBadge status={product.status} />
-                      </div>
-
-                      <div className="flex items-end justify-between">
-                        <div>
-                          <p className="text-lg font-bold text-slate-900">
-                            {formatPrice(product.price)}
-                          </p>
-                        </div>
-                        <p className="text-xs text-slate-500">
-                          Stock: <span className="font-bold text-slate-800">{product.stock}</span>
-                        </p>
-                      </div>
-
-                      {/* Edit button → options menu */}
-                      <div
-                        className="relative border-t border-slate-100 pt-3"
-                        onClick={(e) => e.stopPropagation()}
+            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[1000px] text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200/80 bg-slate-50/75">
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Product Image</th>
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Product Name</th>
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Category</th>
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Price</th>
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Stock</th>
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Status</th>
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Variants Count</th>
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Created Date</th>
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filtered.map((product, i) => (
+                      <motion.tr
+                        key={product.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.02, duration: 0.2 }}
+                        className="group transition hover:bg-violet-50/20"
                       >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setOpenMenuId(menuOpen ? null : product.id);
-                          }}
-                          className={`flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition ${menuOpen
-                              ? "bg-violet-600 text-white shadow-lg shadow-violet-500/25"
-                              : "bg-slate-100 text-slate-700 hover:bg-violet-50 hover:text-violet-700"
-                            }`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                          Edit
-                          <ChevronDown
-                            className={`h-4 w-4 transition ${menuOpen ? "rotate-180" : ""}`}
-                          />
-                        </button>
-
-                        <AnimatePresence>
-                          {menuOpen && (
-                            <motion.div
-                              initial={{ opacity: 0, y: -8, scale: 0.96 }}
-                              animate={{ opacity: 1, y: 0, scale: 1 }}
-                              exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                              transition={{ duration: 0.15 }}
-                              className="absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
-                            >
-                              <div className="border-b border-slate-100 bg-slate-50 px-3 py-2">
-                                <p className="truncate text-xs font-semibold text-slate-700">
-                                  {product.name}
-                                </p>
+                        {/* Product Image */}
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 shadow-sm transition group-hover:scale-105">
+                            {product.image ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={product.image}
+                                alt={product.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center bg-violet-50 font-bold text-violet-600">
+                                {product.name.charAt(0)}
                               </div>
-                              <ul className="py-1">
-                                {productMenuActions.map((action) => {
-                                  const Icon = action.icon;
-                                  return (
-                                    <li key={action.mode}>
-                                      <button
-                                        type="button"
-                                        onClick={() => openProductModal(product, action.mode)}
-                                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-violet-50"
-                                      >
-                                        <Icon className={`h-4 w-4 shrink-0 ${action.color}`} />
-                                        {action.label}
-                                      </button>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            </motion.div>
+                            )}
+                            {(product.discount ?? 0) > 0 && (
+                              <span className="absolute left-0.5 top-0.5 rounded-full bg-rose-500 px-1 py-0.2 text-[8px] font-extrabold text-white">
+                                -{product.discount}%
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Product Name */}
+                        <td className="px-6 py-4">
+                          <div className="max-w-[240px]">
+                            <h4 className="font-bold text-slate-900 line-clamp-1 group-hover:text-violet-600 transition">
+                              {product.name}
+                            </h4>
+                            <span className="mt-0.5 block font-mono text-[10px] text-slate-400">
+                              #{product.id}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Category */}
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span className="inline-flex items-center rounded-lg bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10">
+                            {product.categoryId ? CATEGORY_MAP[product.categoryId] : "Uncategorized"}
+                          </span>
+                        </td>
+
+                        {/* Price */}
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex flex-col">
+                            <span className="font-semibold text-slate-900">
+                              {formatPrice(product.price)}
+                            </span>
+                            {product.discount ? (
+                              <span className="text-[11px] text-slate-400 line-through">
+                                {formatPrice(Math.round(product.price / (1 - product.discount / 100)))}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+
+                        {/* Stock */}
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span
+                            className={`text-sm font-semibold ${
+                              product.stock === 0
+                                ? "text-rose-600"
+                                : product.stock <= 10
+                                ? "text-amber-600"
+                                : "text-slate-700"
+                            }`}
+                          >
+                            {product.stock}
+                          </span>
+                        </td>
+
+                        {/* Status */}
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <StatusBadge status={product.status} />
+                        </td>
+
+                        {/* Variants Count */}
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {product.isVariableProduct ? (
+                            <span className="inline-flex items-center rounded-md bg-violet-50 px-2 py-1 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-700/10">
+                              {product.variants?.length || 0} variants
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
                           )}
-                        </AnimatePresence>
-                      </div>
-                    </div>
-                  </motion.article>
-                );
-              })}
+                        </td>
+
+                        {/* Created Date */}
+                        <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500">
+                          {formatDate(product.createdAt)}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                          <div className="relative inline-block text-left" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuId(openMenuId === product.id ? null : product.id);
+                              }}
+                              className={`rounded-lg p-1.5 transition ${
+                                openMenuId === product.id
+                                  ? "bg-violet-100 text-violet-700"
+                                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                              }`}
+                            >
+                              <MoreVertical className="h-5 w-5" />
+                            </button>
+
+                            <AnimatePresence>
+                              {openMenuId === product.id && (
+                                <motion.div
+                                  initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                                  exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                                  transition={{ duration: 0.15 }}
+                                  className="absolute right-0 mt-1 w-48 origin-top-right rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl z-50 text-left"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      openProductModal(product, "edit");
+                                      setOpenMenuId(null);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"
+                                  >
+                                    <Pencil className="h-4 w-4 text-blue-600" />
+                                    Edit Product
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      openProductModal(product, "images");
+                                      setOpenMenuId(null);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"
+                                  >
+                                    <ImagePlus className="h-4 w-4 text-emerald-600" />
+                                    Upload Images
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      openProductModal(product, "price");
+                                      setOpenMenuId(null);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"
+                                  >
+                                    <IndianRupee className="h-4 w-4 text-amber-600" />
+                                    Change Price
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      openProductModal(product, "stock");
+                                      setOpenMenuId(null);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"
+                                  >
+                                    <Package className="h-4 w-4 text-indigo-600" />
+                                    Manage Stock
+                                  </button>
+                                  <div className="my-1 border-t border-slate-100" />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      openProductModal(product, "delete");
+                                      setOpenMenuId(null);
+                                    }}
+                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                                  >
+                                    <Trash2 className="h-4 w-4 text-rose-600" />
+                                    Delete Product
+                                  </button>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        </td>
+                      </motion.tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {filtered.length === 0 && (
