@@ -106,17 +106,10 @@ export default function VariationRow({
             onChange={(e) => {
               if (e.target.files && e.target.files[0]) {
                 const file = e.target.files[0];
-                const MIN_SIZE = 2 * 1024 * 1024;
-                const MAX_SIZE = 5 * 1024 * 1024;
+                const MAX_SIZE = 2 * 1024 * 1024;
 
-                if (file.size < MIN_SIZE) {
-                  const msg = "Warning: Photo size minimum 2MB honi chahiye. Dusri upload karein.";
-                  if (showToast) showToast(msg); else alert(msg);
-                  e.target.value = "";
-                  return;
-                }
                 if (file.size > MAX_SIZE) {
-                  const msg = "Warning: Photo size maximum 5MB honi chahiye. Dusri upload karein.";
+                  const msg = "Warning: Photo size maximum 2MB honi chahiye. Dusri upload karein.";
                   if (showToast) showToast(msg); else alert(msg);
                   e.target.value = "";
                   return;

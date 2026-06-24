@@ -51,8 +51,7 @@ const CATEGORIES = [
   { id: 5, name: "Accessories" },
 ];
 
-const MIN_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
 
 
 
@@ -89,6 +88,7 @@ export default function AdminProductsManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<number | "">("");
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
   const [activeProduct, setActiveProduct] = useState<AdminProduct | null>(null);
   const [modal, setModal] = useState<ProductModalMode>(null);
@@ -147,16 +147,36 @@ export default function AdminProductsManager() {
       loadCatalogVariables();
     }
   }, [modal, form.isVariableProduct]);
+  const categoryCounts = useMemo(() => {
+    const counts: Record<number, number> = {};
+    for (const cat of CATEGORIES) {
+      counts[cat.id] = 0;
+    }
+    for (const p of products) {
+      if (p.categoryId && counts[p.categoryId] !== undefined) {
+        counts[p.categoryId]++;
+      }
+    }
+    return counts;
+  }, [products]);
+
   const filtered = useMemo(() => {
+    let list = products;
+
+    if (categoryFilter !== "") {
+      list = list.filter((p) => p.categoryId === categoryFilter);
+    }
+
     const q = search.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
+    if (!q) return list;
+
+    return list.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         String(p.id).includes(q) ||
         (p.categoryId && CATEGORY_MAP[p.categoryId]?.toLowerCase().includes(q))
     );
-  }, [products, search]);
+  }, [products, search, categoryFilter]);
 
   useEffect(() => {
     if (!openMenuId) return;
@@ -311,7 +331,7 @@ export default function AdminProductsManager() {
           showToast(res.message || "Add failed");
           return;
         }
-        setProducts((prev) => [productToAdmin(res.data!), ...prev]);
+        setProducts((prev) => [...prev, productToAdmin(res.data!)]);
         showToast("Product added — home page par dikhega");
       } else if (activeProduct) {
         if (modal === "delete") {
@@ -403,26 +423,55 @@ export default function AdminProductsManager() {
       {/* Add Product — header ke niche */}
       <div className="border-b border-slate-200/80 bg-white/80 px-6 py-4 backdrop-blur-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={openAddModal}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-500/30 transition hover:brightness-110"
-          >
-            <Plus className="h-5 w-5" />
-            Add Product
-          </motion.button>
+          <div className="flex items-center gap-3">
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={openAddModal}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-500/30 transition hover:brightness-110"
+            >
+              <Plus className="h-5 w-5" />
+              Add Product
+            </motion.button>
+            <span className="inline-flex items-center rounded-lg bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700 ring-1 ring-inset ring-violet-700/10">
+              {categoryFilter === ""
+                ? `Total Products: ${filtered.length}`
+                : `${CATEGORY_MAP[categoryFilter]}: ${filtered.length} products`}
+            </span>
+          </div>
 
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search products..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-500/20"
-            />
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end sm:justify-end">
+            <label className="block w-full sm:w-auto">
+              <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Category
+              </span>
+              <select
+                value={categoryFilter === "" ? "" : String(categoryFilter)}
+                onChange={(e) =>
+                  setCategoryFilter(e.target.value === "" ? "" : Number(e.target.value))
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-500/20 sm:min-w-[200px]"
+              >
+                <option value="">All Categories ({products.length})</option>
+                {CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name} ({categoryCounts[cat.id] ?? 0})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search products..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-500/20"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -444,6 +493,7 @@ export default function AdminProductsManager() {
                 <table className="w-full min-w-[1000px] text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200/80 bg-slate-50/75">
+                      <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500 w-12">S.No</th>
                       <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Product Image</th>
                       <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Product Name</th>
                       <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Category</th>
@@ -464,6 +514,10 @@ export default function AdminProductsManager() {
                         transition={{ delay: i * 0.02, duration: 0.2 }}
                         className="group transition hover:bg-violet-50/20"
                       >
+                        {/* Serial Number */}
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-500">
+                          {i + 1}
+                        </td>
                         {/* Product Image */}
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 shadow-sm transition group-hover:scale-105">
@@ -594,39 +648,6 @@ export default function AdminProductsManager() {
                                     <Pencil className="h-4 w-4 text-blue-600" />
                                     Edit Product
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      openProductModal(product, "images");
-                                      setOpenMenuId(null);
-                                    }}
-                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"
-                                  >
-                                    <ImagePlus className="h-4 w-4 text-emerald-600" />
-                                    Upload Images
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      openProductModal(product, "price");
-                                      setOpenMenuId(null);
-                                    }}
-                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"
-                                  >
-                                    <IndianRupee className="h-4 w-4 text-amber-600" />
-                                    Change Price
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      openProductModal(product, "stock");
-                                      setOpenMenuId(null);
-                                    }}
-                                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-violet-50 hover:text-violet-700"
-                                  >
-                                    <Package className="h-4 w-4 text-indigo-600" />
-                                    Manage Stock
-                                  </button>
                                   <div className="my-1 border-t border-slate-100" />
                                   <button
                                     type="button"
@@ -726,7 +747,7 @@ export default function AdminProductsManager() {
                           Click to browse files
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                          {form.imageFile ? form.imageFile.name : "Size: 2MB - 5MB (JPG, PNG, WebP)"}
+                          {form.imageFile ? form.imageFile.name : "Size: maximum 2MB (JPG, PNG, WebP)"}
                         </p>
                         <input
                           type="file"
@@ -735,13 +756,8 @@ export default function AdminProductsManager() {
                           onChange={(e) => {
                             if (e.target.files && e.target.files[0]) {
                               const file = e.target.files[0];
-                              if (file.size < MIN_IMAGE_SIZE) {
-                                showToast("Warning: Photo size minimum 2MB honi chahiye. Dusri upload karein.");
-                                e.target.value = "";
-                                return;
-                              }
                               if (file.size > MAX_IMAGE_SIZE) {
-                                showToast("Warning: Photo size maximum 5MB honi chahiye. Dusri upload karein.");
+                                showToast("Warning: Photo size maximum 2MB honi chahiye. Dusri upload karein.");
                                 e.target.value = "";
                                 return;
                               }
@@ -803,7 +819,7 @@ export default function AdminProductsManager() {
                               {form.imageFile ? "Change image" : "Click to choose image"}
                             </p>
                             <p className="mt-1 text-xs text-slate-500">
-                              {form.imageFile ? form.imageFile.name : "Size: 2MB - 5MB (JPG, PNG, WebP)"}
+                              {form.imageFile ? form.imageFile.name : "Size: maximum 2MB (JPG, PNG, WebP)"}
                             </p>
                             <input
                               type="file"
@@ -812,13 +828,8 @@ export default function AdminProductsManager() {
                               onChange={(e) => {
                                 if (e.target.files && e.target.files[0]) {
                                   const file = e.target.files[0];
-                                  if (file.size < MIN_IMAGE_SIZE) {
-                                    showToast("Warning: Photo size minimum 2MB honi chahiye. Dusri upload karein.");
-                                    e.target.value = "";
-                                    return;
-                                  }
                                   if (file.size > MAX_IMAGE_SIZE) {
-                                    showToast("Warning: Photo size maximum 5MB honi chahiye. Dusri upload karein.");
+                                    showToast("Warning: Photo size maximum 2MB honi chahiye. Dusri upload karein.");
                                     e.target.value = "";
                                     return;
                                   }

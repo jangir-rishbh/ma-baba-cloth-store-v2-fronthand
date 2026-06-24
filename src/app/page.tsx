@@ -1,6 +1,8 @@
 import ProductCard from "@/components/products/ProductCard";
 import { fetchProductsServer } from "@/lib/products";
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const categories = [
     { id: 1, name: "Men" },

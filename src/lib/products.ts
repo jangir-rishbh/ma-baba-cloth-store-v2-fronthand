@@ -51,8 +51,7 @@ export async function fetchProductsServer(categoryId?: number): Promise<Product[
   const url = serverApiUrl(`/products${qs}`);
 
   try {
-    // Use ISR instead of no-store to allow build to pass and have fast loads
-    const res = await fetch(url, { next: { revalidate: 60 } });
+    const res = await fetch(url, { cache: "no-store" });
     const body = await parseResponse<Product[]>(res);
     if (body.success && body.data) return body.data;
   } catch (err) {
@@ -66,7 +65,7 @@ export async function fetchProductsServer(categoryId?: number): Promise<Product[
 
 export async function fetchProductByIdServer(id: number): Promise<Product | null> {
   try {
-    const res = await fetch(serverApiUrl(`/products/${id}`), { next: { revalidate: 60 } });
+    const res = await fetch(serverApiUrl(`/products/${id}`), { cache: "no-store" });
     const body = await parseResponse<Product>(res);
     if (body.success && body.data) return body.data;
   } catch (err) {

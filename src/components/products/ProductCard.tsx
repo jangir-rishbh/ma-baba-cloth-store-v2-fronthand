@@ -3,14 +3,13 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Heart, ShoppingCart, Star } from 'lucide-react';
+import { Heart, Star } from 'lucide-react';
 import { Product } from '@/types/product';
 import { getDefaultCardVariant, resolveVariantImage } from '@/lib/variations';
-import { addToCart, addToWishlist, removeFromWishlist } from '@/lib/api';
-import { getStoredUser, notifyCartChange, notifyWishlistChange } from '@/lib/auth';
+import { addToWishlist, removeFromWishlist } from '@/lib/api';
+import { getStoredUser, notifyWishlistChange } from '@/lib/auth';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useRouter } from 'next/navigation';
-import { useCart } from '@/components/providers/CartProvider';
 import { useWishlist } from '@/components/providers/WishlistProvider';
 
 interface ProductCardProps {
@@ -18,11 +17,9 @@ interface ProductCardProps {
 }
 
 const ProductCard = ({ product }: ProductCardProps) => {
-  const [loading, setLoading] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const router = useRouter();
   const { showToast } = useToast();
-  const { isInCart, refreshCart } = useCart();
   const { isInWishlist, wishlistItems, refreshWishlist } = useWishlist();
 
   const defaultVariant =
@@ -32,8 +29,6 @@ const ProductCard = ({ product }: ProductCardProps) => {
   const cardImage = resolveVariantImage(defaultVariant, product.image || "");
   const cardPrice = defaultVariant?.price ?? product.price ?? 0;
 
-  const variantId = defaultVariant?.id || (product.variants?.[0]?.id);
-  const alreadyInCart = variantId ? isInCart(variantId) : false;
   const alreadyInWishlist = isInWishlist(product.id);
 
   const handleWishlistToggle = async (e: React.MouseEvent) => {
@@ -72,49 +67,6 @@ const ProductCard = ({ product }: ProductCardProps) => {
       showToast('Action failed', 'error');
     } finally {
       setWishlistLoading(false);
-    }
-  };
-
-  const handleAddToCart = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    const user = getStoredUser();
-    if (!user) {
-      alert('Please login to add products to cart');
-      router.push('/login');
-      return;
-    }
-
-    if (alreadyInCart) {
-      router.push('/cart');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const variantId = defaultVariant?.id || (product.variants?.[0]?.id);
-      if (!variantId) {
-        throw new Error('No variant found');
-      }
-      const res = await addToCart(user.id, 1, variantId, {
-        name: product.name,
-        price: cardPrice,
-        image: cardImage,
-        rating: Number(product.rating),
-        isNew: product.isNew,
-      });
-      if (res.success) {
-        notifyCartChange();
-        await refreshCart();
-        showToast('Item add successfully', 'success');
-      } else {
-        showToast(res.message || 'Failed to add item to cart', 'error');
-      }
-    } catch (error) {
-      console.error('Error adding to cart:', error);
-      showToast('Something went wrong. Please try again.', 'error');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -165,17 +117,6 @@ const ProductCard = ({ product }: ProductCardProps) => {
         >
           <Heart className={`w-4 h-4 ${alreadyInWishlist ? 'fill-current' : ''}`} />
         </button>
-
-        <div className="absolute bottom-0 left-0 right-0 p-4 translate-y-full group-hover:translate-y-0 transition-transform duration-300 z-10">
-          <button
-            onClick={handleAddToCart}
-            disabled={loading}
-            className={`w-full ${alreadyInCart ? 'bg-orange-600 hover:bg-orange-700' : 'bg-black hover:bg-gray-900'} text-white py-2.5 rounded-full text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-lg disabled:opacity-50`}
-          >
-            <ShoppingCart className="w-4 h-4" />
-            {loading ? 'Adding...' : alreadyInCart ? 'Go to Cart' : 'Add to Cart'}
-          </button>
-        </div>
       </div>
 
       <div className="p-4 flex flex-col flex-grow">

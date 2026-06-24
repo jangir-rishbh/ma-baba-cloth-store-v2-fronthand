@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { NAV_CATEGORIES } from "@/constants/categories";
 import { fetchProductsServer } from "@/lib/products";
 
+export const dynamic = "force-dynamic";
+
 export default async function CategoryPage({
   params,
 }: {
