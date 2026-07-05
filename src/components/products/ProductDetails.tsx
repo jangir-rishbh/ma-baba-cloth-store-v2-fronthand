@@ -40,18 +40,22 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
   const {
     isVariableProduct,
     colorKey,
-    sizeKey,
     colorOptions,
+    sizeKey,
     sizeOptions,
     selectedColor,
     selectedSize,
     currentImage,
+    currentImageIndex,
     currentPrice,
     activeVariant,
+    variantImages,
     outOfStock,
     displayStock,
     selectColor,
     selectSize,
+    selectThumbnail,
+    selectImageIndex,
     variantThumbnails,
   } = useProductDetailVariant(product);
 
@@ -204,22 +208,27 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
               )}
             </div>
 
-            {isVariableProduct && variantThumbnails.length > 1 && (
-              <div className="grid grid-cols-4 gap-4">
-                {variantThumbnails.map((img) => (
+            {/* Gallery thumbnails — all images for the selected variant */}
+            {isVariableProduct && variantImages.length > 1 && (
+              <div className="flex gap-2 pb-2 overflow-x-auto">
+                {variantImages.map((imgUrl, idx) => (
                   <button
-                    key={img}
+                    key={idx}
                     type="button"
-                    onClick={() => setMainImage(img)}
-                    className={`aspect-square rounded-lg overflow-hidden border-2 transition-all ${
-                      mainImage === img ? 'border-black' : 'border-transparent hover:border-gray-300'
+                    onClick={() => selectImageIndex(idx)}
+                    className={`aspect-square w-16 shrink-0 rounded-lg overflow-hidden border-2 transition-all ${
+                      currentImageIndex === idx
+                        ? 'border-black ring-1 ring-black/20'
+                        : 'border-transparent hover:border-gray-300'
                     }`}
                   >
-                    <img src={img || ''} alt="" className="w-full h-full object-cover" />
+                    <img src={imgUrl} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
             )}
+
+
           </div>
 
           <div className="flex flex-col">
@@ -241,6 +250,56 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
                 </div>
               </div>
 
+              {/* Color selector — above price */}
+              {isVariableProduct && colorOptions.length > 0 && colorKey && (
+                <div className="mb-5">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 mb-3">
+                    {colorKey}
+                  </h3>
+                  <ProductColorSwatches
+                    colors={colorOptions}
+                    selectedColor={selectedColor}
+                    colorKey={colorKey}
+                    variants={product.variants || []}
+                    fallbackImage={product.image}
+                    onSelectColor={selectColor}
+                  />
+                </div>
+              )}
+
+              {/* Size selector — above price */}
+              {isVariableProduct && product.variants && sizeOptions.length > 0 && (
+                <div className="mb-5">
+                  <div className="flex justify-between items-center mb-3">
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900">
+                      Select {sizeKey || 'Size'}
+                    </h3>
+                    <button
+                      type="button"
+                      className="text-sm font-bold text-pink-600 hover:underline uppercase tracking-tight"
+                    >
+                      Size Chart
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {sizeOptions.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => selectSize(size)}
+                        className={`flex items-center justify-center min-w-[56px] h-12 px-4 rounded-full border font-bold transition-all ${
+                          selectedSize === size
+                            ? 'border-pink-600 text-pink-600 bg-pink-50'
+                            : 'border-gray-200 text-gray-900 hover:border-black'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="flex items-baseline space-x-3">
                 <span
                   key={currentPrice}
@@ -260,64 +319,6 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
                 </p>
               )}
             </div>
-
-            {isVariableProduct && product.variants && (
-              <div className="py-6 border-b space-y-6">
-                {colorOptions.length > 0 && (
-                  <div>
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 mb-4">
-                      Select {colorKey || 'Color'}
-                      {selectedColor && (
-                        <span className="ml-2 font-medium text-gray-500 normal-case">
-                          — {selectedColor}
-                        </span>
-                      )}
-                    </h3>
-                    <ProductColorSwatches
-                      colors={colorOptions}
-                      selectedColor={selectedColor}
-                      colorKey={colorKey}
-                      variants={product.variants}
-                      fallbackImage={product.image}
-                      onSelectColor={selectColor}
-                      size="lg"
-                    />
-                  </div>
-                )}
-
-                {sizeOptions.length > 0 && (
-                  <div>
-                    <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900">
-                        Select {sizeKey || 'Size'}
-                      </h3>
-                      <button
-                        type="button"
-                        className="text-sm font-bold text-pink-600 hover:underline uppercase tracking-tight"
-                      >
-                        Size Chart
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-3">
-                      {sizeOptions.map((size) => (
-                        <button
-                          key={size}
-                          type="button"
-                          onClick={() => selectSize(size)}
-                          className={`flex items-center justify-center min-w-[56px] h-12 px-4 rounded-full border font-bold transition-all ${
-                            selectedSize === size
-                              ? 'border-pink-600 text-pink-600 bg-pink-50'
-                              : 'border-gray-200 text-gray-900 hover:border-black'
-                          }`}
-                        >
-                          {size}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
 
             <div className="py-6 border-b">
               <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 mb-4">Quantity</h3>

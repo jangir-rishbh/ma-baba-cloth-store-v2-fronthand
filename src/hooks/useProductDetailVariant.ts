@@ -9,7 +9,10 @@ import {
   getColorAttributeKey,
   getSizeAttributeKey,
   getVariantByColor,
-  resolveVariantImage,
+  getVariantGallery,
+  getVariantImages,
+  resolveDetailPageImage,
+  type VariantThumbnail,
 } from "@/lib/variations";
 
 export function useProductDetailVariant(product: Product) {
@@ -51,11 +54,22 @@ export function useProductDetailVariant(product: Product) {
 
   const [selectedColor, setSelectedColor] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   useEffect(() => {
-    if (!isVariableProduct) return;
-    setSelectedColor(colorOptions[0] ?? "");
-    setSelectedSize(sizeOptions[0] ?? "");
+    if (!isVariableProduct || !product.variants?.length) return;
+    const withImage = product.variants.find((v) => v.images?.[0] || v.image?.trim());
+    const defaultVariant = withImage ?? product.variants[0];
+    if (colorKey && defaultVariant.attributes[colorKey]) {
+      setSelectedColor(defaultVariant.attributes[colorKey]);
+    } else {
+      setSelectedColor(colorOptions[0] ?? "");
+    }
+    if (sizeKey && defaultVariant.attributes[sizeKey]) {
+      setSelectedSize(defaultVariant.attributes[sizeKey]);
+    } else {
+      setSelectedSize(sizeOptions[0] ?? "");
+    }
   }, [product.id, isVariableProduct, colorOptions.join("|"), sizeOptions.join("|")]);
 
   const selectedAttributes = useMemo(() => {
@@ -75,14 +89,34 @@ export function useProductDetailVariant(product: Product) {
     return product.variants[0] ?? null;
   }, [isVariableProduct, product.variants, selectedAttributes, selectedColor, colorKey]);
 
+  useEffect(() => {
+    setCurrentImageIndex(0);
+  }, [activeVariant?.id]);
+
+  const variantImages = useMemo(
+    () => (isVariableProduct ? getVariantGallery(activeVariant) : []),
+    [isVariableProduct, activeVariant]
+  );
+
   const currentImage = useMemo(
-    () => resolveVariantImage(activeVariant, product.image),
-    [activeVariant, product.image]
+    () => {
+      if (variantImages.length > 0) {
+        return variantImages[currentImageIndex] || variantImages[0];
+      }
+      return isVariableProduct
+        ? resolveDetailPageImage(activeVariant, product.image)
+        : product.image || "";
+    },
+    [variantImages, currentImageIndex, isVariableProduct, activeVariant, product.image]
   );
 
   const currentPrice = activeVariant?.price ?? product.price;
   const displayStock = activeVariant?.stock ?? product.stock ?? 0;
   const outOfStock = displayStock <= 0;
+
+  const selectImageIndex = useCallback((index: number) => {
+    setCurrentImageIndex(index);
+  }, []);
 
   const selectColor = useCallback((color: string) => {
     setSelectedColor(color);
@@ -92,19 +126,25 @@ export function useProductDetailVariant(product: Product) {
     setSelectedSize(size);
   }, []);
 
-  const variantThumbnails = useMemo(() => {
-    if (!product.variants?.length) return [product.image];
-    const seen = new Set<string>();
-    const urls: string[] = [];
-    for (const v of product.variants) {
-      const url = resolveVariantImage(v, product.image);
-      if (!seen.has(url)) {
-        seen.add(url);
-        urls.push(url);
+  const selectThumbnail = useCallback(
+    (thumb: VariantThumbnail) => {
+      if (!product.variants?.length) return;
+      const variant = product.variants.find((v) => v.id === thumb.variantId);
+      if (!variant) return;
+      if (colorKey && variant.attributes[colorKey]) {
+        setSelectedColor(variant.attributes[colorKey]);
       }
-    }
-    return urls.length ? urls : [product.image];
-  }, [product.variants, product.image]);
+      if (sizeKey && variant.attributes[sizeKey]) {
+        setSelectedSize(variant.attributes[sizeKey]);
+      }
+    },
+    [product.variants, colorKey, sizeKey]
+  );
+
+  const variantThumbnails = useMemo((): VariantThumbnail[] => {
+    if (!product.variants?.length) return [];
+    return getVariantImages(product.variants);
+  }, [product.variants]);
 
   return {
     isVariableProduct,
@@ -115,12 +155,16 @@ export function useProductDetailVariant(product: Product) {
     selectedColor,
     selectedSize,
     currentImage,
+    currentImageIndex,
     currentPrice,
     activeVariant,
+    variantImages,
     displayStock,
     outOfStock,
     selectColor,
     selectSize,
+    selectThumbnail,
+    selectImageIndex,
     variantThumbnails,
   };
 }

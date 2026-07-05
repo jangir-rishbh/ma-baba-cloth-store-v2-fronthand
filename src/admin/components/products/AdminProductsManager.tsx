@@ -213,14 +213,27 @@ export default function AdminProductsManager() {
 
     if (product.variants && product.variants.length > 0) {
       setVariationRows(
-        product.variants.map((v) => ({
-          id: String(v.id),
-          attributes: v.attributes,
-          price: String(v.price),
-          stock: String(v.stock),
-          image: v.image || "",
-          imageFile: null,
-        }))
+        product.variants.map((v) => {
+          const imageUrls = v.images?.length
+            ? v.images
+            : v.image
+              ? v.image.split(",").map(u => u.trim()).filter(Boolean)
+              : [];
+          const imageSlots = imageUrls.map((url, idx) => ({
+            id: `slot-${v.id}-${idx}-${Date.now()}-${Math.random()}`,
+            url,
+            file: null,
+          }));
+          return {
+            id: String(v.id),
+            attributes: v.attributes,
+            price: String(v.price),
+            stock: String(v.stock),
+            image: v.image || "",
+            imageFile: null,
+            imageSlots,
+          };
+        })
       );
     } else {
       setVariationRows([]);
@@ -270,18 +283,36 @@ export default function AdminProductsManager() {
       async function uploadVariantImages(rows: typeof variationRows) {
         const uploaded = [];
         for (const row of rows) {
-          let variantImageUrl = row.image?.trim() || "";
-          if (row.imageFile) {
-            const uploadRes = await uploadImage(row.imageFile);
-            if (uploadRes.success && uploadRes.data) {
-              variantImageUrl = uploadRes.data.imageUrl;
+          const imageUrls: string[] = [];
+          if (row.imageSlots && row.imageSlots.length > 0) {
+            for (const slot of row.imageSlots) {
+              if (slot.file) {
+                const uploadRes = await uploadImage(slot.file);
+                if (uploadRes.success && uploadRes.data) {
+                  imageUrls.push(uploadRes.data.imageUrl);
+                }
+              } else if (slot.url) {
+                imageUrls.push(slot.url);
+              }
+            }
+          } else {
+            let variantImageUrl = row.image?.trim() || "";
+            if (row.imageFile) {
+              const uploadRes = await uploadImage(row.imageFile);
+              if (uploadRes.success && uploadRes.data) {
+                variantImageUrl = uploadRes.data.imageUrl;
+              }
+            }
+            if (variantImageUrl) {
+              imageUrls.push(variantImageUrl);
             }
           }
           uploaded.push({
             attributes: row.attributes,
             price: Number(row.price) || 0,
             stock: Number(row.stock) || 0,
-            image: variantImageUrl || null,
+            images: imageUrls,
+            image: imageUrls[0] || null,
             sortOrder: uploaded.length,
           });
         }
@@ -320,6 +351,7 @@ export default function AdminProductsManager() {
           payload.variants = [{
             price: price,
             stock: stock,
+            images: finalImage ? [finalImage] : [],
             image: finalImage || null,
           }];
         }
@@ -419,9 +451,9 @@ export default function AdminProductsManager() {
   };
 
   return (
-    <>
-      {/* Add Product — header ke niche */}
-      <div className="border-b border-slate-200/80 bg-white/80 px-6 py-4 backdrop-blur-sm">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* Toolbar — header ke niche, scroll nahi hoga */}
+      <div className="shrink-0 border-b border-slate-200/80 bg-white/80 px-6 py-4 backdrop-blur-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <motion.button
@@ -476,7 +508,7 @@ export default function AdminProductsManager() {
         </div>
       </div>
 
-      <div className="admin-page-content p-6">
+      <div className="admin-page-content min-h-0 flex-1 overflow-y-auto p-6">
         {loading ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -694,7 +726,9 @@ export default function AdminProductsManager() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+              className={`fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl transition-all duration-300 ${
+                modal === "add" || modal === "edit" ? "max-w-6xl" : "max-w-lg"
+              }`}
             >
               <div
                 className={`bg-gradient-to-r px-6 py-4 ${modal === "delete"
@@ -717,7 +751,9 @@ export default function AdminProductsManager() {
                 )}
               </div>
 
-              <div className="max-h-[70vh] overflow-y-auto p-6">
+              <div className={`overflow-y-auto p-6 transition-all duration-300 ${
+                modal === "add" || modal === "edit" ? "max-h-[80vh]" : "max-h-[70vh]"
+              }`}>
                 {modal === "delete" ? (
                   <p className="text-slate-600">
                     Delete <strong>{activeProduct?.name}</strong>? This cannot be undone.
@@ -768,10 +804,39 @@ export default function AdminProductsManager() {
                       </div>
                     </label>
                   </div>
-                ) : (
+                ) : modal === "price" ? (
                   <div className="space-y-4">
-                    {(modal === "add" || modal === "edit") && (
-                      <>
+                    <label className="block">
+                      <span className="text-xs font-semibold uppercase text-slate-500">
+                        Price (₹)
+                      </span>
+                      <input
+                        type="number"
+                        value={form.price}
+                        onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+                      />
+                    </label>
+                  </div>
+                ) : modal === "stock" ? (
+                  <div className="space-y-4">
+                    <label className="block">
+                      <span className="text-xs font-semibold uppercase text-slate-500">
+                        Stock
+                      </span>
+                      <input
+                        type="number"
+                        value={form.stock}
+                        onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
+                        className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      {/* Left Column: Basic Details */}
+                      <div className="space-y-4">
                         <label className="block">
                           <span className="text-xs font-semibold uppercase text-slate-500">
                             Product Name
@@ -789,7 +854,7 @@ export default function AdminProductsManager() {
                           <select
                             value={form.categoryId}
                             onChange={(e) => setForm((f) => ({ ...f, categoryId: Number(e.target.value) }))}
-                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
                           >
                             {CATEGORIES.map((c) => (
                               <option key={c.id} value={c.id}>
@@ -798,13 +863,44 @@ export default function AdminProductsManager() {
                             ))}
                           </select>
                         </label>
-                        <label className="block cursor-pointer">
+
+                        {(!form.isVariableProduct || modal === "edit") && (
+                          <div className="grid grid-cols-2 gap-4">
+                            <label className="block">
+                              <span className="text-xs font-semibold uppercase text-slate-500">
+                                Price (₹)
+                              </span>
+                              <input
+                                type="number"
+                                value={form.price}
+                                onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+                              />
+                            </label>
+                            <label className="block">
+                              <span className="text-xs font-semibold uppercase text-slate-500">
+                                Stock
+                              </span>
+                              <input
+                                type="number"
+                                value={form.stock}
+                                onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
+                                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Right Column: Product Image Upload */}
+                      <div>
+                        <label className="block cursor-pointer h-full">
                           <span className="text-xs font-semibold uppercase text-slate-500 block mb-2">
                             Product Image (optional)
                           </span>
-                          <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 px-6 py-8 hover:bg-violet-100/50 transition">
+                          <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 px-6 py-8 hover:bg-violet-100/50 transition h-[calc(100%-1.75rem)] min-h-[180px]">
                             {form.imageFile ? (
-                              <div className="mb-3 h-20 w-20 overflow-hidden rounded-xl border border-slate-200 shadow-sm">
+                              <div className="mb-3 h-24 w-24 overflow-hidden rounded-xl border border-slate-200 shadow-sm">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={URL.createObjectURL(form.imageFile)}
@@ -818,7 +914,7 @@ export default function AdminProductsManager() {
                             <p className="text-sm font-medium text-violet-600">
                               {form.imageFile ? "Change image" : "Click to choose image"}
                             </p>
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-xs text-slate-500 text-center">
                               {form.imageFile ? form.imageFile.name : "Size: maximum 2MB (JPG, PNG, WebP)"}
                             </p>
                             <input
@@ -839,99 +935,65 @@ export default function AdminProductsManager() {
                             />
                           </div>
                         </label>
-                      </>
-                    )}
-
-                    {((modal === "add" && !form.isVariableProduct) ||
-                      modal === "edit" ||
-                      modal === "price") && (
-                        <label className="block">
-                          <span className="text-xs font-semibold uppercase text-slate-500">
-                            Price (₹)
-                          </span>
-                          <input
-                            type="number"
-                            value={form.price}
-                            onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
-                          />
-                        </label>
-                      )}
-
-                    {((modal === "add" && !form.isVariableProduct) ||
-                      modal === "edit" ||
-                      modal === "stock") && (
-                        <label className="block">
-                          <span className="text-xs font-semibold uppercase text-slate-500">
-                            Stock
-                          </span>
-                          <input
-                            type="number"
-                            value={form.stock}
-                            onChange={(e) => setForm((f) => ({ ...f, stock: e.target.value }))}
-                            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
-                          />
-                        </label>
-                      )}
-
-                    {(modal === "add" || (modal === "edit" && form.isVariableProduct)) && (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3">
-                        {modal === "add" && (
-                          <label className="flex cursor-pointer items-center justify-between gap-3 mb-4">
-                            <span className="text-sm font-medium text-slate-700">
-                              This is a variable product
-                            </span>
-                            <div className="flex items-center gap-3">
-                              <span
-                                className={`min-w-[28px] text-sm font-semibold ${form.isVariableProduct ? "text-violet-600" : "text-slate-500"
-                                  }`}
-                              >
-                                {form.isVariableProduct ? "Yes" : "No"}
-                              </span>
-                              <input
-                                type="checkbox"
-                                checked={form.isVariableProduct}
-                                onChange={(e) => {
-                                  const checked = e.target.checked;
-                                  setForm((f) => ({
-                                    ...f,
-                                    isVariableProduct: checked,
-                                  }));
-                                  if (!checked) {
-                                    setVariationRows([]);
-                                    setSelectedAttributeValues(
-                                      catalogVariables.length
-                                        ? getDefaultSelectedValues(catalogVariables)
-                                        : {}
-                                    );
-                                  }
-                                }}
-                                className="h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
-                              />
-                            </div>
-                          </label>
-                        )}
-
-                        {form.isVariableProduct && (
-                          <div className={modal === "add" ? "mt-4 border-t border-slate-200 pt-4" : ""}>
-                            {variablesLoading ? (
-                              <p className="text-sm text-slate-500">Variables load ho rahe hain...</p>
-                            ) : (
-                              <VariationTable
-                                catalog={catalogVariables}
-                                rows={variationRows}
-                                onRowsChange={setVariationRows}
-                                selectedValues={selectedAttributeValues}
-                                onSelectedValuesChange={setSelectedAttributeValues}
-                                defaultPrice={form.price}
-                                showToast={showToast}
-                              />
-                            )}
-                          </div>
-                        )}
                       </div>
-                    )}
+                    </div>
 
+                    {/* Variable Product Settings & VariationTable (Takes full width below basic details) */}
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-4">
+                      {modal === "add" && (
+                        <label className="flex cursor-pointer items-center justify-between gap-3 mb-4">
+                          <span className="text-sm font-semibold text-slate-700">
+                            This is a variable product
+                          </span>
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`min-w-[28px] text-sm font-semibold ${form.isVariableProduct ? "text-violet-600" : "text-slate-500"
+                                }`}
+                            >
+                              {form.isVariableProduct ? "Yes" : "No"}
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={form.isVariableProduct}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setForm((f) => ({
+                                  ...f,
+                                  isVariableProduct: checked,
+                                }));
+                                if (!checked) {
+                                  setVariationRows([]);
+                                  setSelectedAttributeValues(
+                                    catalogVariables.length
+                                      ? getDefaultSelectedValues(catalogVariables)
+                                      : {}
+                                  );
+                                }
+                              }}
+                              className="h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
+                            />
+                          </div>
+                        </label>
+                      )}
+
+                      {form.isVariableProduct && (
+                        <div className={modal === "add" ? "mt-4 border-t border-slate-200 pt-4" : ""}>
+                          {variablesLoading ? (
+                            <p className="text-sm text-slate-500">Variables load ho rahe hain...</p>
+                          ) : (
+                            <VariationTable
+                              catalog={catalogVariables}
+                              rows={variationRows}
+                              onRowsChange={setVariationRows}
+                              selectedValues={selectedAttributeValues}
+                              onSelectedValuesChange={setSelectedAttributeValues}
+                              defaultPrice={form.price}
+                              showToast={showToast}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -980,6 +1042,6 @@ export default function AdminProductsManager() {
           </motion.div>
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 }

@@ -6,7 +6,6 @@ import { Clock, Package, Box, Truck, MapPin, CheckCircle2 } from "lucide-react";
 const statusSteps = [
   { label: "Pending", icon: Clock },
   { label: "Placed", icon: Package },
-  { label: "Processing", icon: Box },
   { label: "Shipped", icon: Truck },
   { label: "Out for Delivery", icon: MapPin },
   { label: "Delivered", icon: CheckCircle2 },

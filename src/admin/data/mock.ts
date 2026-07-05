@@ -8,7 +8,7 @@ export const dashboardStats = [
 export const recentOrders = [
   { id: "#ORD-9281", customer: "Priya Sharma", amount: "₹2,499", status: "Delivered", date: "24 May 2026" },
   { id: "#ORD-9280", customer: "Rahul Verma", amount: "₹1,899", status: "Shipped", date: "24 May 2026" },
-  { id: "#ORD-9279", customer: "Ananya Patel", amount: "₹4,299", status: "Processing", date: "23 May 2026" },
+  { id: "#ORD-9279", customer: "Ananya Patel", amount: "₹4,299", status: "Placed", date: "23 May 2026" },
   { id: "#ORD-9278", customer: "Vikram Singh", amount: "₹899", status: "Pending", date: "23 May 2026" },
   { id: "#ORD-9277", customer: "Sneha Reddy", amount: "₹3,199", status: "Delivered", date: "22 May 2026" },
 ];

@@ -70,13 +70,12 @@ function paymentTone(status: string): "green" | "yellow" | "red" | "gray" {
   return "gray";
 }
 
-function deliveryTone(status: string): "blue" | "purple" | "indigo" | "orange" | "green" | "red" | "gray" {
+function deliveryTone(status: string): "blue" | "indigo" | "orange" | "green" | "red" | "gray" {
   if (!status) return "gray";
   const s = status.toLowerCase();
   if (s === "delivered") return "green";
   if (s === "shipped") return "indigo";
   if (s === "out for delivery") return "orange";
-  if (s === "processing") return "purple";
   if (s === "placed") return "blue";
   if (s === "cancelled") return "red";
   if (s === "refunded") return "gray";

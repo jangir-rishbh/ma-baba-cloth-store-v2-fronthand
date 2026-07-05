@@ -1,11 +1,7 @@
 "use client";
 
 import type { ProductVariant } from "@/types/productVariant";
-import {
-  colorNameToSwatchStyle,
-  getVariantByColor,
-  resolveVariantImage,
-} from "@/lib/variations";
+import { getVariantImageForColor } from "@/lib/variations";
 
 type ProductColorSwatchesProps = {
   colors: string[];
@@ -24,20 +20,15 @@ export default function ProductColorSwatches({
   variants,
   fallbackImage,
   onSelectColor,
-  size = "lg",
 }: ProductColorSwatchesProps) {
   if (colors.length === 0) return null;
 
-  const dim = size === "lg" ? "h-10 w-10" : "h-6 w-6";
-
   return (
-    <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Select color">
+    <div className="flex flex-wrap gap-3" role="group" aria-label="Select color">
       {colors.map((color) => {
-        const variant = getVariantByColor(variants, color, colorKey);
-        const thumb = resolveVariantImage(variant, fallbackImage);
+        const colorImage = getVariantImageForColor(variants, color, colorKey);
+        const thumb = colorImage || fallbackImage || "";
         const isSelected = selectedColor === color;
-        const swatchStyle = colorNameToSwatchStyle(color);
-        const hasThumb = Boolean(variant?.image?.trim());
 
         return (
           <button
@@ -47,26 +38,24 @@ export default function ProductColorSwatches({
             aria-label={`Color ${color}`}
             aria-pressed={isSelected}
             onClick={() => onSelectColor(color)}
-            className={`relative ${dim} rounded-full border-2 transition-all duration-200 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2 ${
+            className={`shrink-0 overflow-hidden rounded-[7px] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2 ${
               isSelected
-                ? "border-gray-900 scale-105 shadow-md ring-1 ring-gray-900/20"
-                : "border-gray-200 hover:border-gray-400"
+                ? "border-2 border-black shadow-md"
+                : "border border-gray-200 hover:border-gray-400"
             }`}
+            style={{ width: 70, height: 90 }}
           >
-            <span
-              className="absolute inset-1 rounded-full overflow-hidden"
-              style={
-                hasThumb
-                  ? {
-                      backgroundImage: `url(${thumb})`,
-                      backgroundSize: "cover",
-                      backgroundPosition: "center",
-                    }
-                  : swatchStyle
-              }
-            />
-            {isSelected && (
-              <span className="absolute inset-0 rounded-full ring-2 ring-inset ring-white/80 pointer-events-none" />
+            {thumb ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={thumb}
+                alt={color}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center bg-gray-100 text-[10px] font-medium text-gray-500">
+                {color}
+              </span>
             )}
           </button>
         );

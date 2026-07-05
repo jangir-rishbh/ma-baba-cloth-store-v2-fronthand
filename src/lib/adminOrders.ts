@@ -1,9 +1,10 @@
-import type {
-  AdminOrderDetail,
-  AdminOrderListItem,
-  OrdersListMeta,
-  OrdersListParams,
-  OrderStatus,
+import {
+  ORDER_STATUSES,
+  type AdminOrderDetail,
+  type AdminOrderListItem,
+  type OrdersListMeta,
+  type OrdersListParams,
+  type OrderStatus,
 } from "@/types/admin/order";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
@@ -122,4 +123,35 @@ export function statusLabel(status: string) {
 export function formatProductsSummary(productsCount: number, totalQuantity: number) {
   const productText = productsCount === 1 ? "Product" : "Products";
   return `${productsCount} ${productText} · Qty ${totalQuantity}`;
+}
+
+export function formatPaymentMethod(method: string | null | undefined) {
+  if (!method) return "N/A";
+  const m = method.trim().toLowerCase();
+  if (m === "razorpay") return "Razorpay";
+  if (m === "cod") return "COD";
+  return method;
+}
+
+export function normalizePaymentStatus(status: string | null | undefined) {
+  if (!status) return "Pending";
+  const s = status.trim().toLowerCase();
+  if (s === "paid") return "Paid";
+  if (s === "failed") return "Failed";
+  return "Pending";
+}
+
+export function isPaymentPaid(status: string | null | undefined) {
+  return normalizePaymentStatus(status) === "Paid";
+}
+
+export function normalizeOrderStatus(status: string | null | undefined): OrderStatus | string {
+  if (!status) return "Pending";
+  const s = status.trim().toLowerCase();
+  const match = ORDER_STATUSES.find((item) => item.toLowerCase() === s);
+  return match ?? "Pending";
+}
+
+export function isPendingOrderStatus(status: string | null | undefined) {
+  return normalizeOrderStatus(status) === "Pending";
 }

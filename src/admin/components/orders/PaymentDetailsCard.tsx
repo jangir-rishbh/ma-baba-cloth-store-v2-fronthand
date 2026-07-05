@@ -2,7 +2,7 @@
 
 import React from "react";
 import { CreditCard, Calendar, ShieldCheck, DollarSign, Activity } from "lucide-react";
-import { formatMoney, formatOrderDate } from "@/lib/adminOrders";
+import { formatMoney, formatOrderDate, formatPaymentMethod, isPaymentPaid, normalizePaymentStatus } from "@/lib/adminOrders";
 import type { AdminOrderDetail } from "@/types/admin/order";
 
 interface Props {
@@ -25,7 +25,7 @@ const PaymentDetailsCard: React.FC<Props> = ({ payment, totalAmount, paymentDate
             <CreditCard className="w-4 h-4 text-slate-400" />
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Method</span>
           </div>
-          <span className="text-sm font-bold text-slate-900 uppercase">{payment?.method || "N/A"}</span>
+          <span className="text-sm font-bold text-slate-900">{formatPaymentMethod(payment?.method)}</span>
         </div>
 
         <div className="flex justify-between items-center">
@@ -34,9 +34,9 @@ const PaymentDetailsCard: React.FC<Props> = ({ payment, totalAmount, paymentDate
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</span>
           </div>
           <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full ${
-            payment?.status === 'Paid' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+            isPaymentPaid(payment?.status) ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
           }`}>
-            {payment?.status || "Pending"}
+            {normalizePaymentStatus(payment?.status)}
           </span>
         </div>
 

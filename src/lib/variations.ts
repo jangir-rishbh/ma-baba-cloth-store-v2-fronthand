@@ -92,7 +92,66 @@ export function resolveVariantImage(
   variant: ProductVariant | null | undefined,
   fallback: string | null
 ): string {
-  return variant?.image?.trim() || fallback || "";
+  return getFirstVariantImage(variant, fallback);
+}
+
+/** First non-empty image among all size rows for a color */
+export function getVariantImageForColor(
+  variants: ProductVariant[],
+  color: string,
+  colorKey?: string | null
+): string | null {
+  if (!variants.length || !color) return null;
+  const key = colorKey ?? getColorAttributeKey(variants);
+  const pool = key
+    ? variants.filter((v) => v.attributes[key] === color)
+    : variants;
+  const withImage = pool.find((v) => v.images?.[0] || v.image?.trim());
+  return getFirstVariantImage(withImage, null) || null;
+}
+
+export type VariantThumbnail = {
+  url: string;
+  variantId: number;
+};
+
+/** Get all image URLs for a single variant (variant_images table se, ya legacy comma-separated se) */
+export function getVariantGallery(variant: ProductVariant | null | undefined): string[] {
+  if (variant?.images?.length) return variant.images;
+  if (variant?.image?.trim()) return variant.image.split(",").map((u) => u.trim()).filter(Boolean);
+  return [];
+}
+
+/** First image from a variant's gallery, or fallback */
+export function getFirstVariantImage(
+  variant: ProductVariant | null | undefined,
+  fallback: string | null
+): string {
+  const gallery = getVariantGallery(variant);
+  return gallery[0] || fallback?.trim() || "";
+}
+
+/** Har variant row ki pehli uploaded image — sirf jo admin ne upload ki ho */
+export function getVariantImages(variants: ProductVariant[]): VariantThumbnail[] {
+  return variants
+    .filter((v) => v.images?.[0] || v.image?.trim())
+    .map((v) => ({
+      url: (v.images?.[0] || v.image || "").split(",")[0].trim(),
+      variantId: v.id,
+    }));
+}
+
+/** @deprecated use getVariantImages */
+export function getUniqueVariantImages(variants: ProductVariant[]): VariantThumbnail[] {
+  return getVariantImages(variants);
+}
+
+/** Detail page: active variant ki first uploaded image, warna product fallback */
+export function resolveDetailPageImage(
+  activeVariant: ProductVariant | null | undefined,
+  productImage: string | null
+): string {
+  return getFirstVariantImage(activeVariant, productImage);
 }
 
 const NAMED_COLOR_HEX: Record<string, string> = {

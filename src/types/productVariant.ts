@@ -4,6 +4,7 @@ export type ProductVariant = {
   price: number;
   stock: number;
   image: string | null;
+  images: string[];
   sortOrder: number;
   attributes: Record<string, string>;
 };
@@ -12,7 +13,14 @@ export type ProductVariantPayload = {
   price: number;
   stock: number;
   image?: string | null;
+  images?: string[];
   sortOrder?: number;
+};
+
+export type VariantImageSlot = {
+  id: string;
+  url: string;
+  file: File | null;
 };
 
 export type VariationFormRow = {
@@ -22,4 +30,6 @@ export type VariationFormRow = {
   stock: string;
   image: string;
   imageFile?: File | null;
+  imageSlots?: VariantImageSlot[];
 };
+

@@ -165,7 +165,6 @@ const Header = () => {
           </div>
         </div>
       </div>
-...
 
       {/* Mobile Search Bar */}
       {showMobileSearch && (

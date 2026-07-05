@@ -15,6 +15,8 @@ import AdminTopBar from "@/admin/components/AdminTopBar";
 import {
   fetchAdminOrder,
   updateAdminOrderStatus,
+  isPendingOrderStatus,
+  normalizeOrderStatus,
 } from "@/lib/adminOrders";
 import type { AdminOrderDetail, OrderStatus } from "@/types/admin/order";
 import { ORDER_STATUSES } from "@/types/admin/order";
@@ -130,29 +132,14 @@ export default function AdminOrderDetailView({ orderId }: Props) {
             
             <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</span>
-              {order.orderStatus === "Pending" ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleStatusChange("Placed")}
-                    disabled={statusUpdating}
-                    className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[10px] font-black text-white hover:bg-emerald-700 transition disabled:opacity-50 uppercase tracking-wider"
-                  >
-                    <Check className="h-3 w-3" />
-                    Approve
-                  </button>
-                  <button
-                    onClick={() => handleStatusChange("Cancelled")}
-                    disabled={statusUpdating}
-                    className="flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-[10px] font-black text-white hover:bg-rose-700 transition disabled:opacity-50 uppercase tracking-wider"
-                  >
-                    <X className="h-3 w-3" />
-                    Reject
-                  </button>
-                </div>
+              {isPendingOrderStatus(order.orderStatus) ? (
+                <span className="rounded-lg bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+                  Pending
+                </span>
               ) : (
                 <div className="flex items-center gap-2">
                   <select 
-                    value={order.orderStatus}
+                    value={normalizeOrderStatus(order.orderStatus)}
                     onChange={(e) => handleStatusChange(e.target.value as OrderStatus)}
                     disabled={statusUpdating}
                     className="bg-slate-50 border-none rounded-lg px-3 py-1 text-xs font-bold outline-none focus:ring-2 focus:ring-violet-500 transition-all cursor-pointer appearance-none pr-8 relative"
@@ -166,6 +153,44 @@ export default function AdminOrderDetailView({ orderId }: Props) {
             </div>
           </div>
         </div>
+
+        {isPendingOrderStatus(order.orderStatus) && (
+          <div className="rounded-2xl border-2 border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-6 shadow-sm">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <p className="text-xs font-black uppercase tracking-widest text-amber-600">
+                  Action Required
+                </p>
+                <h2 className="mt-1 text-lg font-black text-slate-900">
+                  Naya order approve karna hai
+                </h2>
+                <p className="mt-2 text-sm font-medium text-slate-600">
+                  Customer ne abhi order place kiya hai. Approve karne par order confirm hoga,
+                  reject karne par order cancel ho jayega. Jab tak approve nahi karte, status{" "}
+                  <span className="font-bold text-amber-700">Pending</span> rahega.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <button
+                  onClick={() => handleStatusChange("Placed")}
+                  disabled={statusUpdating}
+                  className="flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition disabled:opacity-50"
+                >
+                  <Check className="h-4 w-4" />
+                  Approve Order
+                </button>
+                <button
+                  onClick={() => handleStatusChange("Cancelled")}
+                  disabled={statusUpdating}
+                  className="flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-rose-200 hover:bg-rose-700 transition disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" />
+                  Reject Order
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Calendar, Hash, Tag, CreditCard, DollarSign } from "lucide-react";
-import { formatMoney, formatOrderDate } from "@/lib/adminOrders";
+import { formatMoney, formatOrderDate, formatPaymentMethod, isPaymentPaid, normalizeOrderStatus, normalizePaymentStatus } from "@/lib/adminOrders";
 import type { AdminOrderDetail } from "@/types/admin/order";
 
 interface Props {
@@ -10,6 +10,8 @@ interface Props {
 }
 
 const OrderSummaryCard: React.FC<Props> = ({ order }) => {
+  const orderStatus = normalizeOrderStatus(order.orderStatus);
+
   return (
     <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
       <div className="flex items-center justify-between mb-6 border-b border-slate-50 pb-4">
@@ -48,11 +50,12 @@ const OrderSummaryCard: React.FC<Props> = ({ order }) => {
           <div>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Order Status</p>
             <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider mt-0.5 ${
-              order.orderStatus === 'Cancelled' ? 'bg-rose-50 text-rose-600' : 
-              order.orderStatus === 'Delivered' ? 'bg-emerald-50 text-emerald-600' :
+              orderStatus === 'Cancelled' ? 'bg-rose-50 text-rose-600' : 
+              orderStatus === 'Delivered' ? 'bg-emerald-50 text-emerald-600' :
+              orderStatus === 'Pending' ? 'bg-amber-50 text-amber-600' :
               'bg-violet-50 text-violet-600'
             }`}>
-              {order.orderStatus}
+              {orderStatus}
             </span>
           </div>
         </div>
@@ -64,9 +67,9 @@ const OrderSummaryCard: React.FC<Props> = ({ order }) => {
           <div>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Payment Status</p>
             <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider mt-0.5 ${
-              order.payment?.status === 'Paid' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+              isPaymentPaid(order.payment?.status) ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
             }`}>
-              {order.payment?.status || "Pending"}
+              {normalizePaymentStatus(order.payment?.status)}
             </span>
           </div>
         </div>
@@ -77,7 +80,7 @@ const OrderSummaryCard: React.FC<Props> = ({ order }) => {
           </div>
           <div>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Payment Method</p>
-            <p className="text-sm font-bold text-slate-900 uppercase">{order.payment?.method || "N/A"}</p>
+            <p className="text-sm font-bold text-slate-900">{formatPaymentMethod(order.payment?.method)}</p>
           </div>
         </div>
 

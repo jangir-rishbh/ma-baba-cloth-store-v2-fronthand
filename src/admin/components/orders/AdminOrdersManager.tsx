@@ -9,7 +9,9 @@ import {
   fetchAdminOrders,
   formatMoney,
   formatOrderDate,
+  formatPaymentMethod,
   formatProductsSummary,
+  isPendingOrderStatus,
 } from "@/lib/adminOrders";
 import type { AdminOrderListItem } from "@/types/admin/order";
 import { ORDER_STATUSES, PAYMENT_STATUSES } from "@/types/admin/order";
@@ -76,6 +78,8 @@ export default function AdminOrdersManager() {
     setPage(1);
   };
 
+  const pendingCount = orders.filter((order) => isPendingOrderStatus(order.orderStatus)).length;
+
   return (
     <>
       <AdminTopBar
@@ -84,6 +88,18 @@ export default function AdminOrdersManager() {
       />
 
       <div className="admin-page-content space-y-4 p-6">
+        {pendingCount > 0 && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
+            <p className="text-sm font-bold text-amber-900">
+              {pendingCount} order{pendingCount === 1 ? "" : "s"} approval ke liye pending{" "}
+              {pendingCount === 1 ? "hai" : "hain"}.
+            </p>
+            <p className="mt-1 text-xs font-medium text-amber-700">
+              Neeche pending orders par &quot;View&quot; khol kar Approve ya Reject karein.
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <form onSubmit={handleSearchSubmit} className="relative max-w-md flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -243,7 +259,14 @@ export default function AdminOrdersManager() {
                   </tr>
                 ) : (
                   orders.map((order) => (
-                    <tr key={order.id} className="transition hover:bg-violet-50/30">
+                    <tr
+                      key={order.id}
+                      className={`transition ${
+                        isPendingOrderStatus(order.orderStatus)
+                          ? "bg-amber-50/60 hover:bg-amber-50"
+                          : "hover:bg-violet-50/30"
+                      }`}
+                    >
                       <td className="px-5 py-3.5 font-mono text-xs font-bold text-violet-700">
                         {order.orderNumber}
                       </td>
@@ -260,10 +283,18 @@ export default function AdminOrdersManager() {
                         {formatMoney(order.totalAmount)}
                       </td>
                       <td className="px-5 py-3.5">
+                        <p className="text-xs font-semibold text-slate-700">
+                          {formatPaymentMethod(order.paymentMethod)}
+                        </p>
                         <StatusBadge status={order.paymentStatus} />
                       </td>
                       <td className="px-5 py-3.5">
                         <StatusBadge status={order.orderStatus} />
+                        {isPendingOrderStatus(order.orderStatus) && (
+                          <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-amber-600">
+                            Approve / Reject
+                          </p>
+                        )}
                       </td>
                       <td className="px-5 py-3.5 whitespace-nowrap text-slate-600">
                         {formatOrderDate(order.createdAt)}
