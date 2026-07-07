@@ -221,3 +221,33 @@ export function getVariantDisplayLabels(variants: ProductVariant[]): {
 
   return { colorKey, sizeKey, colors, sizes };
 }
+
+/** Get available sizes for a specific variant (color) from embedded sizes */
+export function getVariantSizes(variant: ProductVariant | null | undefined): string[] {
+  if (!variant?.sizes?.length) return [];
+  return variant.sizes
+    .filter((s) => s.stock > 0)
+    .map((s) => s.size);
+}
+
+/** Get all color → sizes mappings for use on home page / product cards */
+export function getVariantSizeDisplayMap(
+  variants: ProductVariant[],
+  colorKey: string | null
+): Record<string, string[]> {
+  const map: Record<string, string[]> = {};
+  if (!variants?.length) return map;
+
+  for (const v of variants) {
+    const color = colorKey ? v.attributes[colorKey] : "";
+    if (!color) continue;
+    const sizes = v.sizes
+      ?.filter((s) => s.stock > 0)
+      .map((s) => s.size) || [];
+    if (sizes.length > 0) {
+      if (!map[color]) map[color] = [];
+      map[color] = [...new Set([...map[color], ...sizes])];
+    }
+  }
+  return map;
+}

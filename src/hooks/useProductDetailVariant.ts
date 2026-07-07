@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Product } from "@/types/product";
-import type { ProductVariant } from "@/types/productVariant";
+import type { ProductVariant, VariantSize } from "@/types/productVariant";
 import {
   findMatchingVariant,
   getAttributeOptions,
@@ -36,6 +36,14 @@ export function useProductDetailVariant(product: Product) {
     [isVariableProduct, product.variants]
   );
 
+  // Detect if this product uses the new embedded sizes system
+  const usesEmbeddedSizes = useMemo(
+    () =>
+      isVariableProduct &&
+      product.variants?.some((v) => v.sizes && v.sizes.length > 0),
+    [isVariableProduct, product.variants]
+  );
+
   const colorOptions = useMemo(
     () =>
       colorKey && product.variants
@@ -46,10 +54,10 @@ export function useProductDetailVariant(product: Product) {
 
   const sizeOptions = useMemo(
     () =>
-      sizeKey && product.variants
+      sizeKey && product.variants && !usesEmbeddedSizes
         ? getAttributeOptions(product.variants, sizeKey)
         : [],
-    [sizeKey, product.variants]
+    [sizeKey, product.variants, usesEmbeddedSizes]
   );
 
   const [selectedColor, setSelectedColor] = useState("");
@@ -65,29 +73,58 @@ export function useProductDetailVariant(product: Product) {
     } else {
       setSelectedColor(colorOptions[0] ?? "");
     }
-    if (sizeKey && defaultVariant.attributes[sizeKey]) {
+    if (!usesEmbeddedSizes && sizeKey && defaultVariant.attributes[sizeKey]) {
       setSelectedSize(defaultVariant.attributes[sizeKey]);
-    } else {
+    } else if (!usesEmbeddedSizes) {
       setSelectedSize(sizeOptions[0] ?? "");
+    } else {
+      setSelectedSize("");
     }
-  }, [product.id, isVariableProduct, colorOptions.join("|"), sizeOptions.join("|")]);
+  }, [product.id, isVariableProduct, usesEmbeddedSizes, colorOptions.join("|"), sizeOptions.join("|")]);
 
   const selectedAttributes = useMemo(() => {
     const attrs: Record<string, string> = {};
     if (colorKey && selectedColor) attrs[colorKey] = selectedColor;
-    if (sizeKey && selectedSize) attrs[sizeKey] = selectedSize;
+    if (sizeKey && selectedSize && !usesEmbeddedSizes) attrs[sizeKey] = selectedSize;
     return attrs;
-  }, [colorKey, sizeKey, selectedColor, selectedSize]);
+  }, [colorKey, sizeKey, selectedColor, selectedSize, usesEmbeddedSizes]);
 
   const activeVariant = useMemo((): ProductVariant | null => {
     if (!isVariableProduct || !product.variants?.length) return null;
+
+    if (usesEmbeddedSizes) {
+      // Find variant by color only
+      if (colorKey && selectedColor) {
+        return getVariantByColor(product.variants, selectedColor, colorKey);
+      }
+      return product.variants[0] ?? null;
+    }
+
     const matched = findMatchingVariant(product.variants, selectedAttributes);
     if (matched) return matched;
     if (selectedColor && colorKey) {
       return getVariantByColor(product.variants, selectedColor, colorKey);
     }
     return product.variants[0] ?? null;
-  }, [isVariableProduct, product.variants, selectedAttributes, selectedColor, colorKey]);
+  }, [isVariableProduct, product.variants, selectedAttributes, selectedColor, colorKey, usesEmbeddedSizes]);
+
+  // Get sizes for the selected variant (embedded sizes system)
+  const variantSizes = useMemo((): VariantSize[] => {
+    if (!usesEmbeddedSizes || !activeVariant?.sizes) return [];
+    return activeVariant.sizes;
+  }, [usesEmbeddedSizes, activeVariant?.sizes]);
+
+  // Filter available (in-stock) sizes
+  const availableSizes = useMemo((): VariantSize[] => {
+    return variantSizes.filter((s) => s.stock > 0);
+  }, [variantSizes]);
+
+  // Clear selected size when color changes (for embedded sizes system)
+  useEffect(() => {
+    if (usesEmbeddedSizes) {
+      setSelectedSize("");
+    }
+  }, [selectedColor, usesEmbeddedSizes]);
 
   useEffect(() => {
     setCurrentImageIndex(0);
@@ -111,7 +148,19 @@ export function useProductDetailVariant(product: Product) {
   );
 
   const currentPrice = activeVariant?.price ?? product.price;
-  const displayStock = activeVariant?.stock ?? product.stock ?? 0;
+
+  // For embedded sizes, stock depends on selected size
+  const displayStock = useMemo(() => {
+    if (usesEmbeddedSizes && selectedSize) {
+      const found = variantSizes.find((s) => s.size === selectedSize);
+      return found?.stock ?? 0;
+    }
+    if (usesEmbeddedSizes && !selectedSize) {
+      return activeVariant?.stock ?? product.stock ?? 0;
+    }
+    return activeVariant?.stock ?? product.stock ?? 0;
+  }, [usesEmbeddedSizes, selectedSize, variantSizes, activeVariant, product.stock]);
+
   const outOfStock = displayStock <= 0;
 
   const selectImageIndex = useCallback((index: number) => {
@@ -134,11 +183,11 @@ export function useProductDetailVariant(product: Product) {
       if (colorKey && variant.attributes[colorKey]) {
         setSelectedColor(variant.attributes[colorKey]);
       }
-      if (sizeKey && variant.attributes[sizeKey]) {
+      if (sizeKey && variant.attributes[sizeKey] && !usesEmbeddedSizes) {
         setSelectedSize(variant.attributes[sizeKey]);
       }
     },
-    [product.variants, colorKey, sizeKey]
+    [product.variants, colorKey, sizeKey, usesEmbeddedSizes]
   );
 
   const variantThumbnails = useMemo((): VariantThumbnail[] => {
@@ -166,5 +215,9 @@ export function useProductDetailVariant(product: Product) {
     selectThumbnail,
     selectImageIndex,
     variantThumbnails,
+    // New: embedded sizes
+    usesEmbeddedSizes,
+    variantSizes,
+    availableSizes,
   };
 }

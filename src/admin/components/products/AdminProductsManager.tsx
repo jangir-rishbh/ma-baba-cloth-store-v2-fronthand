@@ -212,29 +212,99 @@ export default function AdminProductsManager() {
     });
 
     if (product.variants && product.variants.length > 0) {
-      setVariationRows(
-        product.variants.map((v) => {
-          const imageUrls = v.images?.length
-            ? v.images
-            : v.image
-              ? v.image.split(",").map(u => u.trim()).filter(Boolean)
+      // Detect if this is an old-style product (has "Size" attribute in variants)
+      const hasSizeAttribute = product.variants.some((v) => {
+        const sizeKey = Object.keys(v.attributes).find(
+          (k) => k.toLowerCase().includes("size")
+        );
+        return !!sizeKey;
+      });
+
+      if (hasSizeAttribute) {
+        // Convert old-style (Color x Size combinations) to new format (Color variants with embedded sizes)
+        const sizeKey = Object.keys(product.variants[0].attributes).find(
+          (k) => k.toLowerCase().includes("size")
+        );
+        const colorKey = Object.keys(product.variants[0].attributes).find(
+          (k) => k.toLowerCase().includes("color") || k.toLowerCase().includes("colour")
+        );
+
+        // Group by color
+        const colorGroups = new Map<string, typeof product.variants>();
+        for (const v of product.variants) {
+          const color = colorKey ? v.attributes[colorKey] || "" : "";
+          if (!colorGroups.has(color)) colorGroups.set(color, []);
+          colorGroups.get(color)!.push(v);
+        }
+
+        const converted = Array.from(colorGroups.entries()).map(([color, variants], idx) => {
+          const firstVariant = variants[0];
+          const imageUrls = firstVariant.images?.length
+            ? firstVariant.images
+            : firstVariant.image
+              ? firstVariant.image.split(",").map(u => u.trim()).filter(Boolean)
               : [];
-          const imageSlots = imageUrls.map((url, idx) => ({
-            id: `slot-${v.id}-${idx}-${Date.now()}-${Math.random()}`,
+          const imageSlots = imageUrls.map((url, slotIdx) => ({
+            id: `slot-${firstVariant.id}-${slotIdx}-${Date.now()}-${Math.random()}`,
             url,
             file: null,
           }));
+
+          const attributes: Record<string, string> = {};
+          if (colorKey) attributes[colorKey] = color;
+
+          const sizes = variants.map((v) => ({
+            id: `sz-${v.id}-${Date.now()}-${Math.random()}`,
+            size: sizeKey ? v.attributes[sizeKey] || "" : "",
+            stock: String(v.stock || 0),
+          }));
+
           return {
-            id: String(v.id),
-            attributes: v.attributes,
-            price: String(v.price),
-            stock: String(v.stock),
-            image: v.image || "",
+            id: `converted-${idx}-${Date.now()}`,
+            attributes,
+            price: String(firstVariant.price),
+            stock: String(firstVariant.stock),
+            image: firstVariant.image || "",
             imageFile: null,
             imageSlots,
+            sizes,
           };
-        })
-      );
+        });
+        setVariationRows(converted);
+      } else {
+        // New format: variants already use embedded sizes
+        setVariationRows(
+          product.variants.map((v) => {
+            const imageUrls = v.images?.length
+              ? v.images
+              : v.image
+                ? v.image.split(",").map(u => u.trim()).filter(Boolean)
+                : [];
+            const imageSlots = imageUrls.map((url, idx) => ({
+              id: `slot-${v.id}-${idx}-${Date.now()}-${Math.random()}`,
+              url,
+              file: null,
+            }));
+            const sizes = v.sizes && v.sizes.length > 0
+              ? v.sizes.map((s) => ({
+                  id: `sz-${v.id}-${s.size}-${Date.now()}-${Math.random()}`,
+                  size: s.size,
+                  stock: String(s.stock || 0),
+                }))
+              : undefined;
+            return {
+              id: String(v.id),
+              attributes: v.attributes,
+              price: String(v.price),
+              stock: String(v.stock),
+              image: v.image || "",
+              imageFile: null,
+              imageSlots,
+              sizes,
+            };
+          })
+        );
+      }
     } else {
       setVariationRows([]);
     }
@@ -307,10 +377,20 @@ export default function AdminProductsManager() {
               imageUrls.push(variantImageUrl);
             }
           }
+          const sizes = row.sizes && row.sizes.length > 0
+            ? row.sizes.map((s) => ({
+                size: s.size,
+                stock: Number(s.stock) || 0,
+              }))
+            : undefined;
+          const stock = sizes
+            ? sizes.reduce((sum, s) => sum + s.stock, 0)
+            : (Number(row.stock) || 0);
           uploaded.push({
             attributes: row.attributes,
             price: Number(row.price) || 0,
-            stock: Number(row.stock) || 0,
+            stock,
+            sizes,
             images: imageUrls,
             image: imageUrls[0] || null,
             sortOrder: uploaded.length,

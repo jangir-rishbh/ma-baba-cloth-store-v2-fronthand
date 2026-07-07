@@ -1,7 +1,8 @@
-import { Trash2, Upload, Plus, X } from "lucide-react";
+import { Trash2, Upload, Plus, X, Pencil } from "lucide-react";
+import { useState } from "react";
 import type { ProductVariable } from "@/lib/variables";
-import type { VariationFormRow } from "@/types/productVariant";
-import { sortAttributeNames } from "@/admin/utils/variationCombinations";
+import type { VariationFormRow, VariantSizeForm } from "@/types/productVariant";
+import { sortAttributeNames, isSizeVariable, getSizeVariable, createEmptySizeRow } from "@/admin/utils/variationCombinations";
 
 const inputClass =
   "w-full rounded-lg border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20";
@@ -23,8 +24,13 @@ export default function VariationRow({
   canDelete,
   showToast,
 }: VariationRowProps) {
+  const sizeVar = getSizeVariable(catalog);
+  const nonSizeAttrNames = sortAttributeNames(
+    catalog.filter((v) => !isSizeVariable(v.name)).map((v) => v.name)
+  );
   const attrNames = sortAttributeNames(catalog.map((v) => v.name));
   const slots = row.imageSlots || [];
+  const sizes = row.sizes || [];
 
   function setAttribute(name: string, value: string) {
     onChange({
@@ -33,14 +39,39 @@ export default function VariationRow({
     });
   }
 
+  function addSize() {
+    if (!sizeVar) return;
+    onChange({
+      ...row,
+      sizes: [...sizes, createEmptySizeRow(sizeVar)],
+    });
+  }
+
+  function updateSize(id: string, next: VariantSizeForm) {
+    onChange({
+      ...row,
+      sizes: sizes.map((s) => (s.id === id ? next : s)),
+    });
+  }
+
+  function removeSize(id: string) {
+    onChange({
+      ...row,
+      sizes: sizes.filter((s) => s.id !== id),
+    });
+  }
+
   const label = attrNames.map((n) => row.attributes[n]).filter(Boolean).join(" / ");
+  const totalStock = sizes.length > 0
+    ? sizes.reduce((sum, s) => sum + (Number(s.stock) || 0), 0)
+    : Number(row.stock) || 0;
 
   return (
     <tr className="border-b border-slate-100 last:border-0 hover:bg-violet-50/30">
       <td className="px-3 py-3 align-top">
         <span className="text-xs font-medium text-slate-500">{label || "—"}</span>
       </td>
-      {attrNames.map((attrName) => {
+      {nonSizeAttrNames.map((attrName) => {
         const variable = catalog.find((v) => v.name === attrName);
         return (
           <td key={attrName} className="px-2 py-3 align-top">
@@ -70,13 +101,19 @@ export default function VariationRow({
         />
       </td>
       <td className="px-2 py-3 align-top">
-        <input
-          type="number"
-          min={0}
-          value={row.stock}
-          onChange={(e) => onChange({ ...row, stock: e.target.value })}
-          className={inputClass}
-        />
+        {sizes.length > 0 ? (
+          <div className="text-sm font-semibold text-slate-700 pt-2">
+            {totalStock}
+          </div>
+        ) : (
+          <input
+            type="number"
+            min={0}
+            value={row.stock}
+            onChange={(e) => onChange({ ...row, stock: e.target.value })}
+            className={inputClass}
+          />
+        )}
       </td>
       <td className="px-2 py-3 align-top">
         <div className="flex flex-wrap items-center gap-2 max-w-[200px]">
@@ -177,6 +214,71 @@ export default function VariationRow({
             </button>
           )}
         </div>
+
+        {/* Sizes section */}
+        {sizeVar && (
+          <div className="mt-3 border-t border-dashed border-slate-200 pt-3">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                {sizeVar.name} (Stock)
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  addSize();
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 hover:text-violet-800 transition"
+              >
+                <Plus className="h-3 w-3" />
+                Add {sizeVar.name}
+              </button>
+            </div>
+            {sizes.length === 0 ? (
+              <p className="text-[11px] text-slate-400 italic">
+                No sizes added yet. Click "+ Add {sizeVar.name}" to add.
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                {sizes.map((sz) => (
+                  <div key={sz.id} className="flex items-center gap-1.5">
+                    <SizeInput
+                      value={sz.size}
+                      sizeVar={sizeVar}
+                      onChange={(value) => updateSize(sz.id, { ...sz, size: value })}
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={sz.stock}
+                      onChange={(e) => updateSize(sz.id, { ...sz, stock: e.target.value })}
+                      placeholder="Stock"
+                      className="w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-xs outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        removeSize(sz.id);
+                      }}
+                      className="rounded p-1 text-rose-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                      title="Remove size"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {sizes.length > 0 && (
+              <p className="mt-1.5 text-[10px] font-medium text-slate-400">
+                Total stock: <span className="text-slate-600">{totalStock}</span>
+              </p>
+            )}
+          </div>
+        )}
       </td>
       <td className="px-2 py-3 align-top text-center">
         <button
@@ -190,5 +292,68 @@ export default function VariationRow({
         </button>
       </td>
     </tr>
+  );
+}
+
+function SizeInput({
+  value,
+  sizeVar,
+  onChange,
+}: {
+  value: string;
+  sizeVar: ProductVariable;
+  onChange: (value: string) => void;
+}) {
+  const [isCustom, setIsCustom] = useState(() => {
+    if (!value) return false;
+    return !sizeVar.values.some((v) => v.label === value);
+  });
+
+  if (isCustom) {
+    return (
+      <div className="flex items-center gap-1">
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Custom size"
+          className="w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-xs outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setIsCustom(false);
+            onChange(sizeVar.values[0]?.label || "");
+          }}
+          className="rounded p-1 text-slate-400 hover:text-slate-600 transition"
+          title="Use predefined sizes"
+        >
+          <Pencil className="h-3 w-3" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <select
+      value={value}
+      onChange={(e) => {
+        if (e.target.value === "__custom__") {
+          setIsCustom(true);
+          onChange("");
+        } else {
+          onChange(e.target.value);
+        }
+      }}
+      className="w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-xs outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20"
+    >
+      <option value="">—</option>
+      {sizeVar.values.map((val) => (
+        <option key={val.id} value={val.label}>
+          {val.label}
+        </option>
+      ))}
+      <option value="__custom__">Custom...</option>
+    </select>
   );
 }

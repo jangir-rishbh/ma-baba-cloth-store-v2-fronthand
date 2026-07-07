@@ -57,6 +57,9 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
     selectThumbnail,
     selectImageIndex,
     variantThumbnails,
+    usesEmbeddedSizes,
+    variantSizes,
+    availableSizes,
   } = useProductDetailVariant(product);
 
   const [mainImage, setMainImage] = useState(product.image);
@@ -82,6 +85,11 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
     if (!user) {
       showToast('Please login to continue', 'error');
       router.push('/login');
+      return;
+    }
+
+    if (usesEmbeddedSizes && !selectedSize) {
+      showToast('Please select a size', 'error');
       return;
     }
 
@@ -119,6 +127,11 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
   };
 
   const handleBuyNow = async () => {
+    if (usesEmbeddedSizes && !selectedSize) {
+      showToast('Please select a size', 'error');
+      return;
+    }
+
     if (isVariableProduct) {
       if (!activeVariant) {
         showToast('Please select all options', 'error');
@@ -267,8 +280,41 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
                 </div>
               )}
 
-              {/* Size selector — above price */}
-              {isVariableProduct && product.variants && sizeOptions.length > 0 && (
+              {/* Size selector — embedded sizes (new system) */}
+              {isVariableProduct && usesEmbeddedSizes && variantSizes.length > 0 && (
+                <div className="mb-5">
+                  <div className="flex justify-between items-center mb-3">
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900">
+                      Select Size
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {variantSizes.map((vs) => {
+                      const isOutOfStock = vs.stock <= 0;
+                      return (
+                        <button
+                          key={vs.size}
+                          type="button"
+                          onClick={() => !isOutOfStock && selectSize(vs.size)}
+                          disabled={isOutOfStock}
+                          className={`flex items-center justify-center min-w-[56px] h-12 px-4 rounded-full border font-bold transition-all ${
+                            selectedSize === vs.size
+                              ? 'border-pink-600 text-pink-600 bg-pink-50'
+                              : isOutOfStock
+                                ? 'border-gray-100 text-gray-300 cursor-not-allowed line-through'
+                                : 'border-gray-200 text-gray-900 hover:border-black'
+                          }`}
+                        >
+                          {vs.size}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Size selector — attribute-based (legacy system) */}
+              {isVariableProduct && product.variants && !usesEmbeddedSizes && sizeOptions.length > 0 && (
                 <div className="mb-5">
                   <div className="flex justify-between items-center mb-3">
                     <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900">

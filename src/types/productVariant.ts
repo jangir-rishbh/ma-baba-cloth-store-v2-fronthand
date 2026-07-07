@@ -1,3 +1,8 @@
+export type VariantSize = {
+  size: string;
+  stock: number;
+};
+
 export type ProductVariant = {
   id: number;
   productId: number;
@@ -7,6 +12,7 @@ export type ProductVariant = {
   images: string[];
   sortOrder: number;
   attributes: Record<string, string>;
+  sizes?: VariantSize[];
 };
 
 export type ProductVariantPayload = {
@@ -15,12 +21,19 @@ export type ProductVariantPayload = {
   image?: string | null;
   images?: string[];
   sortOrder?: number;
+  sizes?: VariantSize[];
 };
 
 export type VariantImageSlot = {
   id: string;
   url: string;
   file: File | null;
+};
+
+export type VariantSizeForm = {
+  id: string;
+  size: string;
+  stock: string;
 };
 
 export type VariationFormRow = {
@@ -31,5 +44,6 @@ export type VariationFormRow = {
   image: string;
   imageFile?: File | null;
   imageSlots?: VariantImageSlot[];
+  sizes?: VariantSizeForm[];
 };
 

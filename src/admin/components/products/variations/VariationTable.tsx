@@ -7,6 +7,9 @@ import {
   createEmptyVariationRow,
   generateVariationCombinations,
   getDefaultSelectedValues,
+  getNonSizeVariables,
+  getSizeVariable,
+  isSizeVariable,
   sortAttributeNames,
 } from "@/admin/utils/variationCombinations";
 import VariableSelector from "./VariableSelector";
@@ -31,7 +34,9 @@ export default function VariationTable({
   defaultPrice = "",
   showToast,
 }: VariationTableProps) {
-  const attrNames = sortAttributeNames(catalog.map((v) => v.name));
+  const nonSizeVars = getNonSizeVariables(catalog);
+  const sizeVar = getSizeVariable(catalog);
+  const attrNames = sortAttributeNames(nonSizeVars.map((v) => v.name));
 
   function handleGenerate() {
     const generated = generateVariationCombinations(
@@ -67,7 +72,7 @@ export default function VariationTable({
   return (
     <div className="space-y-4">
       <VariableSelector
-        catalog={catalog}
+        catalog={catalog.filter((v) => !isSizeVariable(v.name))}
         selectedByVariableId={selectedValues}
         onChange={onSelectedValuesChange}
       />
@@ -111,10 +116,10 @@ export default function VariationTable({
                   Price (₹)
                 </th>
                 <th className="px-2 py-3 text-xs font-semibold uppercase text-slate-500">
-                  Stock
+                  {sizeVar ? `${sizeVar.name} / Stock` : "Stock"}
                 </th>
                 <th className="px-2 py-3 text-xs font-semibold uppercase text-slate-500">
-                  Image
+                  Image & {sizeVar ? sizeVar.name : "Details"}
                 </th>
                 <th className="px-2 py-3 text-center text-xs font-semibold uppercase text-slate-500">
                   <span className="sr-only">Delete</span>
