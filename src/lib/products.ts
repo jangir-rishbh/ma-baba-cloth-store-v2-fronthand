@@ -108,6 +108,15 @@ export async function deleteProduct(id: number): Promise<ApiResponse<void>> {
   return parseResponse<void>(res);
 }
 
+export async function bulkDeleteProducts(ids: number[]): Promise<ApiResponse<void>> {
+  const res = await fetch(apiUrl("/admin/products/bulk"), {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  return parseResponse<void>(res);
+}
+
 export async function seedProductsCatalog(): Promise<ApiResponse<Product[]>> {
   const res = await fetch(apiUrl("/admin/products/seed/catalog"), { method: "POST" });
   return parseResponse<Product[]>(res);

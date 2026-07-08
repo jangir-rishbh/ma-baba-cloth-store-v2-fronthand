@@ -1,26 +1,20 @@
 "use client";
 
-import { Layers, Plus, Sparkles } from "lucide-react";
+import { Layers, Plus } from "lucide-react";
 import type { ProductVariable } from "@/lib/variables";
 import type { VariationFormRow } from "@/types/productVariant";
 import {
   createEmptyVariationRow,
-  generateVariationCombinations,
-  getDefaultSelectedValues,
   getNonSizeVariables,
   getSizeVariable,
-  isSizeVariable,
   sortAttributeNames,
 } from "@/admin/utils/variationCombinations";
-import VariableSelector from "./VariableSelector";
 import VariationRow from "./VariationRow";
 
 type VariationTableProps = {
   catalog: ProductVariable[];
   rows: VariationFormRow[];
   onRowsChange: (rows: VariationFormRow[]) => void;
-  selectedValues: Record<string, string[]>;
-  onSelectedValuesChange: (next: Record<string, string[]>) => void;
   defaultPrice?: string;
   showToast?: (msg: string) => void;
 };
@@ -29,25 +23,12 @@ export default function VariationTable({
   catalog,
   rows,
   onRowsChange,
-  selectedValues,
-  onSelectedValuesChange,
   defaultPrice = "",
   showToast,
 }: VariationTableProps) {
   const nonSizeVars = getNonSizeVariables(catalog);
   const sizeVar = getSizeVariable(catalog);
   const attrNames = sortAttributeNames(nonSizeVars.map((v) => v.name));
-
-  function handleGenerate() {
-    const generated = generateVariationCombinations(
-      catalog,
-      selectedValues,
-      defaultPrice,
-      "0"
-    );
-    if (generated.length === 0) return;
-    onRowsChange(generated);
-  }
 
   function handleAddRow() {
     onRowsChange([...rows, createEmptyVariationRow(catalog, defaultPrice, "0")]);
@@ -71,21 +52,7 @@ export default function VariationTable({
 
   return (
     <div className="space-y-4">
-      <VariableSelector
-        catalog={catalog.filter((v) => !isSizeVariable(v.name))}
-        selectedByVariableId={selectedValues}
-        onChange={onSelectedValuesChange}
-      />
-
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={handleGenerate}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-violet-500/25 hover:brightness-110"
-        >
-          <Sparkles className="h-4 w-4" />
-          Generate variations
-        </button>
         <button
           type="button"
           onClick={handleAddRow}
@@ -147,8 +114,7 @@ export default function VariationTable({
         </div>
       ) : (
         <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
-          Select attribute values above, then click Generate variations — or Add variation
-          manually.
+          Click "Add variation" to add a new variation manually.
         </p>
       )}
     </div>

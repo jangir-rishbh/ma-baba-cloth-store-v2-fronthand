@@ -19,6 +19,7 @@ import {
 import type { AdminProduct, ProductModalMode } from "@/admin/types/product";
 import StatusBadge from "@/admin/components/StatusBadge";
 import {
+  bulkDeleteProducts,
   createProduct,
   deleteProduct,
   fetchProducts,
@@ -31,7 +32,6 @@ import { fetchVariables, type ProductVariable } from "@/lib/variables";
 import VariationTable from "@/admin/components/products/variations/VariationTable";
 import type { VariationFormRow } from "@/types/productVariant";
 import {
-  getDefaultSelectedValues,
   validateVariationRows,
 } from "@/admin/utils/variationCombinations";
 
@@ -97,9 +97,8 @@ export default function AdminProductsManager() {
   const [catalogVariables, setCatalogVariables] = useState<ProductVariable[]>([]);
   const [variablesLoading, setVariablesLoading] = useState(false);
   const [variationRows, setVariationRows] = useState<VariationFormRow[]>([]);
-  const [selectedAttributeValues, setSelectedAttributeValues] = useState<
-    Record<string, string[]>
-  >({});
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   async function loadCatalogVariables() {
     setVariablesLoading(true);
@@ -107,10 +106,8 @@ export default function AdminProductsManager() {
       const res = await fetchVariables();
       if (res.success && res.data) {
         setCatalogVariables(res.data);
-        setSelectedAttributeValues(getDefaultSelectedValues(res.data));
       } else {
         setCatalogVariables([]);
-        setSelectedAttributeValues({});
       }
     } catch {
       setCatalogVariables([]);
@@ -189,6 +186,41 @@ export default function AdminProductsManager() {
       document.removeEventListener("click", close);
     };
   }, [openMenuId]);
+
+  function toggleSelect(id: number) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelectedIds((prev) => {
+      if (prev.size === filtered.length) return new Set();
+      return new Set(filtered.map((p) => p.id));
+    });
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.size === 0) return;
+    setBulkDeleting(true);
+    try {
+      const res = await bulkDeleteProducts(Array.from(selectedIds));
+      if (!res.success) {
+        showToast(res.message || "Bulk delete failed");
+        return;
+      }
+      setProducts((prev) => prev.filter((p) => !selectedIds.has(p.id)));
+      setSelectedIds(new Set());
+      showToast(`${selectedIds.size} product(s) deleted`);
+    } catch {
+      showToast("Bulk delete failed");
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
 
   function showToast(msg: string) {
     setToast(msg);
@@ -314,7 +346,6 @@ export default function AdminProductsManager() {
     setActiveProduct(null);
     setForm(emptyForm);
     setVariationRows([]);
-    setSelectedAttributeValues({});
     setModal("add");
     setOpenMenuId(null);
   }
@@ -330,7 +361,6 @@ export default function AdminProductsManager() {
     setModal(null);
     setForm(emptyForm);
     setVariationRows([]);
-    setSelectedAttributeValues({});
     setActiveProduct(null);
   }
 
@@ -551,6 +581,21 @@ export default function AdminProductsManager() {
                 ? `Total Products: ${filtered.length}`
                 : `${CATEGORY_MAP[categoryFilter]}: ${filtered.length} products`}
             </span>
+            {selectedIds.size > 0 && (
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={handleBulkDelete}
+                disabled={bulkDeleting}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-rose-500/30 transition hover:brightness-110 disabled:opacity-60"
+              >
+                <Trash2 className="h-5 w-5" />
+                {bulkDeleting ? "Deleting..." : `Delete Selected (${selectedIds.size})`}
+              </motion.button>
+            )}
           </div>
 
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end sm:justify-end">
@@ -605,6 +650,14 @@ export default function AdminProductsManager() {
                 <table className="w-full min-w-[1000px] text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200/80 bg-slate-50/75">
+                      <th className="px-4 py-4 w-10">
+                        <input
+                          type="checkbox"
+                          checked={filtered.length > 0 && selectedIds.size === filtered.length}
+                          onChange={toggleSelectAll}
+                          className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
+                        />
+                      </th>
                       <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500 w-12">S.No</th>
                       <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Product Image</th>
                       <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Product Name</th>
@@ -626,6 +679,15 @@ export default function AdminProductsManager() {
                         transition={{ delay: i * 0.02, duration: 0.2 }}
                         className="group transition hover:bg-violet-50/20"
                       >
+                        {/* Checkbox */}
+                        <td className="px-4 py-4 whitespace-nowrap">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(product.id)}
+                            onChange={() => toggleSelect(product.id)}
+                            className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
+                          />
+                        </td>
                         {/* Serial Number */}
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-500">
                           {i + 1}
@@ -1043,11 +1105,6 @@ export default function AdminProductsManager() {
                                 }));
                                 if (!checked) {
                                   setVariationRows([]);
-                                  setSelectedAttributeValues(
-                                    catalogVariables.length
-                                      ? getDefaultSelectedValues(catalogVariables)
-                                      : {}
-                                  );
                                 }
                               }}
                               className="h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
@@ -1065,8 +1122,6 @@ export default function AdminProductsManager() {
                               catalog={catalogVariables}
                               rows={variationRows}
                               onRowsChange={setVariationRows}
-                              selectedValues={selectedAttributeValues}
-                              onSelectedValuesChange={setSelectedAttributeValues}
                               defaultPrice={form.price}
                               showToast={showToast}
                             />

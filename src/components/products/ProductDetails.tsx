@@ -223,15 +223,15 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
 
             {/* Gallery thumbnails — all images for the selected variant */}
             {isVariableProduct && variantImages.length > 1 && (
-              <div className="flex gap-2 pb-2 overflow-x-auto">
+              <div className="flex gap-3 pb-2 overflow-x-auto">
                 {variantImages.map((imgUrl, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => selectImageIndex(idx)}
-                    className={`aspect-square w-16 shrink-0 rounded-lg overflow-hidden border-2 transition-all ${
+                    className={`w-[100px] h-[120px] shrink-0 rounded-lg overflow-hidden border-2 transition-all duration-200 hover:scale-105 ${
                       currentImageIndex === idx
-                        ? 'border-black ring-1 ring-black/20'
+                        ? 'border-black'
                         : 'border-transparent hover:border-gray-300'
                     }`}
                   >
