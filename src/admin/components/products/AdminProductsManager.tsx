@@ -367,18 +367,6 @@ export default function AdminProductsManager() {
   async function handleSave() {
     setSaving(true);
     try {
-      // Upload main product image if a file was chosen
-      let uploadedImageUrl = "";
-      if (form.imageFile) {
-        const uploadRes = await uploadImage(form.imageFile);
-        if (!uploadRes.success || !uploadRes.data) {
-          showToast(uploadRes.message || "Failed to upload image");
-          setSaving(false);
-          return;
-        }
-        uploadedImageUrl = uploadRes.data.imageUrl;
-      }
-
       // Upload variant images (for variable products)
       async function uploadVariantImages(rows: typeof variationRows) {
         const uploaded = [];
@@ -454,19 +442,16 @@ export default function AdminProductsManager() {
           stock: form.isVariableProduct ? 0 : stock,
           isVariableProduct: form.isVariableProduct,
         };
-        const finalImage = uploadedImageUrl;
         if (form.isVariableProduct) {
           payload.variants = await uploadVariantImages(variationRows);
         } else {
           payload.variants = [{
             price: price,
             stock: stock,
-            images: finalImage ? [finalImage] : [],
-            image: finalImage || null,
+            images: [],
+            image: null,
           }];
         }
-
-        if (finalImage) payload.image = finalImage;
 
         const res = await createProduct(payload);
         if (!res.success || !res.data) {
@@ -485,14 +470,18 @@ export default function AdminProductsManager() {
           setProducts((prev) => prev.filter((p) => p.id !== activeProduct.id));
           showToast("Product deleted");
         } else if (modal === "images") {
-          const finalImage = uploadedImageUrl;
-          if (!finalImage) {
+          if (!form.imageFile) {
             showToast("No new image selected");
             closeModal();
             return;
           }
+          const uploadRes = await uploadImage(form.imageFile);
+          if (!uploadRes.success || !uploadRes.data) {
+            showToast(uploadRes.message || "Failed to upload image");
+            return;
+          }
           const res = await updateProduct(activeProduct.id, {
-            image: finalImage,
+            image: uploadRes.data.imageUrl,
           });
           if (!res.success || !res.data) {
             showToast(res.message || "Image update failed");
@@ -524,8 +513,6 @@ export default function AdminProductsManager() {
           if (modal === "stock" || modal === "edit") {
             payload.stock = Number(form.stock) ?? activeProduct.stock;
           }
-
-          if (uploadedImageUrl) payload.image = uploadedImageUrl;
 
           const res = await updateProduct(activeProduct.id, payload);
           if (!res.success || !res.data) {
@@ -976,9 +963,7 @@ export default function AdminProductsManager() {
                   </div>
                 ) : (
                   <div className="space-y-6">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                      {/* Left Column: Basic Details */}
-                      <div className="space-y-4">
+                    
                         <label className="block">
                           <span className="text-xs font-semibold uppercase text-slate-500">
                             Product Name
@@ -1032,71 +1017,17 @@ export default function AdminProductsManager() {
                             </label>
                           </div>
                         )}
-                      </div>
-
-                      {/* Right Column: Product Image Upload */}
-                      <div>
-                        <label className="block cursor-pointer h-full">
-                          <span className="text-xs font-semibold uppercase text-slate-500 block mb-2">
-                            Product Image (optional)
-                          </span>
-                          <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/50 px-6 py-8 hover:bg-violet-100/50 transition h-[calc(100%-1.75rem)] min-h-[180px]">
-                            {form.imageFile ? (
-                              <div className="mb-3 h-24 w-24 overflow-hidden rounded-xl border border-slate-200 shadow-sm">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={URL.createObjectURL(form.imageFile)}
-                                  alt="Preview"
-                                  className="h-full w-full object-cover"
-                                />
-                              </div>
-                            ) : (
-                              <Upload className="h-8 w-8 text-violet-500 mb-2" />
-                            )}
-                            <p className="text-sm font-medium text-violet-600">
-                              {form.imageFile ? "Change image" : "Click to choose image"}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500 text-center">
-                              {form.imageFile ? form.imageFile.name : "Size: maximum 2MB (JPG, PNG, WebP)"}
-                            </p>
-                            <input
-                              type="file"
-                              accept="image/jpeg,image/png,image/webp"
-                              className="hidden"
-                              onChange={(e) => {
-                                if (e.target.files && e.target.files[0]) {
-                                  const file = e.target.files[0];
-                                  if (file.size > MAX_IMAGE_SIZE) {
-                                    showToast("Warning: Photo size maximum 2MB honi chahiye. Dusri upload karein.");
-                                    e.target.value = "";
-                                    return;
-                                  }
-                                  setForm(f => ({ ...f, imageFile: file }));
-                                }
-                              }}
-                            />
-                          </div>
-                        </label>
-                      </div>
-                    </div>
 
                     {/* Variable Product Settings & VariationTable (Takes full width below basic details) */}
                     <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-4">
                       {modal === "add" && (
                         <label className="flex cursor-pointer items-center justify-between gap-3 mb-4">
                           <span className="text-sm font-semibold text-slate-700">
-                            This is a variable product
+                            Product Variants
                           </span>
-                          <div className="flex items-center gap-3">
-                            <span
-                              className={`min-w-[28px] text-sm font-semibold ${form.isVariableProduct ? "text-violet-600" : "text-slate-500"
-                                }`}
-                            >
-                              {form.isVariableProduct ? "Yes" : "No"}
-                            </span>
-                            <input
-                              type="checkbox"
-                              checked={form.isVariableProduct}
+                          <input
+                            type="checkbox"
+                            checked={form.isVariableProduct}
                               onChange={(e) => {
                                 const checked = e.target.checked;
                                 setForm((f) => ({
@@ -1109,7 +1040,6 @@ export default function AdminProductsManager() {
                               }}
                               className="h-5 w-5 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
                             />
-                          </div>
                         </label>
                       )}
 

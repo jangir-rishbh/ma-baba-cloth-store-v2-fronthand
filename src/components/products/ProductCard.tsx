@@ -147,6 +147,18 @@ const ProductCard = ({ product }: ProductCardProps) => {
             <span className="text-xs text-gray-400 line-through">₹{product.originalPrice}</span>
           )}
         </div>
+
+        {product.stock > 0 ? (
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            In Stock
+          </span>
+        ) : (
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-rose-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+            Out of Stock
+          </span>
+        )}
       </div>
     </div>
   );

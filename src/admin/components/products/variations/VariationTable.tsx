@@ -50,27 +50,15 @@ export default function VariationTable({
     );
   }
 
+  const addLabel = attrNames.length > 0 ? `Add ${attrNames[0]}` : "Add variation";
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={handleAddRow}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-violet-300"
-        >
-          <Plus className="h-4 w-4" />
-          Add variation
-        </button>
-      </div>
-
       {rows.length > 0 ? (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/90">
-                <th className="px-3 py-3 text-xs font-semibold uppercase text-slate-500">
-                  Variation
-                </th>
                 {attrNames.map((name) => (
                   <th
                     key={name}
@@ -81,9 +69,6 @@ export default function VariationTable({
                 ))}
                 <th className="px-2 py-3 text-xs font-semibold uppercase text-slate-500">
                   Price (₹)
-                </th>
-                <th className="px-2 py-3 text-xs font-semibold uppercase text-slate-500">
-                  {sizeVar ? `${sizeVar.name} / Stock` : "Stock"}
                 </th>
                 <th className="px-2 py-3 text-xs font-semibold uppercase text-slate-500">
                   Image & {sizeVar ? sizeVar.name : "Details"}
@@ -98,6 +83,7 @@ export default function VariationTable({
                 <VariationRow
                   key={row.id}
                   row={row}
+                  allRows={rows}
                   catalog={catalog}
                   onChange={(next) => updateRow(row.id, next)}
                   onDelete={() => deleteRow(row.id)}
@@ -114,9 +100,18 @@ export default function VariationTable({
         </div>
       ) : (
         <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
-          Click "Add variation" to add a new variation manually.
+          No variations yet.
         </p>
       )}
+
+      <button
+        type="button"
+        onClick={handleAddRow}
+        className="inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-violet-300 bg-violet-50/60 px-5 py-3 text-sm font-semibold text-violet-700 hover:bg-violet-100 hover:border-violet-400 w-full justify-center transition"
+      >
+        <Plus className="h-5 w-5" />
+        {addLabel}
+      </button>
     </div>
   );
 }

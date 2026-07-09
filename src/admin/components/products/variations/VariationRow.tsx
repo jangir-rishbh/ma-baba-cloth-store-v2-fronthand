@@ -9,6 +9,7 @@ const inputClass =
 
 type VariationRowProps = {
   row: VariationFormRow;
+  allRows: VariationFormRow[];
   catalog: ProductVariable[];
   onChange: (row: VariationFormRow) => void;
   onDelete: () => void;
@@ -18,6 +19,7 @@ type VariationRowProps = {
 
 export default function VariationRow({
   row,
+  allRows,
   catalog,
   onChange,
   onDelete,
@@ -28,9 +30,19 @@ export default function VariationRow({
   const nonSizeAttrNames = sortAttributeNames(
     catalog.filter((v) => !isSizeVariable(v.name)).map((v) => v.name)
   );
-  const attrNames = sortAttributeNames(catalog.map((v) => v.name));
   const slots = row.imageSlots || [];
   const sizes = row.sizes || [];
+
+  const usedAttributeValues = new Map<string, Set<string>>();
+  for (const attrName of nonSizeAttrNames) {
+    const taken = new Set<string>();
+    for (const r of allRows) {
+      if (r.id === row.id) continue;
+      const val = r.attributes[attrName];
+      if (val) taken.add(val);
+    }
+    usedAttributeValues.set(attrName, taken);
+  }
 
   function setAttribute(name: string, value: string) {
     onChange({
@@ -61,16 +73,12 @@ export default function VariationRow({
     });
   }
 
-  const label = attrNames.map((n) => row.attributes[n]).filter(Boolean).join(" / ");
   const totalStock = sizes.length > 0
     ? sizes.reduce((sum, s) => sum + (Number(s.stock) || 0), 0)
     : Number(row.stock) || 0;
 
   return (
-    <tr className="border-b border-slate-100 last:border-0 hover:bg-violet-50/30">
-      <td className="px-3 py-3 align-top">
-        <span className="text-xs font-medium text-slate-500">{label || "—"}</span>
-      </td>
+    <tr className="relative border-b border-slate-100 last:border-0 hover:bg-violet-50/30">
       {nonSizeAttrNames.map((attrName) => {
         const variable = catalog.find((v) => v.name === attrName);
         return (
@@ -81,7 +89,12 @@ export default function VariationRow({
               className={inputClass}
             >
               <option value="">—</option>
-              {variable?.values.map((val) => (
+              {variable?.values
+                .filter((val) => {
+                  const taken = usedAttributeValues.get(attrName);
+                  return !taken?.has(val.label);
+                })
+                .map((val) => (
                 <option key={val.id} value={val.label}>
                   {val.label}
                 </option>
@@ -99,21 +112,6 @@ export default function VariationRow({
           placeholder="₹"
           className={inputClass}
         />
-      </td>
-      <td className="px-2 py-3 align-top">
-        {sizes.length > 0 ? (
-          <div className="text-sm font-semibold text-slate-700 pt-2">
-            {totalStock}
-          </div>
-        ) : (
-          <input
-            type="number"
-            min={0}
-            value={row.stock}
-            onChange={(e) => onChange({ ...row, stock: e.target.value })}
-            className={inputClass}
-          />
-        )}
       </td>
       <td className="px-2 py-3 align-top">
         <div className="flex flex-wrap items-center gap-2 max-w-[200px]">
@@ -229,9 +227,9 @@ export default function VariationRow({
                   e.stopPropagation();
                   addSize();
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-violet-600 hover:text-violet-800 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-violet-500/25 hover:bg-violet-700 transition"
               >
-                <Plus className="h-3 w-3" />
+                <Plus className="h-3.5 w-3.5" />
                 Add {sizeVar.name}
               </button>
             </div>
@@ -281,14 +279,16 @@ export default function VariationRow({
         )}
       </td>
       <td className="px-2 py-3 align-top text-center">
+      </td>
+      <td className="absolute right-1 top-1">
         <button
           type="button"
           onClick={onDelete}
           disabled={!canDelete}
-          className="inline-flex rounded-lg p-2 text-rose-500 transition hover:bg-rose-50 disabled:opacity-30"
+          className="inline-flex rounded-lg p-2 text-rose-500 transition hover:bg-rose-100 disabled:opacity-30"
           aria-label="Delete variation"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-5 w-5" />
         </button>
       </td>
     </tr>
