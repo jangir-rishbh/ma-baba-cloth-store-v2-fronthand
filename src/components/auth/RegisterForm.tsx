@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Calendar, Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
+import { Calendar, Camera, Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
 import { signup } from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
 import { useRef } from "react";
@@ -98,6 +98,29 @@ export default function RegisterForm() {
       </div>
 
       <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
+        {/* Profile Image Upload */}
+        <div className="flex justify-center mb-6">
+          <label className="relative cursor-pointer group">
+            <div className="h-24 w-24 rounded-full border-4 border-dashed border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden group-hover:border-orange-400 transition-colors">
+              {imagePreview ? (
+                <img src={imagePreview} alt="Profile preview" className="h-full w-full object-cover" />
+              ) : (
+                <Camera className="h-8 w-8 text-gray-300 group-hover:text-orange-400 transition-colors" />
+              )}
+            </div>
+            <div className="absolute -bottom-1 -right-1 h-7 w-7 rounded-full bg-orange-600 flex items-center justify-center shadow-md">
+              <Camera className="h-3.5 w-3.5 text-white" />
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleImageChange}
+            />
+          </label>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {/* Full Name */}

@@ -361,7 +361,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({ product }) => {
                 >
                   {outOfStock
                     ? 'Out of stock for this combination'
-                    : `${displayStock} in stock`}
+                    : 'In Stock'}
                 </p>
               )}
             </div>

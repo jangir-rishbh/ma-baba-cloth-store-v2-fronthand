@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, Check, Mail, Phone, User as UserIcon, LogOut, ChevronLeft } from "lucide-react";
+import { Pencil, X, Check, Mail, Phone, User as UserIcon, LogOut, ChevronLeft, Camera } from "lucide-react";
 import { clearAuth, getStoredUser, updateStoredUser } from "@/lib/auth";
 import { getProfile, updateProfile, type Profile } from "@/lib/api";
 
@@ -28,6 +28,15 @@ export default function ProfilePage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState("");
+  const [profileImage, setProfileImage] = useState<string | null>(null);
+
+  function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => setProfileImage(reader.result as string);
+    reader.readAsDataURL(file);
+  }
 
   const inputClass =
     "w-full rounded-2xl border border-gray-200 bg-white py-4 px-5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-50 transition-all duration-200";
@@ -165,13 +174,33 @@ export default function ProfilePage() {
         <div className="rounded-3xl bg-white shadow-sm border border-gray-100 overflow-hidden">
           {/* Top Banner/Header */}
           <div className="bg-gray-900 p-8 md:p-12 text-white">
-            <div className="flex flex-col md:flex-row items-center gap-6">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-2xl font-black text-white backdrop-blur-md">
-                {profile.full_name ? getInitials(profile.full_name) : <UserIcon className="h-10 w-10" />}
+            <div className="flex flex-col items-center gap-4">
+              {/* Circular Profile Image */}
+              <div className="relative group">
+                <div className="h-28 w-28 rounded-full bg-white/10 backdrop-blur-md border-4 border-white/20 flex items-center justify-center overflow-hidden">
+                  {profileImage ? (
+                    <img src={profileImage} alt="Profile" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-3xl font-black text-white">
+                      {profile.full_name ? getInitials(profile.full_name) : ""}
+                    </span>
+                  )}
+                </div>
+                {editing && (
+                  <label className="absolute bottom-0 right-0 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-orange-600 text-white shadow-lg hover:bg-orange-700 transition-all">
+                    <Camera className="h-4 w-4" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleImageChange}
+                    />
+                  </label>
+                )}
               </div>
-              <div className="text-center md:text-left">
+              <div className="text-center">
                 <h1 className="text-3xl font-black">{profile.full_name || "Account User"}</h1>
-                <p className="mt-1 text-gray-400 font-medium flex items-center justify-center md:justify-start gap-2">
+                <p className="mt-1 text-gray-400 font-medium flex items-center justify-center gap-2">
                   <Mail className="h-4 w-4" />
                   {profile.email}
                 </p>
@@ -179,7 +208,7 @@ export default function ProfilePage() {
               {!editing && (
                 <button
                   onClick={() => setEditing(true)}
-                  className="md:ml-auto rounded-xl bg-orange-600 px-6 py-3 text-sm font-bold text-white hover:bg-orange-700 transition-all"
+                  className="rounded-xl bg-orange-600 px-6 py-3 text-sm font-bold text-white hover:bg-orange-700 transition-all"
                 >
                   Edit Profile
                 </button>

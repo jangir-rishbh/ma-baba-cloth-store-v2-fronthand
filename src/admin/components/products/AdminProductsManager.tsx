@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
@@ -99,6 +99,7 @@ export default function AdminProductsManager() {
   const [variationRows, setVariationRows] = useState<VariationFormRow[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [menuAboveId, setMenuAboveId] = useState<number | null>(null);
 
   async function loadCatalogVariables() {
     setVariablesLoading(true);
@@ -632,7 +633,7 @@ export default function AdminProductsManager() {
           </div>
         ) : (
           <>
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+            <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1000px] text-left border-collapse">
                   <thead>
@@ -776,9 +777,17 @@ export default function AdminProductsManager() {
                           <div className="relative inline-block text-left" onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
+                              onMouseDown={(e) => e.stopPropagation()}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setOpenMenuId(openMenuId === product.id ? null : product.id);
+                                if (openMenuId === product.id) {
+                                  setOpenMenuId(null);
+                                } else {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  setMenuAboveId(spaceBelow < 160 ? product.id : null);
+                                  setOpenMenuId(product.id);
+                                }
                               }}
                               className={`rounded-lg p-1.5 transition ${
                                 openMenuId === product.id
@@ -796,7 +805,7 @@ export default function AdminProductsManager() {
                                   animate={{ opacity: 1, scale: 1, y: 0 }}
                                   exit={{ opacity: 0, scale: 0.95, y: -4 }}
                                   transition={{ duration: 0.15 }}
-                                  className="absolute right-0 mt-1 w-48 origin-top-right rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl z-50 text-left"
+                                  className={`absolute right-0 z-50 w-48 origin-top-right rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl text-left ${menuAboveId === product.id ? "bottom-full mb-1" : "mt-1"}`}
                                 >
                                   <button
                                     type="button"

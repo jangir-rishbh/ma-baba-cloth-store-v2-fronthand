@@ -1,7 +1,7 @@
 type Column<T> = {
   key: keyof T | string;
   header: string;
-  render?: (row: T) => React.ReactNode;
+  render?: (row: T, index: number) => React.ReactNode;
 };
 
 type AdminDataTableProps<T extends Record<string, unknown>> = {
@@ -16,7 +16,7 @@ export default function AdminDataTable<T extends Record<string, unknown>>({
   keyField = "id" as keyof T,
 }: AdminDataTableProps<T>) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+    <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-sm">
           <thead>
@@ -40,7 +40,7 @@ export default function AdminDataTable<T extends Record<string, unknown>>({
                 {columns.map((col) => (
                   <td key={String(col.key)} className="px-5 py-3.5 text-slate-700">
                     {col.render
-                      ? col.render(row)
+                      ? col.render(row, i)
                       : String(row[col.key as keyof T] ?? "—")}
                   </td>
                 ))}
