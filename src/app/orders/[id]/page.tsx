@@ -12,10 +12,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-
 async function fetchOrderDetails(id: string) {
-  const url = `${API_BASE}/api/orders/${id}`;
+  const url = `/api/backend/orders/${id}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error("Failed to fetch order details");
   return res.json();

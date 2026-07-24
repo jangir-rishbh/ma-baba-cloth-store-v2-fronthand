@@ -1,13 +1,7 @@
 import type { ProductVariant, ProductVariantPayload } from "@/types/productVariant";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
-
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  if (API_BASE) {
-    const base = API_BASE.endsWith("/api") ? API_BASE : `${API_BASE}/api`;
-    return `${base}${normalized}`;
-  }
   return `/api/backend${normalized}`;
 }
 

@@ -1,14 +1,7 @@
 import type { Product } from "@/types/product";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  if (API_BASE) {
-    const base = API_BASE.endsWith("/api") ? API_BASE : `${API_BASE}/api`;
-    return `${base}${normalized}`;
-  }
-  // Fallback to proxy path if no URL is defined
   return `/api/backend${normalized}`;
 }
 

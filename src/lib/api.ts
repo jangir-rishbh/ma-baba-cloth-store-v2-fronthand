@@ -1,16 +1,8 @@
 import { Product } from "@/types/product";
 import { ProductVariant } from "@/types/productVariant";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-
-/** Backend API path — proxy in dev, or full URL if NEXT_PUBLIC_API_URL is set */
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  if (API_BASE) {
-    const base = API_BASE.endsWith("/api") ? API_BASE : `${API_BASE}/api`;
-    return `${base}${normalized}`;
-  }
-  // Fallback to proxy path if no URL is defined
   return `/api/backend${normalized}`;
 }
 
@@ -179,7 +171,7 @@ export async function removeFromWishlist(wishlistItemId: number) {
 
 export async function checkBackendHealth(): Promise<boolean> {
   try {
-    const url = `${API_BASE}/`;
+    const url = `/api/backend/`;
     const res = await fetch(url, { method: "GET" });
     return res.ok;
   } catch {
