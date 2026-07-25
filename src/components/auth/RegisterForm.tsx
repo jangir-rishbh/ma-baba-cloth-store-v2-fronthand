@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Calendar, Camera, Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
+import { Camera, Eye, EyeOff, Lock, Mail, Phone, User } from "lucide-react";
 import { signup } from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
 import { useRef } from "react";
@@ -16,8 +16,6 @@ export default function RegisterForm() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [gender, setGender] = useState("");
-  const [dob, setDob] = useState("");
   const [profileImage, setProfileImage] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -64,8 +62,6 @@ export default function RegisterForm() {
         email,
         phone,
         password,
-        gender,
-        dob,
         // profileImage removed
       });
 
@@ -183,45 +179,6 @@ export default function RegisterForm() {
               </div>
             </div>
 
-            {/* Gender */}
-            <div>
-              <label htmlFor="gender" className="mb-1.5 block text-sm font-bold text-gray-700">
-                Gender
-              </label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                <select
-                  id="gender"
-                  required
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className={`${inputClass} appearance-none`}
-                >
-                  <option value="">Select Gender</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Date of Birth */}
-            <div>
-              <label htmlFor="dob" className="mb-1.5 block text-sm font-bold text-gray-700">
-                Date of Birth
-              </label>
-              <div className="relative">
-                <Calendar className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                <input
-                  id="dob"
-                  type="date"
-                  required
-                  value={dob}
-                  onChange={(e) => setDob(e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">

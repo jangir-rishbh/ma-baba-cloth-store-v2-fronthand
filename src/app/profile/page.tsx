@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, Check, Mail, Phone, User as UserIcon, LogOut, ChevronLeft, Camera } from "lucide-react";
+import { Pencil, X, Check, Mail, Phone, User as UserIcon, LogOut, ChevronLeft, Camera, AlertTriangle } from "lucide-react";
 import { clearAuth, getStoredUser, updateStoredUser } from "@/lib/auth";
-import { getProfile, updateProfile, type Profile } from "@/lib/api";
+import { getProfile, updateProfile, uploadProfileImage, type Profile } from "@/lib/api";
 
 const GENDER_OPTIONS = [
   { value: "", label: "Select gender" },
@@ -28,14 +28,36 @@ export default function ProfilePage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState("");
+  const [dob, setDob] = useState("");
   const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
-  function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !profile?.email) return;
+
     const reader = new FileReader();
     reader.onloadend = () => setProfileImage(reader.result as string);
     reader.readAsDataURL(file);
+
+    setUploadingImage(true);
+    try {
+      const result = await uploadProfileImage(profile.email, file);
+      if (result.success && result.data) {
+        setProfile(result.data);
+        syncForm(result.data);
+        updateStoredUser(result.data);
+        setSuccess("Profile image updated.");
+      } else {
+        setError(result.message || "Failed to upload image.");
+        setProfileImage(null);
+      }
+    } catch {
+      setError("Failed to upload image.");
+      setProfileImage(null);
+    } finally {
+      setUploadingImage(false);
+    }
   }
 
   const inputClass =
@@ -82,6 +104,7 @@ export default function ProfilePage() {
     setEmail(p.email || "");
     setPhone(p.phone || "");
     setGender(p.gender || "");
+    setDob(p.dob || "");
   }
 
   function handleCancelEdit() {
@@ -104,6 +127,7 @@ export default function ProfilePage() {
         fullName,
         phone,
         gender,
+        dob,
         email: email !== profile.email ? email : undefined,
       });
 
@@ -178,12 +202,17 @@ export default function ProfilePage() {
               {/* Circular Profile Image */}
               <div className="relative group">
                 <div className="h-28 w-28 rounded-full bg-white/10 backdrop-blur-md border-4 border-white/20 flex items-center justify-center overflow-hidden">
-                  {profileImage ? (
-                    <img src={profileImage} alt="Profile" className="h-full w-full object-cover" />
+                  {profileImage || profile.profile_image_url ? (
+                    <img src={profileImage || profile.profile_image_url || ""} alt="Profile" className="h-full w-full object-cover" />
                   ) : (
                     <span className="text-3xl font-black text-white">
                       {profile.full_name ? getInitials(profile.full_name) : ""}
                     </span>
+                  )}
+                  {uploadingImage && (
+                    <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40">
+                      <div className="h-6 w-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    </div>
                   )}
                 </div>
                 {editing && (
@@ -239,6 +268,19 @@ export default function ProfilePage() {
               </div>
             )}
 
+            {!editing && (!profile.gender || !profile.dob) && (
+              <div className="mb-6 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-bold text-amber-700 flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 flex-shrink-0" />
+                <span>
+                  Your profile is incomplete. Please{" "}
+                  <button onClick={() => setEditing(true)} className="underline hover:text-amber-900">
+                    edit your profile
+                  </button>{" "}
+                  to add your gender and date of birth.
+                </span>
+              </div>
+            )}
+
             {editing ? (
               <form onSubmit={handleSave} className="space-y-6">
                 <div className="grid gap-6 md:grid-cols-2">
@@ -285,6 +327,15 @@ export default function ProfilePage() {
                       ))}
                     </select>
                   </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400">Date of Birth</label>
+                    <input
+                      type="date"
+                      value={dob}
+                      onChange={(e) => setDob(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
                 </div>
 
                 <div className="flex gap-4 pt-4">
@@ -313,6 +364,11 @@ export default function ProfilePage() {
                 <InfoItem
                   label="Gender"
                   value={profile.gender ? profile.gender.replace(/_/g, " ") : "Not set"}
+                  icon={<UserIcon className="h-4 w-4" />}
+                />
+                <InfoItem
+                  label="Date of Birth"
+                  value={profile.dob || "Not set"}
                   icon={<UserIcon className="h-4 w-4" />}
                 />
               </div>

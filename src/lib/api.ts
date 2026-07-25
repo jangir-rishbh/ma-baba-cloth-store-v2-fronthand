@@ -25,6 +25,7 @@ export type Profile = {
   phone?: string | null;
   gender?: string | null;
   dob?: string | null;
+  profile_image_url?: string | null;
   created_at?: string;
 };
 
@@ -109,6 +110,8 @@ export async function updateProfile(
     fullName?: string;
     phone?: string;
     gender?: string;
+    dob?: string;
+    profile_image_url?: string;
     email?: string;
   }
 ) {
@@ -183,5 +186,33 @@ export async function checkAdminStatus(userId: number) {
   return request<{ isAdmin: boolean; isSuperAdmin: boolean }>(`/auth/check-admin?userId=${userId}`, {
     method: "GET",
   });
+}
+
+export async function uploadProfileImage(email: string, file: File) {
+  const encoded = encodeURIComponent(email.trim().toLowerCase());
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const res = await fetch(apiUrl(`/auth/profile/${encoded}/image`), {
+    method: "POST",
+    body: formData,
+  });
+
+  let body: ApiResponse<Profile>;
+  try {
+    body = await res.json();
+  } catch {
+    throw new Error(
+      res.ok
+        ? "Invalid response from server."
+        : `Server error (${res.status}). Is the backend running on port 5000?`
+    );
+  }
+
+  if (!res.ok) {
+    return { ...body, success: false } as ApiResponse<Profile>;
+  }
+
+  return body;
 }
 
