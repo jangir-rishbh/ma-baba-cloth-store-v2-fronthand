@@ -210,6 +210,27 @@ export async function checkAdminStatus(userId: number) {
   });
 }
 
+export async function sendResetOtp(email: string) {
+  return request<void>("/auth/send-reset-otp", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function verifyResetOtp(email: string, otp: string) {
+  return request<void>("/auth/verify-reset-otp", {
+    method: "POST",
+    body: JSON.stringify({ email, otp }),
+  });
+}
+
+export async function resetPassword(email: string, password: string) {
+  return request<void>("/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
 export async function uploadProfileImage(email: string, file: File) {
   const encoded = encodeURIComponent(email.trim().toLowerCase());
   const formData = new FormData();
