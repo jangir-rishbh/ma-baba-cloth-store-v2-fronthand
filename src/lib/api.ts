@@ -70,6 +70,27 @@ async function request<T>(path: string, options: RequestInit): Promise<ApiRespon
   return body;
 }
 
+export async function checkEmail(email: string) {
+  return request<{ exists: boolean }>("/auth/check-email", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function sendOtp(email: string) {
+  return request<void>("/auth/send-otp", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function verifyOtp(email: string, otp: string) {
+  return request<{ emailVerified: boolean }>("/auth/verify-otp", {
+    method: "POST",
+    body: JSON.stringify({ email, otp }),
+  });
+}
+
 export async function signup(payload: {
   fullName: string;
   email: string;
@@ -77,6 +98,7 @@ export async function signup(payload: {
   password: string;
   gender?: string;
   dob?: string;
+  emailVerified?: boolean;
 }) {
   return request<{ user: AuthUser; session: AuthSession | null }>("/auth/signup", {
     method: "POST",

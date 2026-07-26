@@ -32,9 +32,20 @@ export default function ProfilePage() {
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
+  const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 2MB
+
   async function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || !profile?.email) return;
+
+    // Check file size (50KB limit)
+    if (file.size > MAX_IMAGE_SIZE) {
+      const sizeInMB = (file.size / (1024 * 1024)).toFixed(2);
+      setError(`Image size (${sizeInMB}MB) exceeds the 2MB limit. Please upload a smaller image.`);
+      // Reset the file input
+      e.target.value = '';
+      return;
+    }
 
     const reader = new FileReader();
     reader.onloadend = () => setProfileImage(reader.result as string);

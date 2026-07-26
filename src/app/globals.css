@@ -36,3 +36,13 @@ input::placeholder,
 textarea::placeholder {
   color: #9ca3af;
 }
+
+/* Shimmer animation for the Continue button glow */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
