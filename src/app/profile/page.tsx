@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, X, Check, Mail, Phone, User as UserIcon, LogOut, ChevronLeft, Camera, AlertTriangle } from "lucide-react";
+import PhoneInput from "react-phone-input-2";
+import "react-phone-input-2/lib/style.css";
 import { clearAuth, getStoredUser, updateStoredUser } from "@/lib/auth";
 import { getProfile, updateProfile, uploadProfileImage, type Profile } from "@/lib/api";
 
@@ -29,6 +31,36 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState("");
   const [gender, setGender] = useState("");
   const [dob, setDob] = useState("");
+
+  const phoneContainerRef = useRef<HTMLDivElement>(null);
+  const phoneDialCodeRef = useRef("91");
+
+  // Format phone display with space between dial code and number
+  const formatPhoneDisplay = (e164: string): string => {
+    const digits = e164.replace(/[^0-9]/g, "");
+    const dialCode = phoneDialCodeRef.current;
+    if (!digits || !dialCode) return digits;
+    const number = digits.slice(dialCode.length);
+    if (!number) return dialCode;
+    return `${dialCode} ${number}`;
+  };
+
+  // Directly update the input element's value to show space between dial code and number
+  const updatePhoneDisplay = () => {
+    const container = phoneContainerRef.current;
+    if (!container) return;
+    const input = container.querySelector(".form-control") as HTMLInputElement | null;
+    if (!input || !phone) return;
+    const formatted = formatPhoneDisplay(phone);
+    if (input.value !== formatted) {
+      input.value = formatted;
+    }
+  };
+
+  // Force formatted display whenever phone state changes
+  useLayoutEffect(() => {
+    updatePhoneDisplay();
+  }, [phone]);
   const [profileImage, setProfileImage] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -317,12 +349,23 @@ export default function ProfilePage() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-black uppercase tracking-widest text-gray-400">Phone</label>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className={inputClass}
-                    />
+                    <div ref={phoneContainerRef}>
+                      <PhoneInput
+                        country="in"
+                        value={phone.replace(/[^0-9]/g, "")}
+                        onChange={(value, countryData) => {
+                          const digits = value.replace(/\s/g, "");
+                          phoneDialCodeRef.current = (countryData as { dialCode?: string })?.dialCode || "91";
+                          setPhone(`+${digits}`);
+                        }}
+                        enableSearch={true}
+                        autoFormat={false}
+                        inputProps={{
+                          id: "profile-phone",
+                          autoComplete: "tel",
+                        }}
+                      />
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-black uppercase tracking-widest text-gray-400">Gender</label>

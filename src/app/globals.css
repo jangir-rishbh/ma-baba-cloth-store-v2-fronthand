@@ -46,3 +46,124 @@ textarea::placeholder {
     transform: translateX(100%);
   }
 }
+
+/* react-phone-input-2 overrides */
+.react-tel-input {
+  font-family: inherit !important;
+  overflow: visible !important;
+}
+
+
+
+.react-tel-input .form-control {
+  width: 100% !important;
+  height: auto !important;
+  border-radius: 0.75rem !important;
+  border: 1px solid #e5e7eb !important;
+  background: #ffffff !important;
+  padding: 0.75rem 0.75rem 0.75rem 58px !important;
+  font-size: 0.875rem !important;
+  line-height: 1.25rem !important;
+  color: #111827 !important;
+}
+
+.react-tel-input .form-control::placeholder {
+  color: #9ca3af !important;
+}
+
+.react-tel-input .form-control:focus {
+  border-color: #f97316 !important;
+  box-shadow: 0 0 0 2px #fed7aa !important;
+  outline: none !important;
+  background: #ffffff !important;
+}
+
+.react-tel-input .flag-dropdown {
+  border-radius: 0.75rem 0 0 0.75rem !important;
+  border: 1px solid #e5e7eb !important;
+  border-right: none !important;
+  background: #ffffff !important;
+}
+
+.react-tel-input .flag-dropdown.open,
+.react-tel-input .flag-dropdown:hover {
+  background: #f9fafb !important;
+}
+
+.react-tel-input .selected-flag {
+  border-radius: 0.75rem 0 0 0.75rem !important;
+  padding: 0 0 0 12px !important;
+}
+
+.react-tel-input .selected-flag .arrow {
+  border-top-color: #9ca3af !important;
+}
+
+.react-tel-input .selected-flag .arrow.up {
+  border-bottom-color: #9ca3af !important;
+}
+
+.react-tel-input .country-list {
+  z-index: 9999 !important;
+  border-radius: 0.75rem !important;
+  border: 1px solid #e5e7eb !important;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1) !important;
+  width: 300px !important;
+  margin: 0 !important;
+  max-height: 300px !important;
+  overflow-y: auto !important;
+  background: #ffffff !important;
+  top: auto !important;
+  bottom: calc(100% + 4px) !important;
+}
+
+.react-tel-input .country-list .search {
+  border-radius: 0.5rem !important;
+  margin: 8px !important;
+  width: calc(100% - 16px) !important;
+  border: 1px solid #e5e7eb !important;
+  padding: 8px 12px !important;
+  font-size: 0.875rem !important;
+}
+
+.react-tel-input .country-list .search:focus {
+  border-color: #f97316 !important;
+  box-shadow: 0 0 0 2px #fed7aa !important;
+  outline: none !important;
+}
+
+.react-tel-input .country-list .country {
+  padding: 8px 12px !important;
+  font-size: 0.875rem !important;
+  color: #000000 !important;
+}
+
+.react-tel-input .country-list .country:hover {
+  background: #fff7ed !important;
+}
+
+.react-tel-input .country-list .country.highlight {
+  background: #fff7ed !important;
+}
+
+.react-tel-input .country-list .country .country-name {
+  font-weight: 600 !important;
+  color: #000000 !important;
+}
+
+.react-tel-input .country-list .country .dial-code {
+  color: #6b7280 !important;
+}
+
+.react-tel-input .country-list::-webkit-scrollbar {
+  width: 6px !important;
+}
+
+.react-tel-input .country-list::-webkit-scrollbar-thumb {
+  background: #d1d5db !important;
+  border-radius: 3px !important;
+}
+
+.react-tel-input .country-list::-webkit-scrollbar-track {
+  background: #f3f4f6 !important;
+}

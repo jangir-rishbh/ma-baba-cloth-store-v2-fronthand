@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect, useRef } from "react";
-import { Eye, EyeOff, Lock, Mail, Phone, User, Check, ArrowRight, ArrowLeft, RefreshCw, Camera } from "lucide-react";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
+import { Eye, EyeOff, Lock, Mail, User, Check, ArrowRight, ArrowLeft, RefreshCw, Camera } from "lucide-react";
+import PhoneInput from "react-phone-input-2";
+import "react-phone-input-2/lib/style.css";
 import { checkEmail, sendOtp, verifyOtp, signup, uploadProfileImage } from "@/lib/api";
 
 export default function RegisterForm() {
@@ -35,6 +37,36 @@ export default function RegisterForm() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const phoneContainerRef = useRef<HTMLDivElement>(null);
+  const phoneDialCodeRef = useRef("91");
+
+  // Directly update the input element's value to show space between dial code and number
+  // This bypasses the library's internal value management which ignores our value prop
+  const updatePhoneDisplay = () => {
+    const container = phoneContainerRef.current;
+    if (!container) return;
+    const input = container.querySelector(".form-control") as HTMLInputElement | null;
+    if (!input || !phone) return;
+    const formatted = formatPhoneDisplay(phone);
+    if (input.value !== formatted) {
+      input.value = formatted;
+    }
+  };
+
+  // Format phone display with space between dial code and number
+  const formatPhoneDisplay = (e164: string): string => {
+    const digits = e164.replace(/[^0-9]/g, "");
+    const dialCode = phoneDialCodeRef.current;
+    if (!digits || !dialCode) return digits;
+    const number = digits.slice(dialCode.length);
+    if (!number) return dialCode;
+    return `${dialCode} ${number}`;
+  };
+
+  // Force formatted display whenever phone state changes
+  useLayoutEffect(() => {
+    updatePhoneDisplay();
+  }, [phone]);
 
   // Resend cooldown timer
   useEffect(() => {
@@ -114,8 +146,8 @@ export default function RegisterForm() {
       setError("Please enter your email");
       return;
     }
-    if (!phone.trim()) {
-      setError("Please enter your phone number");
+    if (!phone.trim() || phone.length < 8) {
+      setError("Please enter a valid phone number");
       return;
     }
     if (emailStatus !== "available") {
@@ -436,23 +468,25 @@ export default function RegisterForm() {
             </div>
 
             {/* Phone */}
-            <div>
+            <div ref={phoneContainerRef}>
               <label htmlFor="phone" className="mb-1.5 block text-sm font-bold text-gray-700">
                 Mobile Number
               </label>
-              <div className="relative">
-                <Phone className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                <input
-                  id="phone"
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className={inputClass}
-                  placeholder="+91 98765 43210"
-                  autoComplete="tel"
-                />
-              </div>
+              <PhoneInput
+                country="in"
+                onChange={(value, countryData) => {
+                  const digits = value.replace(/\s/g, "");
+                  phoneDialCodeRef.current = (countryData as { dialCode?: string })?.dialCode || "91";
+                  setPhone(`+${digits}`);
+                }}
+                enableSearch={true}
+                autoFormat={false}
+                inputProps={{
+                  id: "phone",
+                  required: true,
+                  autoComplete: "tel",
+                }}
+              />
             </div>
 
             {error && (
