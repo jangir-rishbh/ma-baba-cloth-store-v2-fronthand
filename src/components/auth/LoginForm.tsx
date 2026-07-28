@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
-import { Eye, EyeOff, Lock, Mail, ArrowLeft, ShieldCheck, AlertTriangle } from "lucide-react";
-import { login, loginVerifyOtp, loginSendVerifyOtp, loginVerifyEmail } from "@/lib/api";
+import { Eye, EyeOff, Lock, Mail, ArrowLeft, ShieldCheck, AlertTriangle, Smartphone } from "lucide-react";
+import { login, loginVerifyOtp, loginSendVerifyOtp, loginVerifyEmail, loginSendEmailOtp, loginSendMobileOtp } from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
 
 export default function LoginForm() {
@@ -16,10 +16,14 @@ export default function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  // OTP step state
-  const [step, setStep] = useState<"credentials" | "verify-email-otp" | "login-otp">("credentials");
+  // Step state
+  const [step, setStep] = useState<"credentials" | "choose-method" | "verify-email-otp" | "login-otp">("credentials");
+  const [selectedMethod, setSelectedMethod] = useState<"email" | "mobile" | null>(null);
+
+  // OTP input state
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
-  const [otpTimer, setOtpTimer] = useState(180); // 3 minutes countdown
+  const [otpTimer, setOtpTimer] = useState(300); // 5 minutes countdown
+  const [resendCooldown, setResendCooldown] = useState(0); // 30s resend cooldown
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const registered = searchParams.get("registered") === "1";
@@ -33,6 +37,15 @@ export default function LoginForm() {
     }, 1000);
     return () => clearInterval(interval);
   }, [step, otpTimer]);
+
+  // Resend cooldown timer (30s)
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const interval = setInterval(() => {
+      setResendCooldown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [resendCooldown]);
 
   // Auto-focus first OTP input
   useEffect(() => {
@@ -84,23 +97,57 @@ export default function LoginForm() {
       if (result.data?.emailNotVerified) {
         // Email not verified — need to verify first
         setError("");
-        // Send verification OTP
         const otpResult = await loginSendVerifyOtp(email);
         if (!otpResult.success) {
           setError(otpResult.message || "Failed to send verification OTP.");
           return;
         }
         setStep("verify-email-otp");
-        setOtpTimer(180);
+        setOtpTimer(300);
+        setResendCooldown(30);
+      } else if (result.data?.otpMethodRequired) {
+        // Credentials valid — show OTP method chooser
+        setStep("choose-method");
+        setSelectedMethod(null);
       } else if (result.data?.otpSent) {
-        // Email verified — proceed with login OTP
+        // Legacy fallback — OTP already sent to email
         setStep("login-otp");
-        setOtpTimer(180);
+        setOtpTimer(300);
       } else {
         setError("Unexpected response from server.");
       }
     } catch {
       setError("Could not connect to server. Is the backend running?");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleSendOtp() {
+    if (!selectedMethod) return;
+
+    setError("");
+    setIsSubmitting(true);
+
+    try {
+      let result;
+      if (selectedMethod === "email") {
+        result = await loginSendEmailOtp(email);
+      } else {
+        result = await loginSendMobileOtp(email);
+      }
+
+      if (!result.success) {
+        setError(result.message || "Failed to send OTP.");
+        return;
+      }
+
+      setStep("login-otp");
+      setOtpTimer(300);
+      setResendCooldown(30);
+      setOtp(["", "", "", "", "", ""]);
+    } catch {
+      setError("Could not connect to server.");
     } finally {
       setIsSubmitting(false);
     }
@@ -127,7 +174,7 @@ export default function LoginForm() {
         saveAuth(result.data.session, result.data.user);
         router.push("/");
       } else {
-        // Verify login OTP
+        // Verify login OTP (works for both email & mobile OTP)
         const result = await loginVerifyOtp(email, otpString);
         if (!result.success || !result.data?.session) {
           setError(result.message || "Verification failed.");
@@ -144,6 +191,7 @@ export default function LoginForm() {
   }
 
   async function handleResendOtp() {
+    if (resendCooldown > 0) return;
     setError("");
     setIsSubmitting(true);
 
@@ -155,13 +203,20 @@ export default function LoginForm() {
           return;
         }
       } else {
-        const result = await login({ email, password });
+        // Resend OTP using the previously selected method
+        let result;
+        if (selectedMethod === "email") {
+          result = await loginSendEmailOtp(email);
+        } else {
+          result = await loginSendMobileOtp(email);
+        }
         if (!result.success) {
           setError(result.message || "Failed to resend OTP.");
           return;
         }
       }
-      setOtpTimer(180);
+      setOtpTimer(300);
+      setResendCooldown(30);
       setOtp(["", "", "", "", "", ""]);
       otpRefs.current[0]?.focus();
     } catch {
@@ -173,6 +228,129 @@ export default function LoginForm() {
 
   const inputClass =
     "w-full rounded-xl border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-100 transition-all duration-200";
+
+  // ─── Choose OTP Method Step ─────────────────────────
+  if (step === "choose-method") {
+    return (
+      <div className="w-full max-w-md">
+        <div className="mb-8 text-center">
+          <Link href="/" className="inline-block">
+            <span className="bg-gradient-to-br from-gray-900 via-orange-600 to-red-600 bg-clip-text text-2xl font-black tracking-tighter text-transparent">
+              Ma Baba
+            </span>
+          </Link>
+          <h1 className="mt-6 text-2xl font-black text-gray-900">Choose OTP Method</h1>
+          <p className="mt-2 text-sm text-gray-500">
+            Select how you want to receive the verification code
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
+          <div className="mb-6 flex items-center justify-center">
+            <ShieldCheck className="h-10 w-10 text-orange-600" />
+          </div>
+
+          {/* Email OTP Option */}
+          <button
+            type="button"
+            onClick={() => setSelectedMethod("email")}
+            className={`w-full rounded-xl border-2 p-5 text-left transition-all duration-200 mb-4 ${
+              selectedMethod === "email"
+                ? "border-orange-500 bg-orange-50 shadow-sm"
+                : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm"
+            }`}
+          >
+            <div className="flex items-center gap-4">
+              <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${
+                selectedMethod === "email" ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-500"
+              } transition-colors duration-200`}>
+                <Mail className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <p className="font-bold text-gray-900">Email OTP</p>
+                <p className="text-sm text-gray-500">Receive code at your email address</p>
+              </div>
+              <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 ${
+                selectedMethod === "email" ? "border-orange-500 bg-orange-500" : "border-gray-300"
+              }`}>
+                {selectedMethod === "email" && (
+                  <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+              </div>
+            </div>
+          </button>
+
+          {/* Mobile OTP Option */}
+          <button
+            type="button"
+            onClick={() => setSelectedMethod("mobile")}
+            className={`w-full rounded-xl border-2 p-5 text-left transition-all duration-200 ${
+              selectedMethod === "mobile"
+                ? "border-orange-500 bg-orange-50 shadow-sm"
+                : "border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm"
+            }`}
+          >
+            <div className="flex items-center gap-4">
+              <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${
+                selectedMethod === "mobile" ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-500"
+              } transition-colors duration-200`}>
+                <Smartphone className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <p className="font-bold text-gray-900">Mobile OTP</p>
+                <p className="text-sm text-gray-500">Receive code on your registered mobile</p>
+              </div>
+              <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-all duration-200 ${
+                selectedMethod === "mobile" ? "border-orange-500 bg-orange-500" : "border-gray-300"
+              }`}>
+                {selectedMethod === "mobile" && (
+                  <svg className="h-3 w-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+              </div>
+            </div>
+          </button>
+
+          {error && (
+            <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-center text-sm font-medium text-red-600">
+              {error}
+            </p>
+          )}
+
+          <button
+            onClick={handleSendOtp}
+            disabled={isSubmitting || !selectedMethod}
+            className="mt-6 w-full rounded-xl bg-gray-900 py-3.5 text-sm font-bold uppercase tracking-widest text-white hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+          >
+            {isSubmitting ? "Sending OTP…" : "Send OTP"}
+          </button>
+
+          <div className="mt-6 border-t border-gray-100 pt-4 text-center">
+            <button
+              onClick={() => {
+                setStep("credentials");
+                setError("");
+                setSelectedMethod(null);
+              }}
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to login
+            </button>
+          </div>
+        </div>
+
+        <p className="mt-6 text-center">
+          <Link href="/" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
+            ← Back to store
+          </Link>
+        </p>
+      </div>
+    );
+  }
 
   // ─── OTP Step ───────────────────────────────────────
   if (step === "verify-email-otp" || step === "login-otp") {
@@ -192,6 +370,13 @@ export default function LoginForm() {
                 <span className="font-bold text-gray-700">{email}</span>
               </p>
             </>
+          ) : selectedMethod === "mobile" ? (
+            <>
+              <h1 className="mt-6 text-2xl font-black text-gray-900">Verify OTP</h1>
+              <p className="mt-2 text-sm text-gray-500">
+                A 6-digit code was sent to your registered mobile number
+              </p>
+            </>
           ) : (
             <>
               <h1 className="mt-6 text-2xl font-black text-gray-900">Verify OTP</h1>
@@ -204,7 +389,9 @@ export default function LoginForm() {
 
         <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
           <div className="mb-6 text-center">
-            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${isEmailVerifyStep ? 'bg-red-50' : 'bg-orange-50'}`}>
+            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${
+              isEmailVerifyStep ? 'bg-red-50' : 'bg-orange-50'
+            }`}>
               {isEmailVerifyStep ? (
                 <AlertTriangle className="h-8 w-8 text-red-500" />
               ) : (
@@ -215,6 +402,18 @@ export default function LoginForm() {
               <p className="text-xs font-medium text-red-500 mb-2">
                 Email verification required before login
               </p>
+            )}
+            {selectedMethod === "mobile" && (
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700">
+                <Smartphone className="h-3.5 w-3.5" />
+                SMS OTP
+              </div>
+            )}
+            {selectedMethod === "email" && !isEmailVerifyStep && (
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 text-xs font-medium text-orange-700">
+                <Mail className="h-3.5 w-3.5" />
+                Email OTP
+              </div>
             )}
           </div>
 
@@ -264,39 +463,38 @@ export default function LoginForm() {
           </button>
 
           <div className="mt-4 text-center">
-            {otpTimer <= 0 ? (
+            {resendCooldown > 0 ? (
+              <p className="text-sm text-gray-400">
+                Resend available in{' '}
+                <span className="font-bold text-orange-600">{resendCooldown}s</span>
+              </p>
+            ) : (
               <button
                 onClick={handleResendOtp}
                 disabled={isSubmitting}
-                className="text-sm font-bold text-orange-600 hover:text-orange-700 transition-colors"
+                className="text-sm font-bold text-orange-600 hover:text-orange-700 transition-colors underline underline-offset-2"
               >
-                Resend OTP
+                {isSubmitting ? "Sending…" : otpTimer <= 0 ? "Resend OTP" : "Resend OTP"}
               </button>
-            ) : (
-              <p className="text-xs text-gray-400">
-                Didn&apos;t receive the code?{" "}
-                <button
-                  onClick={handleResendOtp}
-                  disabled={isSubmitting}
-                  className="font-bold text-orange-600 hover:text-orange-700 transition-colors"
-                >
-                  Resend
-                </button>
-              </p>
             )}
           </div>
 
           <div className="mt-6 border-t border-gray-100 pt-4 text-center">
             <button
               onClick={() => {
-                setStep("credentials");
+                if (isEmailVerifyStep) {
+                  setStep("credentials");
+                } else {
+                  setStep("choose-method");
+                }
                 setError("");
                 setOtp(["", "", "", "", "", ""]);
+                setResendCooldown(0);
               }}
               className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to login
+              {isEmailVerifyStep ? "Back to login" : "Back to OTP methods"}
             </button>
           </div>
         </div>
@@ -390,7 +588,7 @@ export default function LoginForm() {
             disabled={isSubmitting}
             className="w-full rounded-xl bg-gray-900 py-3.5 text-sm font-bold uppercase tracking-widest text-white hover:bg-orange-600 disabled:opacity-60 transition-all duration-200"
           >
-            {isSubmitting ? "Sending OTP…" : "Continue"}
+            {isSubmitting ? "Verifying…" : "Continue"}
           </button>
         </form>
 

@@ -107,7 +107,7 @@ export async function signup(payload: {
 }
 
 export async function login(payload: { email: string; password: string }) {
-  return request<{ otpSent?: boolean; emailNotVerified?: boolean; email: string }>("/auth/login", {
+  return request<{ otpMethodRequired?: boolean; otpSent?: boolean; emailNotVerified?: boolean; email: string }>("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -122,6 +122,20 @@ export async function loginVerifyOtp(email: string, otp: string) {
 
 export async function loginSendVerifyOtp(email: string) {
   return request<void>("/auth/login/send-verify-otp", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function loginSendEmailOtp(email: string) {
+  return request<{ otpSent: boolean; email: string }>("/auth/login/send-email-otp", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function loginSendMobileOtp(email: string) {
+  return request<{ otpSent: boolean; email: string; remainingCooldown?: number }>("/auth/login/send-mobile-otp", {
     method: "POST",
     body: JSON.stringify({ email }),
   });
