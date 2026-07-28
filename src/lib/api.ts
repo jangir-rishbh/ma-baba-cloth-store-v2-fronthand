@@ -107,9 +107,30 @@ export async function signup(payload: {
 }
 
 export async function login(payload: { email: string; password: string }) {
-  return request<{ user: AuthUser; session: AuthSession }>("/auth/login", {
+  return request<{ otpSent?: boolean; emailNotVerified?: boolean; email: string }>("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export async function loginVerifyOtp(email: string, otp: string) {
+  return request<{ user: AuthUser; session: AuthSession }>("/auth/login/verify-otp", {
+    method: "POST",
+    body: JSON.stringify({ email, otp }),
+  });
+}
+
+export async function loginSendVerifyOtp(email: string) {
+  return request<void>("/auth/login/send-verify-otp", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function loginVerifyEmail(email: string, otp: string) {
+  return request<{ user: AuthUser; session: AuthSession }>("/auth/login/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ email, otp }),
   });
 }
 

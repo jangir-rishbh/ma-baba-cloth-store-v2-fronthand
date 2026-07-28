@@ -10,16 +10,17 @@ import { useRouter } from "next/navigation";
 
 const Header = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [user, setUser] = useState(() => getStoredUser());
   const [cartCount, setCartCount] = useState(0);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const router = useRouter();
 
   const fetchCartCount = useCallback(async () => {
-    const user = getStoredUser();
-    if (user) {
+    const storedUser = getStoredUser();
+    if (storedUser) {
       try {
-        const res = await getCart(user.id);
+        const res = await getCart(storedUser.id);
         if (res.success && res.data) {
           const totalItems = res.data.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
           setCartCount(totalItems);
@@ -34,7 +35,9 @@ const Header = () => {
 
   useEffect(() => {
     const sync = () => {
-      setIsLoggedIn(!!getStoredUser());
+      const storedUser = getStoredUser();
+      setIsLoggedIn(!!storedUser);
+      setUser(storedUser);
       // Removed fetchCartCount() from here to speed up initial load/login
       // Cart will load only when entering cart page or when items are added/removed
     };
@@ -102,7 +105,17 @@ const Header = () => {
                 onClick={() => isLoggedIn ? setShowProfileMenu(!showProfileMenu) : router.push('/login')}
                 className="flex p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 hover:text-orange-600 flex-col items-center"
               >
-                <User className="w-5 h-5 md:w-6 md:h-6" />
+                {isLoggedIn && user?.profile_image_url ? (
+                  <div className="h-8 w-8 md:h-10 md:w-10 overflow-hidden rounded-full border-2 border-orange-200">
+                    <img
+                      src={user.profile_image_url}
+                      alt={user.full_name || "Profile"}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <User className="w-5 h-5 md:w-6 md:h-6" />
+                )}
                 <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">
                   {isLoggedIn ? "Profile" : "Account"}
                 </span>

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { login } from "@/lib/api";
+import { useState, useRef, useEffect } from "react";
+import { Eye, EyeOff, Lock, Mail, ArrowLeft, ShieldCheck, AlertTriangle } from "lucide-react";
+import { login, loginVerifyOtp, loginSendVerifyOtp, loginVerifyEmail } from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
 
 export default function LoginForm() {
@@ -16,9 +16,59 @@ export default function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const registered = searchParams.get("registered") === "1";
+  // OTP step state
+  const [step, setStep] = useState<"credentials" | "verify-email-otp" | "login-otp">("credentials");
+  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [otpTimer, setOtpTimer] = useState(180); // 3 minutes countdown
+  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  const registered = searchParams.get("registered") === "1";
+  const isEmailVerifyStep = step === "verify-email-otp";
+
+  // OTP countdown timer
+  useEffect(() => {
+    if ((step !== "verify-email-otp" && step !== "login-otp") || otpTimer <= 0) return;
+    const interval = setInterval(() => {
+      setOtpTimer((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [step, otpTimer]);
+
+  // Auto-focus first OTP input
+  useEffect(() => {
+    if (step === "verify-email-otp" || step === "login-otp") {
+      setTimeout(() => otpRefs.current[0]?.focus(), 100);
+    }
+  }, [step]);
+
+  function formatTimer(seconds: number) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, "0")}`;
+  }
+
+  function handleOtpChange(index: number, value: string) {
+    if (!/^\d*$/.test(value)) return;
+    const newOtp = [...otp];
+    newOtp[index] = value.slice(-1);
+    setOtp(newOtp);
+
+    // Auto-advance to next input
+    if (value && index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  }
+
+  function handleOtpKeyDown(index: number, e: React.KeyboardEvent) {
+    if (e.key === "Backspace" && !otp[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+    if (e.key === "Enter") {
+      handleVerifyOtp();
+    }
+  }
+
+  async function handleCredentialsSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
     setIsSubmitting(true);
@@ -26,13 +76,29 @@ export default function LoginForm() {
     try {
       const result = await login({ email, password });
 
-      if (!result.success || !result.data?.session) {
+      if (!result.success) {
         setError(result.message || "Login failed.");
         return;
       }
 
-      saveAuth(result.data.session, result.data.user);
-      router.push("/profile");
+      if (result.data?.emailNotVerified) {
+        // Email not verified — need to verify first
+        setError("");
+        // Send verification OTP
+        const otpResult = await loginSendVerifyOtp(email);
+        if (!otpResult.success) {
+          setError(otpResult.message || "Failed to send verification OTP.");
+          return;
+        }
+        setStep("verify-email-otp");
+        setOtpTimer(180);
+      } else if (result.data?.otpSent) {
+        // Email verified — proceed with login OTP
+        setStep("login-otp");
+        setOtpTimer(180);
+      } else {
+        setError("Unexpected response from server.");
+      }
     } catch {
       setError("Could not connect to server. Is the backend running?");
     } finally {
@@ -40,9 +106,211 @@ export default function LoginForm() {
     }
   }
 
-  const inputClass =
-    "w-full rounded-xl border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-100";
+  async function handleVerifyOtp() {
+    const otpString = otp.join("");
+    if (otpString.length !== 6) {
+      setError("Please enter the complete 6-digit OTP.");
+      return;
+    }
 
+    setError("");
+    setIsSubmitting(true);
+
+    try {
+      if (isEmailVerifyStep) {
+        // Verify email OTP — will set email_verified=true and return session
+        const result = await loginVerifyEmail(email, otpString);
+        if (!result.success || !result.data?.session) {
+          setError(result.message || "Verification failed.");
+          return;
+        }
+        saveAuth(result.data.session, result.data.user);
+        router.push("/");
+      } else {
+        // Verify login OTP
+        const result = await loginVerifyOtp(email, otpString);
+        if (!result.success || !result.data?.session) {
+          setError(result.message || "Verification failed.");
+          return;
+        }
+        saveAuth(result.data.session, result.data.user);
+        router.push("/");
+      }
+    } catch {
+      setError("Could not connect to server. Is the backend running?");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleResendOtp() {
+    setError("");
+    setIsSubmitting(true);
+
+    try {
+      if (isEmailVerifyStep) {
+        const result = await loginSendVerifyOtp(email);
+        if (!result.success) {
+          setError(result.message || "Failed to resend verification OTP.");
+          return;
+        }
+      } else {
+        const result = await login({ email, password });
+        if (!result.success) {
+          setError(result.message || "Failed to resend OTP.");
+          return;
+        }
+      }
+      setOtpTimer(180);
+      setOtp(["", "", "", "", "", ""]);
+      otpRefs.current[0]?.focus();
+    } catch {
+      setError("Could not connect to server.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const inputClass =
+    "w-full rounded-xl border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-gray-900 placeholder:text-gray-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-100 transition-all duration-200";
+
+  // ─── OTP Step ───────────────────────────────────────
+  if (step === "verify-email-otp" || step === "login-otp") {
+    return (
+      <div className="w-full max-w-md">
+        <div className="mb-8 text-center">
+          <Link href="/" className="inline-block">
+            <span className="bg-gradient-to-br from-gray-900 via-orange-600 to-red-600 bg-clip-text text-2xl font-black tracking-tighter text-transparent">
+              Ma Baba
+            </span>
+          </Link>
+          {isEmailVerifyStep ? (
+            <>
+              <h1 className="mt-6 text-2xl font-black text-gray-900">Verify Your Email</h1>
+              <p className="mt-2 text-sm text-gray-500">
+                Your email is not verified. We sent a 6-digit code to{" "}
+                <span className="font-bold text-gray-700">{email}</span>
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="mt-6 text-2xl font-black text-gray-900">Verify OTP</h1>
+              <p className="mt-2 text-sm text-gray-500">
+                A 6-digit code was sent to <span className="font-bold text-gray-700">{email}</span>
+              </p>
+            </>
+          )}
+        </div>
+
+        <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
+          <div className="mb-6 text-center">
+            <div className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${isEmailVerifyStep ? 'bg-red-50' : 'bg-orange-50'}`}>
+              {isEmailVerifyStep ? (
+                <AlertTriangle className="h-8 w-8 text-red-500" />
+              ) : (
+                <ShieldCheck className="h-8 w-8 text-orange-600" />
+              )}
+            </div>
+            {isEmailVerifyStep && (
+              <p className="text-xs font-medium text-red-500 mb-2">
+                Email verification required before login
+              </p>
+            )}
+          </div>
+
+          <div className="mb-6">
+            <label className="mb-3 block text-center text-sm font-bold text-gray-700">
+              Enter verification code
+            </label>
+            <div className="flex items-center justify-center gap-2 sm:gap-3">
+              {otp.map((digit, i) => (
+                <input
+                  key={i}
+                  ref={(el) => { otpRefs.current[i] = el; }}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  onChange={(e) => handleOtpChange(i, e.target.value)}
+                  onKeyDown={(e) => handleOtpKeyDown(i, e)}
+                  className="h-12 w-10 rounded-xl border border-gray-200 text-center text-lg font-bold text-gray-900 shadow-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-100 transition-all duration-200 sm:h-14 sm:w-12"
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="mb-4 text-center">
+            {otpTimer > 0 ? (
+              <p className="text-sm text-gray-400">
+                Code expires in <span className="font-bold text-orange-600">{formatTimer(otpTimer)}</span>
+              </p>
+            ) : (
+              <p className="text-sm font-medium text-red-500">Code expired. Request a new one.</p>
+            )}
+          </div>
+
+          {error && (
+            <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-center text-sm font-medium text-red-600">
+              {error}
+            </p>
+          )}
+
+          <button
+            onClick={handleVerifyOtp}
+            disabled={isSubmitting || otp.join("").length !== 6}
+            className="w-full rounded-xl bg-gray-900 py-3.5 text-sm font-bold uppercase tracking-widest text-white hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+          >
+            {isSubmitting ? "Verifying…" : isEmailVerifyStep ? "Verify Email & Login" : "Verify & Login"}
+          </button>
+
+          <div className="mt-4 text-center">
+            {otpTimer <= 0 ? (
+              <button
+                onClick={handleResendOtp}
+                disabled={isSubmitting}
+                className="text-sm font-bold text-orange-600 hover:text-orange-700 transition-colors"
+              >
+                Resend OTP
+              </button>
+            ) : (
+              <p className="text-xs text-gray-400">
+                Didn&apos;t receive the code?{" "}
+                <button
+                  onClick={handleResendOtp}
+                  disabled={isSubmitting}
+                  className="font-bold text-orange-600 hover:text-orange-700 transition-colors"
+                >
+                  Resend
+                </button>
+              </p>
+            )}
+          </div>
+
+          <div className="mt-6 border-t border-gray-100 pt-4 text-center">
+            <button
+              onClick={() => {
+                setStep("credentials");
+                setError("");
+                setOtp(["", "", "", "", "", ""]);
+              }}
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to login
+            </button>
+          </div>
+        </div>
+
+        <p className="mt-6 text-center">
+          <Link href="/" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
+            ← Back to store
+          </Link>
+        </p>
+      </div>
+    );
+  }
+
+  // ─── Credentials Step ───────────────────────────────
   return (
     <div className="w-full max-w-md">
       <div className="mb-8 text-center">
@@ -62,7 +330,7 @@ export default function LoginForm() {
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleCredentialsSubmit} className="space-y-5">
           <div>
             <label htmlFor="email" className="mb-1.5 block text-sm font-bold text-gray-700">
               Email
@@ -79,35 +347,37 @@ export default function LoginForm() {
                 placeholder="you@example.com"
               />
             </div>
-          </div>            <div>
-              <label htmlFor="password" className="mb-1.5 block text-sm font-bold text-gray-700">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-                <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`${inputClass} pr-12`}
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
-                >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                </button>
-              </div>
-              <div className="mt-1.5 text-right">
-                <Link href="/forgot-password" className="text-xs font-bold text-orange-600 hover:text-orange-700 transition-colors">
-                  Forgot Password?
-                </Link>
-              </div>
+          </div>
+
+          <div>
+            <label htmlFor="password" className="mb-1.5 block text-sm font-bold text-gray-700">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={`${inputClass} pr-12`}
+                placeholder="••••••••"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
             </div>
+            <div className="mt-1.5 text-right">
+              <Link href="/forgot-password" className="text-xs font-bold text-orange-600 hover:text-orange-700 transition-colors">
+                Forgot Password?
+              </Link>
+            </div>
+          </div>
 
           {error && (
             <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600">
@@ -118,22 +388,22 @@ export default function LoginForm() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-xl bg-gray-900 py-3.5 text-sm font-bold uppercase tracking-widest text-white hover:bg-orange-600 disabled:opacity-60"
+            className="w-full rounded-xl bg-gray-900 py-3.5 text-sm font-bold uppercase tracking-widest text-white hover:bg-orange-600 disabled:opacity-60 transition-all duration-200"
           >
-            {isSubmitting ? "Signing in…" : "Sign in"}
+            {isSubmitting ? "Sending OTP…" : "Continue"}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-gray-500">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-bold text-orange-600">
+          <Link href="/register" className="font-bold text-orange-600 hover:text-orange-700 transition-colors">
             Create one
           </Link>
         </p>
       </div>
 
       <p className="mt-6 text-center">
-        <Link href="/" className="text-sm font-bold text-gray-500 hover:text-gray-900">
+        <Link href="/" className="text-sm font-bold text-gray-500 hover:text-gray-900 transition-colors">
           ← Back to store
         </Link>
       </p>
