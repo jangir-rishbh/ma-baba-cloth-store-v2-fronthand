@@ -20,6 +20,10 @@ export type OrderAddress = {
   state: string;
   pincode: string;
   country: string;
+  fullName?: string;
+  phone?: string;
+  label?: string;
+  isDefault?: boolean;
 };
 
 export type Order = {

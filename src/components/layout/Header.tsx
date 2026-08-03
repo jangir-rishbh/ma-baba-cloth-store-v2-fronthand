@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { ShoppingCart, Search, User, Heart, LogOut, X } from "lucide-react";
+import { ShoppingCart, Search, User, Heart, LogOut, X, MapPin } from "lucide-react";
 import Link from "next/link";
 import CategoryBar from "@/components/home/CategoryBar";
 import { getStoredUser, clearAuth } from "@/lib/auth";
@@ -138,6 +138,14 @@ const Header = () => {
                   >
                     <Heart className="w-4 h-4" />
                     Wishlist
+                  </Link>
+                  <Link
+                    href="/addresses"
+                    onClick={() => setShowProfileMenu(false)}
+                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
+                  >
+                    <MapPin className="w-4 h-4" />
+                    Saved Addresses
                   </Link>
                   <Link
                     href="/orders"

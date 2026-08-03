@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronRight,
@@ -8,10 +8,10 @@ import {
   ShieldCheck,
   ArrowLeft,
   CheckCircle2,
-  Phone,
-  User,
-  Building,
   Loader2,
+  Truck,
+  Lock,
+  Pencil,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -29,6 +29,12 @@ import {
 } from '@/lib/orders';
 import type { Order, OrderAddress, OrderProduct, PaymentMethod } from '@/types/order';
 import { notifyCartChange } from '@/lib/auth';
+import AddressForm, {
+  EMPTY_ADDRESS_VALUES,
+  type AddressFormHandle,
+} from '@/components/address/AddressForm';
+import type { AddressFormValues } from '@/types/address';
+import { addSavedAddress, getDefaultAddress } from '@/lib/addressBook';
 
 const containerVariants = {
   hidden: { opacity: 0, y: 20 },
@@ -69,8 +75,8 @@ function CheckoutSkeleton() {
     <div className="min-h-screen bg-[#fafafa] animate-pulse">
       <div className="h-20 bg-white border-b" />
       <div className="max-w-7xl mx-auto px-4 py-12 grid lg:grid-cols-12 gap-12">
-        <div className="lg:col-span-7 h-96 bg-gray-200 rounded-2xl" />
-        <div className="lg:col-span-5 h-80 bg-gray-200 rounded-2xl" />
+        <div className="lg:col-span-8 h-96 bg-gray-200 rounded-2xl" />
+        <div className="lg:col-span-4 h-80 bg-gray-200 rounded-2xl" />
       </div>
     </div>
   );
@@ -92,16 +98,34 @@ function CheckoutContent() {
     paymentMethod: PaymentMethod;
   } | null>(null);
 
-  const [formData, setFormData] = useState({
-    fullName: '',
-    phone: '',
-    email: '',
-    address: '',
-    city: '',
-    state: '',
-    pincode: '',
-    saveAddress: true,
-  });
+  const [formData, setFormData] = useState({ email: '' });
+  const [prefill, setPrefill] = useState<Partial<AddressFormValues>>({});
+  const [addressValues, setAddressValues] = useState<AddressFormValues>(EMPTY_ADDRESS_VALUES);
+  const addressFormRef = useRef<AddressFormHandle>(null);
+  const [editingAddress, setEditingAddress] = useState(false);
+
+  // Estimated delivery date (today + 4 days, like typical e-commerce estimates)
+  const deliveryDate = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 4);
+    return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  }, []);
+
+  const isAddressComplete = useMemo(
+    () =>
+      !!(
+        addressValues.fullName &&
+        addressValues.phone &&
+        addressValues.addressLine &&
+        addressValues.locality &&
+        addressValues.pincode &&
+        addressValues.city &&
+        addressValues.state
+      ),
+    [addressValues]
+  );
+
+  const showAddressForm = editingAddress || !isAddressComplete;
 
   useEffect(() => {
     const user = getStoredUser();
@@ -111,22 +135,40 @@ function CheckoutContent() {
       return;
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- profile sync on mount
     setProfileEmail(user.email);
     setFormData((prev) => ({
       ...prev,
-      fullName: user.full_name || prev.fullName,
       email: user.email || prev.email,
-      phone: user.phone || prev.phone,
     }));
+
+    // Prefill from the default saved address (if any) + profile data
+    const defaultAddr = getDefaultAddress();
+    setPrefill({
+      fullName: user.full_name || defaultAddr?.fullName || '',
+      phone: user.phone || defaultAddr?.phone || '',
+      altPhone: defaultAddr?.altPhone || '',
+      addressLine: defaultAddr?.addressLine || '',
+      locality: defaultAddr?.locality || '',
+      landmark: defaultAddr?.landmark || '',
+      pincode: defaultAddr?.pincode || '',
+      city: defaultAddr?.city || '',
+      state: defaultAddr?.state || '',
+      addressType: defaultAddr?.addressType || 'home',
+      isDefault: defaultAddr?.isDefault || false,
+    });
 
     getProfile(user.email)
       .then((res) => {
         if (res.success && res.data) {
-          setFormData((prev) => ({
+          setPrefill((prev) => ({
             ...prev,
             fullName: res.data!.full_name || prev.fullName,
-            email: res.data!.email || prev.email,
             phone: res.data!.phone || prev.phone,
+          }));
+          setFormData((prev) => ({
+            ...prev,
+            email: res.data!.email || prev.email,
           }));
         }
       })
@@ -137,6 +179,7 @@ function CheckoutContent() {
     const productId = searchParams.get('id');
     if (productId) {
       const img = searchParams.get('image');
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- parse direct-buy params on mount
       setDirectOrder([
         {
           productId: parseInt(productId, 10),
@@ -171,11 +214,6 @@ function CheckoutContent() {
     });
   }, [directOrder, cartItems]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
   const subtotal = checkoutItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
   const shipping = 40;
   const discount = subtotal > 0 ? 150 : 0;
@@ -183,16 +221,24 @@ function CheckoutContent() {
 
   const addressPayload = useCallback((): OrderAddress => {
     const user = getStoredUser();
+    const line1 = [addressValues.addressLine.trim(), addressValues.locality.trim()]
+      .filter(Boolean)
+      .join(', ');
     return {
       id: 0, // Backend will generate this or we'll fetch existing
       userId: user?.id || 0,
-      addressLine1: formData.address.trim(),
-      city: formData.city.trim(),
-      state: formData.state.trim(),
-      pincode: formData.pincode.trim(),
+      addressLine1: line1,
+      addressLine2: addressValues.landmark.trim() || undefined,
+      city: addressValues.city.trim(),
+      state: addressValues.state.trim(),
+      pincode: addressValues.pincode.trim(),
       country: 'India',
+      fullName: addressValues.fullName.trim(),
+      phone: addressValues.phone.trim(),
+      label: addressValues.addressType === 'home' ? 'Home' : 'Work',
+      isDefault: addressValues.isDefault,
     };
-  }, [formData]);
+  }, [addressValues]);
 
   const productsPayload = useCallback((): OrderProduct[] =>
     checkoutItems.map((item) => ({
@@ -207,18 +253,31 @@ function CheckoutContent() {
     })), [checkoutItems]);
 
   const validateAddress = () => {
-    const required = ['fullName', 'phone', 'address', 'city', 'state', 'pincode'] as const;
-    for (const field of required) {
-      if (!formData[field].trim()) {
-        showToast('Please fill all delivery address fields', 'error');
-        return false;
-      }
-    }
     if (checkoutItems.length === 0) {
       showToast('Your cart is empty', 'error');
       return false;
     }
+    if (showAddressForm) {
+      const valid = addressFormRef.current?.validate() ?? false;
+      if (!valid) {
+        showToast('Please fill all delivery address fields correctly', 'error');
+      }
+      return valid;
+    }
+    if (!isAddressComplete) {
+      setEditingAddress(true);
+      showToast('Please complete your delivery address', 'error');
+      return false;
+    }
     return true;
+  };
+
+  const handleDoneAddress = () => {
+    if (addressFormRef.current?.validate()) {
+      setEditingAddress(false);
+    } else {
+      showToast('Please fix the highlighted fields', 'error');
+    }
   };
 
   const clearCartAfterOrder = async () => {
@@ -254,6 +313,12 @@ function CheckoutContent() {
     });
 
     await clearCartAfterOrder();
+
+    // Remember the address if the user asked us to save it
+    if (addressValues.saveAddress) {
+      addSavedAddress(addressValues);
+    }
+
     return order;
   };
 
@@ -292,9 +357,9 @@ function CheckoutContent() {
         description: `Order for ${checkoutItems.length} item(s)`,
         order_id: razorpayOrder.orderId,
         prefill: {
-          name: formData.fullName || user?.full_name || '',
+          name: addressValues.fullName || user?.full_name || '',
           email: formData.email || user?.email || profileEmail,
-          contact: formData.phone || user?.phone || '',
+          contact: addressValues.phone || user?.phone || '',
         },
         theme: { color: '#db2777' },
         handler: async (response) => {
@@ -338,9 +403,9 @@ function CheckoutContent() {
   };
 
   const handleContinuePayment = async () => {
-    if (!validateAddress()) return;
-
     if (step === 1) {
+      if (!validateAddress()) return;
+      setEditingAddress(false);
       setStep(2);
       return;
     }
@@ -361,11 +426,12 @@ function CheckoutContent() {
             totalAmount={Number(orderSuccess.order.totalAmount)}
             itemCount={checkoutItems.length}
             paymentMethod={orderSuccess.paymentMethod}
-            customerName={formData.fullName || undefined}
+            customerName={addressValues.fullName || undefined}
           />
         )}
       </AnimatePresence>
 
+      {/* ── Top stepper ─────────────────────────────────────────── */}
       <header className="bg-white border-b sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between">
           <button
@@ -374,22 +440,29 @@ function CheckoutContent() {
             className="flex items-center text-gray-500 hover:text-black transition-colors group"
           >
             <ArrowLeft size={20} className="mr-2 group-hover:-translate-x-1 transition-transform" />
-            <span className="hidden sm:inline font-medium">{step === 2 ? 'Back to address' : 'Back'}</span>
+            <span className="hidden sm:inline font-medium">{step === 2 ? 'Back to review' : 'Back'}</span>
           </button>
 
           <div className="flex items-center gap-3 sm:gap-6">
             {[1, 2].map((s) => (
               <div key={s} className="flex items-center">
                 <span
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
-                    step >= s ? 'bg-black text-white' : 'bg-gray-100 text-gray-400'
+                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 ${
+                    step >= s ? 'bg-black text-white shadow-md shadow-gray-300' : 'bg-gray-100 text-gray-400'
                   }`}
                 >
                   {step > s ? <CheckCircle2 size={16} /> : s}
                 </span>
-                <span className="hidden sm:inline ml-2 text-sm font-bold uppercase tracking-wider">
-                  {s === 1 ? 'Address' : 'Payment'}
+                <span
+                  className={`hidden sm:inline ml-2 text-sm font-bold uppercase tracking-wider transition-colors ${
+                    step >= s ? 'text-black' : 'text-gray-400'
+                  }`}
+                >
+                  {s === 1 ? 'Review' : 'Payment'}
                 </span>
+                {s === 1 && (
+                  <span className={`hidden sm:block mx-4 w-10 h-0.5 rounded-full ${step > 1 ? 'bg-black' : 'bg-gray-200'}`} />
+                )}
               </div>
             ))}
           </div>
@@ -406,107 +479,152 @@ function CheckoutContent() {
           variants={containerVariants}
           initial="hidden"
           animate="visible"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10"
         >
-          <div className="lg:col-span-7 space-y-8">
+          {/* ── LEFT COLUMN (~66%) ───────────────────────────────── */}
+          <div className="lg:col-span-8 space-y-6">
             <AnimatePresence mode="wait">
               {step === 1 ? (
-                <motion.section
-                  key="address"
+                <motion.div
+                  key="review"
                   initial={{ opacity: 0, x: -16 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 16 }}
-                  className="bg-white rounded-2xl shadow-sm border p-6 sm:p-10"
+                  className="space-y-6"
                 >
-                  <div className="flex items-center mb-8">
-                    <div className="p-3 bg-gray-50 rounded-xl mr-4">
-                      <MapPin size={24} className="text-black" />
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-black tracking-tight">Delivery Address</h2>
-                      <p className="text-gray-500 text-sm">Where should we send your order?</p>
-                    </div>
-                  </div>
-
-                  <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="space-y-2">
-                        <label className="text-xs font-bold uppercase tracking-wider text-gray-500 ml-1">Full Name</label>
-                        <div className="relative">
-                          <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                          <input
-                            type="text"
-                            name="fullName"
-                            value={formData.fullName}
-                            onChange={handleInputChange}
-                            placeholder="John Doe"
-                            className="w-full pl-11 pr-4 py-4 bg-gray-50 border-transparent border focus:bg-white focus:border-black rounded-xl transition-all outline-none font-medium"
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-xs font-bold uppercase tracking-wider text-gray-500 ml-1">Phone Number</label>
-                        <div className="relative">
-                          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                          <input
-                            type="tel"
-                            name="phone"
-                            value={formData.phone}
-                            onChange={handleInputChange}
-                            placeholder="+91 98765 43210"
-                            className="w-full pl-11 pr-4 py-4 bg-gray-50 border-transparent border focus:bg-white focus:border-black rounded-xl transition-all outline-none font-medium"
-                          />
-                        </div>
-                      </div>
+                  {/* 1. Product Details Card */}
+                  <section className="bg-white rounded-2xl shadow-sm border overflow-hidden">
+                    <div className="px-5 sm:px-7 py-4 border-b border-gray-100 flex items-center justify-between">
+                      <h2 className="text-base sm:text-lg font-black text-gray-900">Product Details</h2>
+                      <span className="text-[11px] font-bold text-gray-400 bg-gray-50 px-2.5 py-1 rounded-md">
+                        {checkoutItems.length} Item{checkoutItems.length !== 1 ? 's' : ''}
+                      </span>
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-wider text-gray-500 ml-1">Email</label>
-                      <input
-                        type="email"
-                        name="email"
-                        value={formData.email}
-                        onChange={handleInputChange}
-                        placeholder="you@email.com"
-                        className="w-full px-4 py-4 bg-gray-50 border-transparent border focus:bg-white focus:border-black rounded-xl transition-all outline-none font-medium"
-                      />
+                    {/* Delivery date banner */}
+                    <div className="mx-5 sm:mx-7 mt-5 flex items-center gap-2.5 rounded-xl bg-green-50 border border-green-100 px-4 py-3">
+                      <Truck size={18} className="text-green-600 shrink-0" />
+                      <p className="text-sm font-bold text-green-700">
+                        Delivery by <span className="font-black">{deliveryDate}</span>
+                      </p>
+                      <span className="ml-auto text-[10px] font-black uppercase tracking-wider text-green-600 bg-white border border-green-200 px-2 py-1 rounded-full shrink-0">
+                        Standard
+                      </span>
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-wider text-gray-500 ml-1">Complete Address</label>
-                      <div className="relative">
-                        <Building className="absolute left-4 top-4 text-gray-400" size={18} />
-                        <textarea
-                          name="address"
-                          rows={3}
-                          value={formData.address}
-                          onChange={handleInputChange}
-                          placeholder="House No, Street Name, Area..."
-                          className="w-full pl-11 pr-4 py-4 bg-gray-50 border-transparent border focus:bg-white focus:border-black rounded-xl transition-all outline-none font-medium resize-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      {(['city', 'state', 'pincode'] as const).map((field) => (
-                        <div key={field} className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-wider text-gray-500 ml-1 capitalize">
-                            {field === 'pincode' ? 'Pincode' : field}
-                          </label>
-                          <input
-                            type="text"
-                            name={field}
-                            value={formData[field]}
-                            onChange={handleInputChange}
-                            className="w-full px-4 py-4 bg-gray-50 border-transparent border focus:bg-white focus:border-black rounded-xl transition-all outline-none font-medium"
-                          />
-                        </div>
+                    <div className="p-5 sm:p-7 space-y-5">
+                      {checkoutItems.map((item, idx) => (
+                        <motion.div
+                          key={`${item.productId}-${idx}`}
+                          variants={itemVariants}
+                          className="flex gap-4 group"
+                        >
+                          <div className="relative w-20 h-24 sm:w-24 sm:h-28 bg-gray-50 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100">
+                            {item.image ? (
+                              <Image
+                                src={item.image}
+                                alt={item.title}
+                                fill
+                                className="object-cover group-hover:scale-110 transition-transform duration-500"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-gray-100 text-[10px] text-gray-400">
+                                No Image
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-grow min-w-0">
+                            <h3 className="font-bold text-sm line-clamp-2 text-gray-900">{item.title}</h3>
+                            <p className="text-gray-500 text-xs mt-1.5">
+                              Size: {item.selectedSize} | Color: {item.selectedColor} | Qty: {item.quantity}
+                            </p>
+                            <div className="flex items-baseline gap-2 mt-2.5">
+                              <span className="font-black text-gray-900">₹{item.price * item.quantity}</span>
+                              <span className="text-xs text-gray-400 line-through">
+                                ₹{Math.round(item.price * 1.25) * item.quantity}
+                              </span>
+                            </div>
+                          </div>
+                        </motion.div>
                       ))}
                     </div>
-                  </form>
-                </motion.section>
+                  </section>
+
+                  {/* 2. Delivery Address Card */}
+                  <section className="bg-white rounded-2xl shadow-sm border overflow-hidden">
+                    <div className="px-5 sm:px-7 py-4 border-b border-gray-100 flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <MapPin size={18} className="text-orange-600" />
+                        <h2 className="text-base sm:text-lg font-black text-gray-900">Delivery Address</h2>
+                      </div>
+                      {showAddressForm && isAddressComplete && (
+                        <button
+                          onClick={handleDoneAddress}
+                          className="text-xs font-black uppercase tracking-widest text-orange-600 hover:text-orange-700 transition-colors"
+                        >
+                          Done
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="p-5 sm:p-7">
+                      {showAddressForm ? (
+                        <AddressForm
+                          ref={addressFormRef}
+                          initialValues={prefill}
+                          onChange={setAddressValues}
+                          showSubmit={false}
+                          showHeader={false}
+                          showSaveCheckbox
+                          showIsDefaultCheckbox
+                        />
+                      ) : (
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-black text-gray-900 text-base">{addressValues.fullName}</h3>
+                              <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-gray-900 text-white">
+                                {addressValues.addressType === 'home' ? 'Home' : 'Work / Office'}
+                              </span>
+                              {addressValues.isDefault && (
+                                <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                                  Default
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-sm font-semibold text-gray-500 mt-1.5">
+                              {addressValues.phone}
+                              {addressValues.altPhone && (
+                                <span className="font-medium text-gray-400"> · Alt: {addressValues.altPhone}</span>
+                              )}
+                            </p>
+                            <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                              {[
+                                addressValues.addressLine,
+                                addressValues.locality,
+                                addressValues.landmark && `Near ${addressValues.landmark}`,
+                              ]
+                                .filter(Boolean)
+                                .join(', ')}
+                            </p>
+                            <p className="text-sm text-gray-600">
+                              {addressValues.city}, {addressValues.state} — {addressValues.pincode}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => setEditingAddress(true)}
+                            className="shrink-0 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-orange-600 hover:text-orange-700 border border-orange-200 hover:border-orange-400 rounded-xl px-3.5 py-2 transition-all bg-orange-50/60 hover:bg-orange-50"
+                          >
+                            <Pencil size={13} />
+                            Change
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                </motion.div>
               ) : (
-                <motion.section
+                <motion.div
                   key="payment"
                   initial={{ opacity: 0, x: 16 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -518,103 +636,83 @@ function CheckoutContent() {
                     onSelect={setPaymentMethod}
                     disabled={processing}
                   />
-                </motion.section>
+                </motion.div>
               )}
             </AnimatePresence>
           </div>
 
-          <div className="lg:col-span-5">
-            <div className="sticky top-28 space-y-6">
-              <section className="bg-white rounded-2xl shadow-sm border p-6 sm:p-8">
-                <h2 className="text-xl font-bold mb-6 flex items-center text-gray-900">
-                  Order Summary
-                  <span className="ml-3 bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-md">
-                    {checkoutItems.length} Items
-                  </span>
-                </h2>
-
-                <div className="space-y-6 mb-8 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                  {checkoutItems.map((item, idx) => (
-                    <motion.div key={`${item.productId}-${idx}`} variants={itemVariants} className="flex space-x-4 group">
-                      <div className="relative w-20 h-24 bg-gray-50 rounded-lg overflow-hidden flex-shrink-0">
-                        {item.image ? (
-                          <Image
-                            src={item.image}
-                            alt={item.title}
-                            fill
-                            className="object-cover group-hover:scale-110 transition-transform duration-500"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-gray-100 text-[10px] text-gray-400">
-                            No Image
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex-grow min-w-0">
-                        <h3 className="font-bold text-sm line-clamp-1 text-gray-900">{item.title}</h3>
-                        <p className="text-gray-500 text-xs mt-1">
-                          Size: {item.selectedSize} | Color: {item.selectedColor} | Qty: {item.quantity}
-                        </p>
-                        <span className="font-black text-gray-900 mt-2 block">₹{item.price * item.quantity}</span>
-                      </div>
-                    </motion.div>
-                  ))}
+          {/* ── RIGHT COLUMN (~34%) ──────────────────────────────── */}
+          <div className="lg:col-span-4">
+            <div className="sticky top-28 space-y-5">
+              {/* 1. Price Details Card */}
+              <section className="bg-white rounded-2xl shadow-sm border overflow-hidden">
+                <div className="px-6 py-4 border-b border-gray-100">
+                  <h2 className="text-base sm:text-lg font-black text-gray-900">Price Details</h2>
                 </div>
-
-                <div className="space-y-4 pt-6 border-t border-gray-100">
-                  <div className="flex justify-between text-gray-500 text-sm">
-                    <span>Subtotal</span>
+                <div className="p-6 space-y-3.5 text-sm">
+                  <div className="flex justify-between text-gray-500">
+                    <span>Product Price</span>
                     <span className="text-gray-900 font-medium">₹{subtotal}</span>
                   </div>
-                  <div className="flex justify-between text-gray-500 text-sm">
-                    <span>Shipping</span>
-                    <span className="text-green-600 font-bold">₹{shipping}</span>
+                  <div className="flex justify-between text-gray-500">
+                    <span>Delivery Charges</span>
+                    <span className="text-gray-900 font-medium">₹{shipping}</span>
                   </div>
-                  {discount > 0 && (
-                    <div className="flex justify-between text-gray-500 text-sm">
-                      <span>Discount</span>
-                      <span className="text-pink-600 font-bold">-₹{discount}</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between text-gray-500">
+                    <span>Total Discounts</span>
+                    <span className="text-pink-600 font-bold">− ₹{discount}</span>
+                  </div>
                   <div className="flex justify-between items-end pt-4 border-t border-gray-100">
                     <div>
-                      <span className="text-gray-500 text-xs block mb-1">Total Amount</span>
-                      <span className="text-3xl font-black text-gray-900">₹{total}</span>
+                      <span className="text-gray-500 text-xs block mb-1 font-medium">Order Total</span>
+                      <span className="text-2xl font-black text-gray-900">₹{total}</span>
                     </div>
-                    {step === 2 && (
-                      <div className="text-right">
-                        <span className="text-[10px] text-gray-500 block uppercase font-bold tracking-widest">Pay via</span>
-                        <span className="text-sm font-bold text-gray-900 capitalize">
-                          {paymentMethod === 'cod' ? 'Cash on Delivery' : 'Razorpay'}
-                        </span>
-                      </div>
-                    )}
+                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest text-right">
+                      Inclusive of<br />all taxes
+                    </span>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  disabled={processing || checkoutItems.length === 0}
-                  onClick={handleContinuePayment}
-                  className="w-full mt-8 bg-pink-600 hover:bg-pink-700 disabled:opacity-60 disabled:cursor-not-allowed text-white py-5 rounded-xl font-black text-lg transition-all shadow-xl shadow-pink-900/20 active:scale-[0.98] flex items-center justify-center group"
-                >
-                  {processing ? (
-                    <>
-                      <Loader2 size={22} className="animate-spin mr-2" />
-                      Processing...
-                    </>
-                  ) : step === 1 ? (
-                    <>
-                      CONTINUE TO PAYMENT
-                      <ChevronRight size={20} className="ml-2 group-hover:translate-x-1 transition-transform" />
-                    </>
-                  ) : paymentMethod === 'cod' ? (
-                    'PLACE ORDER (COD)'
-                  ) : (
-                    'CONTINUE PAYMENT'
-                  )}
-                </button>
               </section>
+
+              {/* 2. Continue Button */}
+              <button
+                type="button"
+                disabled={processing || checkoutItems.length === 0}
+                onClick={handleContinuePayment}
+                className="w-full bg-pink-600 hover:bg-pink-700 disabled:opacity-60 disabled:cursor-not-allowed text-white py-5 rounded-2xl font-black text-base transition-all shadow-xl shadow-pink-900/20 active:scale-[0.98] flex items-center justify-center group"
+              >
+                {processing ? (
+                  <>
+                    <Loader2 size={22} className="animate-spin mr-2" />
+                    Processing...
+                  </>
+                ) : step === 1 ? (
+                  <>
+                    CONTINUE TO PAYMENT
+                    <ChevronRight size={20} className="ml-2 group-hover:translate-x-1 transition-transform" />
+                  </>
+                ) : paymentMethod === 'cod' ? (
+                  'PLACE ORDER (COD)'
+                ) : (
+                  'CONTINUE PAYMENT'
+                )}
+              </button>
+
+              {/* 3. Safety / Trust Badge */}
+              <div className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50">
+                  <Lock size={18} className="text-green-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-black text-gray-900 flex items-center gap-1.5">
+                    100% Secure Payments
+                    <ShieldCheck size={14} className="text-green-600" />
+                  </p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Your details are encrypted &amp; protected. UPI, cards &amp; net banking supported.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </motion.div>

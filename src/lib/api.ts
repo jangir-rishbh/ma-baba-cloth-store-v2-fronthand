@@ -266,6 +266,21 @@ export async function resetPassword(email: string, password: string) {
   });
 }
 
+export async function changePassword(
+  email: string,
+  payload: {
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  }
+) {
+  const encoded = encodeURIComponent(email.trim().toLowerCase());
+  return request<void>(`/auth/profile/${encoded}/change-password`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function uploadProfileImage(email: string, file: File) {
   const encoded = encodeURIComponent(email.trim().toLowerCase());
   const formData = new FormData();

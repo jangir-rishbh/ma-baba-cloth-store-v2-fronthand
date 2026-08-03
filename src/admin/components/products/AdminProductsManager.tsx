@@ -100,6 +100,8 @@ export default function AdminProductsManager() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [menuAboveId, setMenuAboveId] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   async function loadCatalogVariables() {
     setVariablesLoading(true);
@@ -176,6 +178,20 @@ export default function AdminProductsManager() {
     );
   }, [products, search, categoryFilter]);
 
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(filtered.length / limit)),
+    [filtered.length, limit]
+  );
+
+  // Clamp inline (instead of an effect) so we never render an empty page
+  // briefly after deletions shrink the list.
+  const currentPage = Math.min(page, totalPages);
+
+  const paginated = useMemo(() => {
+    const start = (currentPage - 1) * limit;
+    return filtered.slice(start, start + limit);
+  }, [filtered, currentPage, limit]);
+
   useEffect(() => {
     if (!openMenuId) return;
     const close = () => setOpenMenuId(null);
@@ -199,8 +215,14 @@ export default function AdminProductsManager() {
 
   function toggleSelectAll() {
     setSelectedIds((prev) => {
-      if (prev.size === filtered.length) return new Set();
-      return new Set(filtered.map((p) => p.id));
+      const next = new Set(prev);
+      const allSelected = paginated.every((p) => next.has(p.id));
+      if (allSelected) {
+        paginated.forEach((p) => next.delete(p.id));
+      } else {
+        paginated.forEach((p) => next.add(p.id));
+      }
+      return next;
     });
   }
 
@@ -593,9 +615,10 @@ export default function AdminProductsManager() {
               </span>
               <select
                 value={categoryFilter === "" ? "" : String(categoryFilter)}
-                onChange={(e) =>
-                  setCategoryFilter(e.target.value === "" ? "" : Number(e.target.value))
-                }
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value === "" ? "" : Number(e.target.value));
+                  setPage(1);
+                }}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-500/20 sm:min-w-[200px]"
               >
                 <option value="">All Categories ({products.length})</option>
@@ -612,7 +635,10 @@ export default function AdminProductsManager() {
               <input
                 type="search"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search products..."
                 className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm shadow-sm outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-500/20"
               />
@@ -641,7 +667,7 @@ export default function AdminProductsManager() {
                       <th className="px-4 py-4 w-10">
                         <input
                           type="checkbox"
-                          checked={filtered.length > 0 && selectedIds.size === filtered.length}
+                          checked={paginated.length > 0 && paginated.every((p) => selectedIds.has(p.id))}
                           onChange={toggleSelectAll}
                           className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500/20"
                         />
@@ -659,7 +685,7 @@ export default function AdminProductsManager() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filtered.map((product, i) => (
+                    {paginated.map((product, i) => (
                       <motion.tr
                         key={product.id}
                         initial={{ opacity: 0, y: 8 }}
@@ -678,7 +704,7 @@ export default function AdminProductsManager() {
                         </td>
                         {/* Serial Number */}
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-500">
-                          {i + 1}
+                          {(currentPage - 1) * limit + i + 1}
                         </td>
                         {/* Product Image */}
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -840,6 +866,51 @@ export default function AdminProductsManager() {
                   </tbody>
                 </table>
               </div>
+              {filtered.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/40 px-6 py-3.5">
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+                    <span className="font-medium">Rows per page</span>
+                    <select
+                      value={limit}
+                      onChange={(e) => {
+                        setLimit(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-700 outline-none transition-colors focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                    >
+                      {[10, 25, 50, 100].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="hidden sm:inline">
+                      Showing {(currentPage - 1) * limit + 1}–{Math.min(currentPage * limit, filtered.length)} of {filtered.length}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-slate-500">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={page === 1}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={page === totalPages}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {filtered.length === 0 && (
