@@ -1,22 +1,7 @@
 import AdminTopBar from "@/admin/components/AdminTopBar";
 import AdminDataTable from "@/admin/components/AdminDataTable";
+import RatingStars from "@/admin/components/RatingStars";
 import { reviews } from "@/admin/data/mock";
-import { Star } from "lucide-react";
-
-function RatingStars({ rating }: { rating: number }) {
-  return (
-    <div className="flex items-center gap-0.5">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Star
-          key={i}
-          className={`h-3.5 w-3.5 ${
-            i < rating ? "fill-amber-400 text-amber-400" : "text-slate-200"
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
 
 export default function AdminReviewsPage() {
   return (

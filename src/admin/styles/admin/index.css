@@ -1,0 +1,59 @@
+.admin-shell {
+  --admin-sidebar: #0f0d1a;
+  --admin-main: #f4f2f8;
+  height: 100%;
+}
+
+.admin-sidebar {
+  background: linear-gradient(180deg, #12101f 0%, #0c0a14 100%);
+}
+
+.admin-main {
+  background: var(--admin-main);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(139, 92, 246, 0.12), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(217, 70, 239, 0.08), transparent);
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-stat-card:hover {
+  box-shadow: 0 8px 30px -12px rgba(139, 92, 246, 0.25);
+}
+
+.admin-page-content {
+  animation: admin-fade-in 0.35s ease-out;
+}
+
+/* Product form — rich text editor */
+.rte-content:empty::before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+.rte-content:focus {
+  outline: none;
+}
+
+.rte-content blockquote {
+  border-left: 3px solid #ddd6fe;
+  padding-left: 0.75rem;
+  color: #475569;
+  font-style: italic;
+}
+
+.rte-content a {
+  color: #7c3aed;
+  text-decoration: underline;
+}
+
+@keyframes admin-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

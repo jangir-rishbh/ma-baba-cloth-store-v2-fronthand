@@ -1,11 +1,9 @@
-'use client';
+"use client";
 
-import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import Header from "@/components/layout/Header";
+import LayoutContent from "@/components/layout/LayoutContent";
 import AppProviders from "@/components/providers/AppProviders";
-import { usePathname } from "next/navigation";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -33,19 +31,5 @@ export default function RootLayout({
         </AppProviders>
       </body>
     </html>
-  );
-}
-
-function LayoutContent({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const hideStoreHeader = pathname === '/checkout' || pathname.startsWith('/admin');
-
-  return (
-    <>
-      {!hideStoreHeader && <Header />}
-      <main className={hideStoreHeader ? "h-screen overflow-hidden" : "flex-grow"}>
-        {children}
-      </main>
-    </>
   );
 }

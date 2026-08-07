@@ -8,6 +8,9 @@ import PhoneInput from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
 import { clearAuth, getStoredUser, updateStoredUser } from "@/lib/auth";
 import { getProfile, updateProfile, uploadProfileImage, changePassword, type Profile } from "@/lib/api";
+import ToggleSwitch from "@/components/profile/ToggleSwitch";
+import InfoItem from "@/components/profile/InfoItem";
+import RequirementCheck from "@/components/profile/RequirementCheck";
 
 const PASSWORD_POLICY = {
   minLength: 8,
@@ -783,56 +786,3 @@ export default function ProfilePage() {
   );
 }
 
-function ToggleSwitch({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={`relative h-6 w-11 flex-shrink-0 cursor-pointer rounded-full transition-colors duration-200 ${
-        checked ? "bg-orange-600" : "bg-gray-200"
-      }`}
-    >
-      <span
-        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-          checked ? "translate-x-5" : "translate-x-0"
-        }`}
-      />
-    </button>
-  );
-}
-
-function InfoItem({ label, value, icon }: { label: string; value?: string | null; icon: React.ReactNode }) {
-  return (
-    <div className="group flex items-start gap-3 rounded-xl border border-gray-100 bg-gray-50/60 p-4 transition-all duration-200 hover:border-orange-200 hover:bg-orange-50/40 hover:shadow-sm">
-      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white text-orange-600 shadow-sm ring-1 ring-gray-100 transition-colors group-hover:bg-orange-600 group-hover:text-white">
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <dt className="text-[11px] font-bold uppercase tracking-wider text-gray-400">{label}</dt>
-        <dd className="mt-0.5 truncate text-sm font-semibold text-gray-900">{value || "—"}</dd>
-      </div>
-    </div>
-  );
-}
-
-function RequirementCheck({ met, label }: { met: boolean; label: string }) {
-  return (
-    <div
-      className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
-        met ? "text-green-600" : "text-gray-400"
-      }`}
-    >
-      <span
-        className={`flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full transition-colors ${
-          met ? "bg-green-100 text-green-600" : "bg-gray-100 text-gray-300"
-        }`}
-      >
-        {met ? <Check className="h-2.5 w-2.5" /> : <X className="h-2.5 w-2.5" />}
-      </span>
-      {label}
-    </div>
-  );
-}
