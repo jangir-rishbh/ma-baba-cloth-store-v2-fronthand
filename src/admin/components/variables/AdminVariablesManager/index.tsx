@@ -56,7 +56,7 @@ export default function AdminVariablesManager() {
         showToast(res.message || "Variables load nahi ho paye");
       }
     } catch {
-      showToast("Backend connect nahi ho paya");
+      showToast("Server error. Please contact the administrator.");
     } finally {
       setLoading(false);
     }
@@ -130,7 +130,7 @@ export default function AdminVariablesManager() {
       }
       resetForm();
     } catch {
-      showToast("Backend connect nahi ho paya");
+      showToast("Server error. Please contact the administrator.");
     } finally {
       setSaving(false);
     }

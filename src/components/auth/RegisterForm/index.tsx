@@ -128,7 +128,7 @@ export default function RegisterForm() {
       }
     } catch {
       setEmailStatus("idle");
-      setError("Could not check email. Is the backend running?");
+      setError("Server error. Please contact the administrator.");
     }
   };
 
@@ -261,7 +261,7 @@ export default function RegisterForm() {
       // Redirect to login after successful registration
       router.push("/login");
     } catch {
-      setError("Could not connect to server");
+      setError("Server error. Please contact the administrator.");
     } finally {
       setIsSubmitting(false);
     }

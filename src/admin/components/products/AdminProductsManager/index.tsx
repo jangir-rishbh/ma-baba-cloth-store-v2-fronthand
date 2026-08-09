@@ -114,7 +114,7 @@ export default function AdminProductsManager() {
         }
       }
     } catch {
-      showToast("Backend connect nahi ho paya");
+      showToast("Server error. Please contact the administrator.");
     } finally {
       setLoading(false);
     }

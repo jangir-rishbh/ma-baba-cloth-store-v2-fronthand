@@ -1,3 +1,9 @@
+import {
+  notifyBackendError,
+  safeFetch,
+  isServerError,
+} from "@/lib/api/backend-error";
+
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
   return `/api/backend${normalized}`;
@@ -27,22 +33,28 @@ export type VariablePayload = {
 };
 
 async function parseResponse<T>(res: Response): Promise<ApiResponse<T>> {
+  if (!res.ok && isServerError(res.status)) {
+    notifyBackendError({ status: res.status, endpoint: res.url });
+  }
   try {
     return await res.json();
   } catch {
-    throw new Error(`Server error (${res.status}). Is the backend running?`);
+    if (!res.ok && !isServerError(res.status)) {
+      notifyBackendError({ status: res.status, endpoint: res.url });
+    }
+    throw new Error(`Server error (${res.status}). Please contact the administrator.`);
   }
 }
 
 export async function fetchVariables(): Promise<ApiResponse<ProductVariable[]>> {
-  const res = await fetch(apiUrl("/admin/variables"), { cache: "no-store" });
+  const res = await safeFetch(apiUrl("/admin/variables"), { cache: "no-store" });
   return parseResponse<ProductVariable[]>(res);
 }
 
 export async function createVariable(
   payload: VariablePayload
 ): Promise<ApiResponse<ProductVariable>> {
-  const res = await fetch(apiUrl("/admin/variables"), {
+  const res = await safeFetch(apiUrl("/admin/variables"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -54,7 +66,7 @@ export async function updateVariable(
   id: string,
   payload: VariablePayload
 ): Promise<ApiResponse<ProductVariable>> {
-  const res = await fetch(apiUrl(`/admin/variables/${id}`), {
+  const res = await safeFetch(apiUrl(`/admin/variables/${id}`), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -63,6 +75,6 @@ export async function updateVariable(
 }
 
 export async function deleteVariable(id: string): Promise<ApiResponse<void>> {
-  const res = await fetch(apiUrl(`/admin/variables/${id}`), { method: "DELETE" });
+  const res = await safeFetch(apiUrl(`/admin/variables/${id}`), { method: "DELETE" });
   return parseResponse<void>(res);
 }

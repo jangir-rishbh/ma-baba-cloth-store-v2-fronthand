@@ -117,7 +117,7 @@ export default function LoginForm() {
         setError("Unexpected response from server.");
       }
     } catch {
-      setError("Could not connect to server. Is the backend running?");
+      setError("Server error. Please contact the administrator.");
     } finally {
       setIsSubmitting(false);
     }
@@ -147,7 +147,7 @@ export default function LoginForm() {
       setResendCooldown(30);
       setOtp(["", "", "", "", "", ""]);
     } catch {
-      setError("Could not connect to server.");
+      setError("Server error. Please contact the administrator.");
     } finally {
       setIsSubmitting(false);
     }
@@ -184,7 +184,7 @@ export default function LoginForm() {
         router.push("/");
       }
     } catch {
-      setError("Could not connect to server. Is the backend running?");
+      setError("Server error. Please contact the administrator.");
     } finally {
       setIsSubmitting(false);
     }
@@ -220,7 +220,7 @@ export default function LoginForm() {
       setOtp(["", "", "", "", "", ""]);
       otpRefs.current[0]?.focus();
     } catch {
-      setError("Could not connect to server.");
+      setError("Server error. Please contact the administrator.");
     } finally {
       setIsSubmitting(false);
     }

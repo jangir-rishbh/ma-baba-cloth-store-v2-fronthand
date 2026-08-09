@@ -45,7 +45,7 @@ export default function AdminUsersPage() {
         setError(json.message || "Failed to load users.");
       }
     } catch {
-      setError("Could not connect to server.");
+      setError("Server error. Please contact the administrator.");
     } finally {
       setLoading(false);
     }
@@ -91,7 +91,7 @@ export default function AdminUsersPage() {
         alert(json.message || "Failed to delete user.");
       }
     } catch {
-      alert("Could not connect to server.");
+      alert("Server error. Please contact the administrator.");
     } finally {
       setDeleting(false);
       setDeleteConfirmUser(null);

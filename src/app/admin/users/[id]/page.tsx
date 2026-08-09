@@ -58,7 +58,7 @@ export default function AdminUserDetailPage({ params }: PageProps) {
         setError(json.message || "Failed to load user details.");
       }
     } catch {
-      setError("Could not connect to server.");
+      setError("Server error. Please contact the administrator.");
     } finally {
       setLoading(false);
     }

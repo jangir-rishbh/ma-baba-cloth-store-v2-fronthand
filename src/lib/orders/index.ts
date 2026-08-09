@@ -1,4 +1,9 @@
 import type { Order, OrderAddress, OrderProduct } from "@/types/order";
+import {
+  notifyBackendError,
+  safeFetch,
+  isServerError,
+} from "@/lib/api/backend-error";
 
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
@@ -6,13 +11,19 @@ function apiUrl(path: string) {
 }
 
 async function parseJson<T>(res: Response): Promise<T> {
+  if (!res.ok && isServerError(res.status)) {
+    notifyBackendError({ status: res.status, endpoint: res.url });
+  }
   try {
     return await res.json();
   } catch {
+    if (!res.ok && !isServerError(res.status)) {
+      notifyBackendError({ status: res.status, endpoint: res.url });
+    }
     throw new Error(
       res.ok
         ? "Invalid response from server."
-        : `Server error (${res.status}). Is the backend running?`
+        : "Server error. Please contact the administrator."
     );
   }
 }
@@ -30,7 +41,7 @@ export type CreateOrderPayload = {
 };
 
 export async function createOrder(payload: CreateOrderPayload) {
-  const res = await fetch(apiUrl("/orders"), {
+  const res = await safeFetch(apiUrl("/orders"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -43,7 +54,7 @@ export async function createOrder(payload: CreateOrderPayload) {
 }
 
 export async function getMyOrders(userId: number) {
-  const res = await fetch(apiUrl(`/orders/my-orders?userId=${encodeURIComponent(userId.toString())}`), {
+  const res = await safeFetch(apiUrl(`/orders/my-orders?userId=${encodeURIComponent(userId.toString())}`), {
     method: "GET",
     headers: { "Content-Type": "application/json" },
   });
@@ -64,7 +75,7 @@ export type RazorpayOrderResponse = {
 };
 
 export async function createRazorpayOrder(amount: number): Promise<RazorpayOrderResponse> {
-  const res = await fetch(apiUrl("/payment/create-order"), {
+  const res = await safeFetch(apiUrl("/payment/create-order"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ amount }),
@@ -83,7 +94,7 @@ export type VerifyPaymentPayload = {
 };
 
 export async function verifyRazorpayPayment(payload: VerifyPaymentPayload) {
-  const res = await fetch(apiUrl("/payment/verify"), {
+  const res = await safeFetch(apiUrl("/payment/verify"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),

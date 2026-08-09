@@ -1,4 +1,9 @@
 import type { Product } from "@/types/product";
+import {
+  notifyBackendError,
+  safeFetch,
+  isServerError,
+} from "@/lib/api/backend-error";
 
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
@@ -31,10 +36,16 @@ export type ProductPayload = {
 };
 
 async function parseResponse<T>(res: Response): Promise<ApiResponse<T>> {
+  if (!res.ok && isServerError(res.status)) {
+    notifyBackendError({ status: res.status, endpoint: res.url });
+  }
   try {
     return await res.json();
   } catch {
-    throw new Error(`Server error (${res.status}). Is the backend running?`);
+    if (!res.ok && !isServerError(res.status)) {
+      notifyBackendError({ status: res.status, endpoint: res.url });
+    }
+    throw new Error(`Server error (${res.status}). Please contact the administrator.`);
   }
 }
 
@@ -71,12 +82,12 @@ export async function fetchProductByIdServer(id: number): Promise<Product | null
 
 /** Client — admin panel */
 export async function fetchProducts(): Promise<ApiResponse<Product[]>> {
-  const res = await fetch(apiUrl("/admin/products"), { cache: "no-store" });
+  const res = await safeFetch(apiUrl("/admin/products"), { cache: "no-store" });
   return parseResponse<Product[]>(res);
 }
 
 export async function createProduct(payload: ProductPayload): Promise<ApiResponse<Product>> {
-  const res = await fetch(apiUrl("/admin/products"), {
+  const res = await safeFetch(apiUrl("/admin/products"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -88,7 +99,7 @@ export async function updateProduct(
   id: number,
   payload: ProductPayload
 ): Promise<ApiResponse<Product>> {
-  const res = await fetch(apiUrl(`/admin/products/${id}`), {
+  const res = await safeFetch(apiUrl(`/admin/products/${id}`), {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -97,12 +108,12 @@ export async function updateProduct(
 }
 
 export async function deleteProduct(id: number): Promise<ApiResponse<void>> {
-  const res = await fetch(apiUrl(`/admin/products/${id}`), { method: "DELETE" });
+  const res = await safeFetch(apiUrl(`/admin/products/${id}`), { method: "DELETE" });
   return parseResponse<void>(res);
 }
 
 export async function bulkDeleteProducts(ids: number[]): Promise<ApiResponse<void>> {
-  const res = await fetch(apiUrl("/admin/products/bulk"), {
+  const res = await safeFetch(apiUrl("/admin/products/bulk"), {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ids }),
@@ -111,7 +122,7 @@ export async function bulkDeleteProducts(ids: number[]): Promise<ApiResponse<voi
 }
 
 export async function seedProductsCatalog(): Promise<ApiResponse<Product[]>> {
-  const res = await fetch(apiUrl("/admin/products/seed/catalog"), { method: "POST" });
+  const res = await safeFetch(apiUrl("/admin/products/seed/catalog"), { method: "POST" });
   return parseResponse<Product[]>(res);
 }
 
@@ -142,7 +153,7 @@ export async function uploadImage(file: File): Promise<ApiResponse<{ imageUrl: s
   const formData = new FormData();
   formData.append("image", file);
 
-  const res = await fetch(apiUrl("/admin/upload"), {
+  const res = await safeFetch(apiUrl("/admin/upload"), {
     method: "POST",
     body: formData,
     // Note: Do not set Content-Type header when sending FormData,

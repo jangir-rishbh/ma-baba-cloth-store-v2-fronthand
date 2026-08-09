@@ -6,6 +6,11 @@ import {
   type OrdersListParams,
   type OrderStatus,
 } from "@/types/admin/order";
+import {
+  notifyBackendError,
+  safeFetch,
+  isServerError,
+} from "@/lib/api/backend-error";
 
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
@@ -20,10 +25,16 @@ type ApiResponse<T> = {
 };
 
 async function parseResponse<T>(res: Response): Promise<ApiResponse<T>> {
+  if (!res.ok && isServerError(res.status)) {
+    notifyBackendError({ status: res.status, endpoint: res.url });
+  }
   try {
     return await res.json();
   } catch {
-    throw new Error(`Server error (${res.status}). Is the backend running?`);
+    if (!res.ok && !isServerError(res.status)) {
+      notifyBackendError({ status: res.status, endpoint: res.url });
+    }
+    throw new Error(`Server error (${res.status}). Please contact the administrator.`);
   }
 }
 
@@ -46,14 +57,14 @@ export async function fetchAdminOrders(params: OrdersListParams = {}) {
     dateFrom: params.dateFrom,
     dateTo: params.dateTo,
   });
-  const res = await fetch(apiUrl(`/admin/orders${query}`), { cache: "no-store" });
+  const res = await safeFetch(apiUrl(`/admin/orders${query}`), { cache: "no-store" });
   const body = await parseResponse<AdminOrderListItem[]>(res);
   if (!body.success) throw new Error(body.message || "Failed to fetch orders");
   return { orders: body.data ?? [], meta: body.meta };
 }
 
 export async function fetchAdminOrder(id: string) {
-  const res = await fetch(apiUrl(`/admin/orders/${id}`), { cache: "no-store" });
+  const res = await safeFetch(apiUrl(`/admin/orders/${id}`), { cache: "no-store" });
   const body = await parseResponse<AdminOrderDetail>(res);
   if (!res.ok || !body.success || !body.data) {
     throw new Error(body.message || "Order not found");
@@ -66,7 +77,7 @@ export async function updateAdminOrderStatus(
   orderStatus: OrderStatus,
   note?: string
 ) {
-  const res = await fetch(apiUrl(`/admin/orders/${id}/status`), {
+  const res = await safeFetch(apiUrl(`/admin/orders/${id}/status`), {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ orderStatus, note }),
@@ -79,7 +90,7 @@ export async function updateAdminOrderStatus(
 }
 
 export async function addAdminOrderNote(id: string, content: string, isPrivate = true) {
-  const res = await fetch(apiUrl(`/admin/orders/${id}/notes`), {
+  const res = await safeFetch(apiUrl(`/admin/orders/${id}/notes`), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ content, isPrivate }),

@@ -200,7 +200,7 @@ export default function ProfilePage() {
       } catch {
         setProfile(cachedUser);
         syncForm(cachedUser);
-        setError("Could not connect to server.");
+        setError("Server error. Please contact the administrator.");
       } finally {
         setLoading(false);
       }
@@ -252,7 +252,7 @@ export default function ProfilePage() {
       setEditing(false);
       setSuccess("Profile updated successfully.");
     } catch {
-      setError("Could not connect to server.");
+      setError("Server error. Please contact the administrator.");
     } finally {
       setSaving(false);
     }
@@ -318,7 +318,7 @@ export default function ProfilePage() {
       setShowNewPassword(false);
       setShowConfirmPassword(false);
     } catch {
-      setPasswordError("Could not connect to server.");
+      setPasswordError("Server error. Please contact the administrator.");
     } finally {
       setChangingPassword(false);
     }

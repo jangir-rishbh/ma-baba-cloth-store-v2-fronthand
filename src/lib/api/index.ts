@@ -1,5 +1,11 @@
 import { Product } from "@/types/product";
 import { ProductVariant } from "@/types/productVariant";
+import {
+  notifyBackendError,
+  safeFetch,
+  isServerError,
+  SERVER_ERROR_MESSAGE,
+} from "./backend-error";
 
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
@@ -44,26 +50,37 @@ export type CartItem = {
 };
 
 async function request<T>(path: string, options: RequestInit): Promise<ApiResponse<T>> {
-  const res = await fetch(apiUrl(path), {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await safeFetch(apiUrl(path), {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+  } catch (err) {
+    // safeFetch already notified the backend-error banner
+    console.error(`Backend request failed (${path}):`, err);
+    throw new Error(SERVER_ERROR_MESSAGE);
+  }
 
   let body: ApiResponse<T>;
   try {
     body = await res.json();
   } catch {
+    if (!res.ok) notifyBackendError({ status: res.status, endpoint: path });
     throw new Error(
       res.ok
         ? "Invalid response from server."
-        : `Server error (${res.status}). Is the backend running on port 5000?`
+        : "Server error. Please contact the administrator."
     );
   }
 
-  if (!res.ok && body.message) {
+  if (!res.ok) {
+    if (isServerError(res.status)) {
+      notifyBackendError({ status: res.status, endpoint: path, message: body.message });
+    }
     return { ...body, success: false };
   }
 
@@ -216,7 +233,11 @@ export async function getWishlist(userId: number) {
   });
 }
 
-export async function addToWishlist(userId: number, productId: number, product?: any) {
+export async function addToWishlist(
+  userId: number,
+  productId: number,
+  product?: Record<string, unknown>
+) {
   return request<CartItem>("/wishlist", {
     method: "POST",
     body: JSON.stringify({ userId, productId, product }),
@@ -283,26 +304,38 @@ export async function changePassword(
 
 export async function uploadProfileImage(email: string, file: File) {
   const encoded = encodeURIComponent(email.trim().toLowerCase());
+  const endpoint = `/auth/profile/${encoded}/image`;
   const formData = new FormData();
   formData.append("image", file);
 
-  const res = await fetch(apiUrl(`/auth/profile/${encoded}/image`), {
-    method: "POST",
-    body: formData,
-  });
+  let res: Response;
+  try {
+    res = await safeFetch(apiUrl(endpoint), {
+      method: "POST",
+      body: formData,
+    });
+  } catch (err) {
+    // safeFetch already notified the backend-error banner
+    console.error("Profile image upload failed:", err);
+    throw new Error(SERVER_ERROR_MESSAGE);
+  }
 
   let body: ApiResponse<Profile>;
   try {
     body = await res.json();
   } catch {
+    if (!res.ok) notifyBackendError({ status: res.status, endpoint });
     throw new Error(
       res.ok
         ? "Invalid response from server."
-        : `Server error (${res.status}). Is the backend running on port 5000?`
+        : "Server error. Please contact the administrator."
     );
   }
 
   if (!res.ok) {
+    if (isServerError(res.status)) {
+      notifyBackendError({ status: res.status, endpoint, message: body.message });
+    }
     return { ...body, success: false } as ApiResponse<Profile>;
   }
 
