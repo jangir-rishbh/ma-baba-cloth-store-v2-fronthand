@@ -1,9 +1,14 @@
-"use client";
-
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import LayoutContent from "@/components/layout/LayoutContent";
 import AppProviders from "@/components/providers/AppProviders";
+
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Ma Baba Cloth Store",
+  description: "Ma Baba Cloth Store — premium apparel, sarees, and more.",
+};
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

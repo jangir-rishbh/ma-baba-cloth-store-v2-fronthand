@@ -69,13 +69,10 @@ const Header = () => {
       <div className="border-b border-gray-100">
         <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-8">
           <div className="flex-shrink-0">
-            <Link href="/" className="flex flex-col md:flex-row items-center md:items-center group cursor-pointer leading-none">
-              <span className="text-2xl md:text-3xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-br from-gray-900 via-orange-600 to-red-600">
-                Ma Baba
+            <Link href="/" className="flex items-center group cursor-pointer leading-none">
+              <span className="text-sm sm:text-2xl md:text-3xl font-black tracking-tighter whitespace-nowrap bg-clip-text text-transparent bg-gradient-to-br from-gray-900 via-orange-600 to-red-600">
+                Ma Baba Cloth Store
               </span>
-              <div className="mt-0.5 md:mt-0 md:ml-2 md:border-l-2 md:border-orange-500 md:pl-2 text-[8px] md:text-xs font-bold text-gray-900 uppercase tracking-widest">
-                Cloth Store
-              </div>
             </Link>
           </div>
 

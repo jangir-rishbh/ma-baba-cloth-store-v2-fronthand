@@ -260,12 +260,6 @@ export async function checkBackendHealth(): Promise<boolean> {
   }
 }
 
-export async function checkAdminStatus(userId: number) {
-  return request<{ isAdmin: boolean; isSuperAdmin: boolean }>(`/auth/check-admin?userId=${userId}`, {
-    method: "GET",
-  });
-}
-
 export async function sendResetOtp(email: string) {
   return request<void>("/auth/send-reset-otp", {
     method: "POST",

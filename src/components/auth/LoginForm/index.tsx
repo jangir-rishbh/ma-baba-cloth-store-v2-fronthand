@@ -236,7 +236,7 @@ export default function LoginForm() {
         <div className="mb-8 text-center">
           <Link href="/" className="inline-block">
             <span className="bg-gradient-to-br from-gray-900 via-orange-600 to-red-600 bg-clip-text text-2xl font-black tracking-tighter text-transparent">
-              Ma Baba
+              Ma Baba Cloth Store
             </span>
           </Link>
           <h1 className="mt-6 text-2xl font-black text-gray-900">Choose OTP Method</h1>
@@ -359,7 +359,7 @@ export default function LoginForm() {
         <div className="mb-8 text-center">
           <Link href="/" className="inline-block">
             <span className="bg-gradient-to-br from-gray-900 via-orange-600 to-red-600 bg-clip-text text-2xl font-black tracking-tighter text-transparent">
-              Ma Baba
+              Ma Baba Cloth Store
             </span>
           </Link>
           {isEmailVerifyStep ? (
@@ -514,7 +514,7 @@ export default function LoginForm() {
       <div className="mb-8 text-center">
         <Link href="/" className="inline-block">
           <span className="bg-gradient-to-br from-gray-900 via-orange-600 to-red-600 bg-clip-text text-2xl font-black tracking-tighter text-transparent">
-            Ma Baba
+            Ma Baba Cloth Store
           </span>
         </Link>
         <h1 className="mt-6 text-2xl font-black text-gray-900">Welcome back</h1>
