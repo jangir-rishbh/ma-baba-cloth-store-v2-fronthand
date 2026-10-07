@@ -12,7 +12,7 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
     <>
       <BackendStatusBanner />
       {!hideStoreHeader && <Header />}
-      <main className={hideStoreHeader ? "h-screen overflow-hidden" : "flex-grow"}>
+      <main className={hideStoreHeader ? "min-h-screen overflow-y-auto" : "flex-grow"}>
         {children}
       </main>
     </>

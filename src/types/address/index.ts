@@ -1,4 +1,4 @@
-export type AddressType = "home" | "work";
+export type AddressType = "home" | "work" | "office";
 
 export type AddressFormValues = {
   fullName: string;
@@ -6,6 +6,8 @@ export type AddressFormValues = {
   altPhone: string;
   addressLine: string;
   locality: string;
+  houseNo?: string;
+  roadArea?: string;
   landmark: string;
   pincode: string;
   city: string;
@@ -17,5 +19,7 @@ export type AddressFormValues = {
 
 export type SavedAddress = AddressFormValues & {
   id: string;
+  userId?: number;
   createdAt: string;
+  updatedAt?: string;
 };

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import ProductDetails from "@/components/products/ProductDetails";
-import { fetchProductByIdServer } from "@/lib/products";
+import { fetchProductByIdServer, fetchProductsServer } from "@/lib/products";
 
 export default async function ProductPage({
   params,
@@ -20,5 +20,15 @@ export default async function ProductPage({
     notFound();
   }
 
-  return <ProductDetails product={product} />;
+  const categoryProducts = product.categoryId
+    ? await fetchProductsServer(product.categoryId)
+    : await fetchProductsServer();
+
+  const similarProducts = categoryProducts
+    .filter((p) => p.id !== product.id)
+    .slice(0, 8);
+
+  return (
+    <ProductDetails product={product} similarProducts={similarProducts} />
+  );
 }

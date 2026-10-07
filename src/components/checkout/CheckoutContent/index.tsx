@@ -3,15 +3,23 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  ChevronRight,
   MapPin,
   ShieldCheck,
   ArrowLeft,
-  CheckCircle2,
   Loader2,
   Truck,
   Lock,
   Pencil,
+  Plus,
+  Home,
+  Building2,
+  Check,
+  ShoppingBag,
+  Sparkles,
+  RotateCcw,
+  BadgeCheck,
+  Receipt,
+  ArrowRight,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -28,25 +36,29 @@ import {
   loadRazorpayScript,
 } from '@/lib/orders';
 import type { Order, OrderAddress, OrderProduct, PaymentMethod } from '@/types/order';
-import AddressForm, {
-  EMPTY_ADDRESS_VALUES,
-  type AddressFormHandle,
-} from '@/components/address/AddressForm';
-import type { AddressFormValues } from '@/types/address';
-import { addSavedAddress, getDefaultAddress } from '@/lib/addressBook';
+import type { AddressFormValues, SavedAddress } from '@/types/address';
+import {
+  fetchUserAddresses,
+  saveAddressToBackend,
+  updateAddressInBackend,
+  deleteAddressFromBackend,
+  setDefaultAddressInBackend,
+  getSavedAddresses,
+} from '@/lib/addressBook';
+import AddressSelectModal from '@/components/checkout/AddressSelectModal';
 
 const containerVariants = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 16 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.6, staggerChildren: 0.1 },
+    transition: { duration: 0.5, staggerChildren: 0.08 },
   },
 };
 
 const itemVariants = {
-  hidden: { opacity: 0, x: -20 },
-  visible: { opacity: 1, x: 0 },
+  hidden: { opacity: 0, y: 10 },
+  visible: { opacity: 1, y: 0 },
 };
 
 type CheckoutLineItem = {
@@ -78,33 +90,33 @@ export default function CheckoutContent() {
   } | null>(null);
 
   const [formData, setFormData] = useState({ email: '' });
-  const [prefill, setPrefill] = useState<Partial<AddressFormValues>>({});
-  const [addressValues, setAddressValues] = useState<AddressFormValues>(EMPTY_ADDRESS_VALUES);
-  const addressFormRef = useRef<AddressFormHandle>(null);
-  const [editingAddress, setEditingAddress] = useState(false);
 
-  // Estimated delivery date (today + 4 days, like typical e-commerce estimates)
+  // ── Address State Machine ──────────────────────────────────────────
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+  const [addressModalMode, setAddressModalMode] = useState<'select' | 'add' | 'edit'>('select');
+  const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null);
+  const [loadingAddresses, setLoadingAddresses] = useState(true);
+  const [savingAddress, setSavingAddress] = useState(false);
+
+  // Estimated delivery date (today + 4 days)
   const deliveryDate = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 4);
     return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   }, []);
 
-  const isAddressComplete = useMemo(
-    () =>
-      !!(
-        addressValues.fullName &&
-        addressValues.phone &&
-        addressValues.addressLine &&
-        addressValues.locality &&
-        addressValues.pincode &&
-        addressValues.city &&
-        addressValues.state
-      ),
-    [addressValues]
-  );
-
-  const showAddressForm = editingAddress || !isAddressComplete;
+  // Selected address helper
+  const selectedAddress = useMemo(() => {
+    if (!addresses.length) return null;
+    if (selectedAddressId) {
+      const match = addresses.find((a) => a.id === selectedAddressId);
+      if (match) return match;
+    }
+    const def = addresses.find((a) => a.isDefault);
+    return def || addresses[0];
+  }, [addresses, selectedAddressId]);
 
   useEffect(() => {
     const user = getStoredUser();
@@ -121,30 +133,29 @@ export default function CheckoutContent() {
       email: user.email || prev.email,
     }));
 
-    // Prefill from the default saved address (if any) + profile data
-    const defaultAddr = getDefaultAddress();
-    setPrefill({
-      fullName: user.full_name || defaultAddr?.fullName || '',
-      phone: user.phone || defaultAddr?.phone || '',
-      altPhone: defaultAddr?.altPhone || '',
-      addressLine: defaultAddr?.addressLine || '',
-      locality: defaultAddr?.locality || '',
-      landmark: defaultAddr?.landmark || '',
-      pincode: defaultAddr?.pincode || '',
-      city: defaultAddr?.city || '',
-      state: defaultAddr?.state || '',
-      addressType: defaultAddr?.addressType || 'home',
-      isDefault: defaultAddr?.isDefault || false,
-    });
+    // Fetch user addresses from DB
+    setLoadingAddresses(true);
+    fetchUserAddresses(user.id)
+      .then((list) => {
+        setAddresses(list);
+        if (list.length > 0) {
+          const defaultItem = list.find((a) => a.isDefault) || list[0];
+          setSelectedAddressId(defaultItem.id);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load addresses:', err);
+        const local = getSavedAddresses();
+        setAddresses(local);
+        if (local.length > 0) setSelectedAddressId(local[0].id);
+      })
+      .finally(() => {
+        setLoadingAddresses(false);
+      });
 
     getProfile(user.email)
       .then((res) => {
         if (res.success && res.data) {
-          setPrefill((prev) => ({
-            ...prev,
-            fullName: res.data!.full_name || prev.fullName,
-            phone: res.data!.phone || prev.phone,
-          }));
           setFormData((prev) => ({
             ...prev,
             email: res.data!.email || prev.email,
@@ -158,7 +169,7 @@ export default function CheckoutContent() {
     const productId = searchParams.get('id');
     if (productId) {
       const img = searchParams.get('image');
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- parse direct-buy params on mount
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- direct buy parse on mount
       setDirectOrder([
         {
           productId: parseInt(productId, 10),
@@ -200,24 +211,26 @@ export default function CheckoutContent() {
 
   const addressPayload = useCallback((): OrderAddress => {
     const user = getStoredUser();
-    const line1 = [addressValues.addressLine.trim(), addressValues.locality.trim()]
-      .filter(Boolean)
-      .join(', ');
+    const addr = selectedAddress;
+    const houseNo = addr?.houseNo || addr?.addressLine || '';
+    const roadArea = addr?.roadArea || addr?.locality || '';
+    const line1 = [houseNo, roadArea].filter(Boolean).join(', ');
+
     return {
-      id: 0, // Backend will generate this or we'll fetch existing
+      id: addr && !isNaN(Number(addr.id)) ? Number(addr.id) : 0,
       userId: user?.id || 0,
-      addressLine1: line1,
-      addressLine2: addressValues.landmark.trim() || undefined,
-      city: addressValues.city.trim(),
-      state: addressValues.state.trim(),
-      pincode: addressValues.pincode.trim(),
+      addressLine1: line1 || 'Default Address',
+      addressLine2: addr?.landmark?.trim() || undefined,
+      city: addr?.city?.trim() || '',
+      state: addr?.state?.trim() || '',
+      pincode: addr?.pincode?.trim() || '',
       country: 'India',
-      fullName: addressValues.fullName.trim(),
-      phone: addressValues.phone.trim(),
-      label: addressValues.addressType === 'home' ? 'Home' : 'Work',
-      isDefault: addressValues.isDefault,
+      fullName: addr?.fullName?.trim() || user?.full_name || '',
+      phone: addr?.phone?.trim() || user?.phone || '',
+      label: addr?.addressType === 'work' ? 'Work' : 'Home',
+      isDefault: Boolean(addr?.isDefault),
     };
-  }, [addressValues]);
+  }, [selectedAddress]);
 
   const productsPayload = useCallback((): OrderProduct[] =>
     checkoutItems.map((item) => ({
@@ -231,32 +244,118 @@ export default function CheckoutContent() {
       quantity: item.quantity,
     })), [checkoutItems]);
 
+  // Handler when user saves address from Modal/Form
+  const handleSaveAddress = async (values: AddressFormValues, editAddressId?: string): Promise<boolean> => {
+    const user = getStoredUser();
+    if (!user) return false;
+
+    setSavingAddress(true);
+    try {
+      if (editAddressId) {
+        const updated = await updateAddressInBackend(editAddressId, values, user.id);
+        if (updated) {
+          setAddresses((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+          setSelectedAddressId(updated.id);
+          showToast('Address updated successfully', 'success');
+          setIsAddressModalOpen(false);
+          setEditingAddress(null);
+          return true;
+        } else {
+          showToast('Failed to update address', 'error');
+          return false;
+        }
+      } else {
+        const saved = await saveAddressToBackend(user.id, {
+          ...values,
+          isDefault: true,
+        });
+        if (saved) {
+          setAddresses((prev) => [
+            { ...saved, isDefault: true },
+            ...prev.map((a) => ({ ...a, isDefault: false })),
+          ]);
+          setSelectedAddressId(saved.id);
+          showToast('Address saved and set as default', 'success');
+          setIsAddressModalOpen(false);
+          setEditingAddress(null);
+          return true;
+        } else {
+          showToast('Failed to save address', 'error');
+          return false;
+        }
+      }
+    } catch (err) {
+      console.error('Error saving address:', err);
+      showToast('Error saving address', 'error');
+      return false;
+    } finally {
+      setSavingAddress(false);
+    }
+  };
+
+  const handleDeleteAddress = async (id: string): Promise<boolean> => {
+    try {
+      const ok = await deleteAddressFromBackend(id);
+      if (ok) {
+        setAddresses((prev) => {
+          const next = prev.filter((a) => a.id !== id);
+          if (selectedAddressId === id) {
+            setSelectedAddressId(next[0]?.id || null);
+          }
+          return next;
+        });
+        showToast('Address deleted successfully', 'success');
+        return true;
+      } else {
+        showToast('Failed to delete address', 'error');
+        return false;
+      }
+    } catch {
+      showToast('Error deleting address', 'error');
+      return false;
+    }
+  };
+
+  // When customer selects an address, automatically make it the default address
+  const handleSelectAddress = async (id: string) => {
+    setSelectedAddressId(id);
+    setAddresses((prev) =>
+      prev.map((a) => ({
+        ...a,
+        isDefault: a.id === id,
+      }))
+    );
+    setIsAddressModalOpen(false);
+
+    const user = getStoredUser();
+    if (user) {
+      try {
+        await setDefaultAddressInBackend(id, user.id);
+        showToast('Selected address set as default', 'success');
+      } catch (err) {
+        console.error('Failed to update default address in backend:', err);
+      }
+    }
+  };
+
   const validateAddress = () => {
     if (checkoutItems.length === 0) {
       showToast('Your cart is empty', 'error');
       return false;
     }
-    if (showAddressForm) {
-      const valid = addressFormRef.current?.validate() ?? false;
-      if (!valid) {
-        showToast('Please fill all delivery address fields correctly', 'error');
-      }
-      return valid;
+    if (addresses.length === 0) {
+      setAddressModalMode('add');
+      setIsAddressModalOpen(true);
+      showToast('Please add a delivery address to proceed', 'error');
+      return false;
     }
-    if (!isAddressComplete) {
-      setEditingAddress(true);
-      showToast('Please complete your delivery address', 'error');
+    if (!selectedAddress) {
+      setAddressModalMode('select');
+      setIsAddressModalOpen(true);
+      showToast('Please select a delivery address', 'error');
       return false;
     }
     return true;
-  };
-
-  const handleDoneAddress = () => {
-    if (addressFormRef.current?.validate()) {
-      setEditingAddress(false);
-    } else {
-      showToast('Please fix the highlighted fields', 'error');
-    }
   };
 
   const clearCartAfterOrder = async () => {
@@ -279,8 +378,12 @@ export default function CheckoutContent() {
     const user = getStoredUser();
     if (!user) throw new Error('Not logged in');
 
+    const addr = selectedAddress;
+    const finalAddressId = addr && !isNaN(Number(addr.id)) ? Number(addr.id) : undefined;
+
     const order = await createOrder({
       userId: user.id,
+      addressId: finalAddressId,
       products: productsPayload(),
       address: addressPayload(),
       paymentMethod: opts.paymentMethod,
@@ -292,12 +395,6 @@ export default function CheckoutContent() {
     });
 
     await clearCartAfterOrder();
-
-    // Remember the address if the user asked us to save it
-    if (addressValues.saveAddress) {
-      addSavedAddress(addressValues);
-    }
-
     return order;
   };
 
@@ -336,11 +433,11 @@ export default function CheckoutContent() {
         description: `Order for ${checkoutItems.length} item(s)`,
         order_id: razorpayOrder.orderId,
         prefill: {
-          name: addressValues.fullName || user?.full_name || '',
+          name: selectedAddress?.fullName || user?.full_name || '',
           email: formData.email || user?.email || profileEmail,
-          contact: addressValues.phone || user?.phone || '',
+          contact: selectedAddress?.phone || user?.phone || '',
         },
-        theme: { color: '#db2777' },
+        theme: { color: '#f97316' },
         handler: async (response) => {
           try {
             await verifyRazorpayPayment({
@@ -369,26 +466,30 @@ export default function CheckoutContent() {
         },
       });
 
-      rzp.on('payment.failed', (response) => {
+      rzp.on('payment.failed', (resp) => {
         setProcessing(false);
-        showToast(response.error?.description || 'Payment failed', 'error');
+        showToast(resp.error?.description || 'Payment failed', 'error');
       });
 
       rzp.open();
     } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to initiate Razorpay', 'error');
       setProcessing(false);
-      showToast(err instanceof Error ? err.message : 'Could not start payment', 'error');
     }
   };
 
   const handleContinuePayment = async () => {
     if (step === 1) {
       if (!validateAddress()) return;
-      setEditingAddress(false);
       setStep(2);
-      return;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      await handlePlaceOrder();
     }
+  };
 
+  const handlePlaceOrder = async () => {
+    if (!validateAddress()) return;
     if (paymentMethod === 'cod') {
       await handleCodOrder();
     } else {
@@ -397,7 +498,7 @@ export default function CheckoutContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-gray-900 font-sans selection:bg-pink-100 selection:text-pink-600">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 font-sans selection:bg-orange-100 selection:text-orange-700 overflow-x-hidden">
       <AnimatePresence>
         {orderSuccess && (
           <OrderPlacedSuccess
@@ -405,63 +506,114 @@ export default function CheckoutContent() {
             totalAmount={Number(orderSuccess.order.totalAmount)}
             itemCount={checkoutItems.length}
             paymentMethod={orderSuccess.paymentMethod}
-            customerName={addressValues.fullName || undefined}
+            customerName={selectedAddress?.fullName || undefined}
           />
         )}
       </AnimatePresence>
 
-      {/* ── Top stepper ─────────────────────────────────────────── */}
-      <header className="bg-white border-b sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => (step === 2 ? setStep(1) : window.history.back())}
-            className="flex items-center text-gray-500 hover:text-black transition-colors group"
-          >
-            <ArrowLeft size={20} className="mr-2 group-hover:-translate-x-1 transition-transform" />
-            <span className="hidden sm:inline font-medium">{step === 2 ? 'Back to review' : 'Back'}</span>
-          </button>
+      <AnimatePresence>
+        {isAddressModalOpen && (
+          <AddressSelectModal
+            isOpen={isAddressModalOpen}
+            onClose={() => {
+              setIsAddressModalOpen(false);
+              setEditingAddress(null);
+            }}
+            addresses={addresses}
+            selectedAddressId={selectedAddress?.id || selectedAddressId}
+            onSelectAddress={handleSelectAddress}
+            onSaveAddress={handleSaveAddress}
+            onDeleteAddress={handleDeleteAddress}
+            initialMode={addressModalMode}
+            initialEditAddress={editingAddress}
+          />
+        )}
+      </AnimatePresence>
 
-          <div className="flex items-center gap-3 sm:gap-6">
-            {[1, 2].map((s) => (
-              <div key={s} className="flex items-center">
-                <span
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-300 ${
-                    step >= s ? 'bg-black text-white shadow-md shadow-gray-300' : 'bg-gray-100 text-gray-400'
-                  }`}
-                >
-                  {step > s ? <CheckCircle2 size={16} /> : s}
-                </span>
-                <span
-                  className={`hidden sm:inline ml-2 text-sm font-bold uppercase tracking-wider transition-colors ${
-                    step >= s ? 'text-black' : 'text-gray-400'
-                  }`}
-                >
-                  {s === 1 ? 'Review' : 'Payment'}
-                </span>
-                {s === 1 && (
-                  <span className={`hidden sm:block mx-4 w-10 h-0.5 rounded-full ${step > 1 ? 'bg-black' : 'bg-gray-200'}`} />
-                )}
-              </div>
-            ))}
+      {/* ── Top Header Bar (Ultra Clean & Premium) ──────────────────── */}
+      <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-50 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.03)]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+          {/* Back button */}
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => (step > 1 ? setStep(step - 1) : window.history.back())}
+              className="flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-slate-900 px-3.5 py-2 rounded-xl hover:bg-slate-100/80 transition-all group"
+            >
+              <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
+              <span className="hidden sm:inline">{step > 1 ? 'Back to Order' : 'Back to Store'}</span>
+            </button>
           </div>
 
-          <div className="flex items-center text-green-600 font-bold text-sm bg-green-50 px-3 py-1.5 rounded-full">
-            <ShieldCheck size={16} className="mr-1.5" />
-            <span className="hidden sm:inline">Secure Checkout</span>
+          {/* Stepper */}
+          <div className="flex items-center gap-3 sm:gap-6">
+            {/* Step 1: Address & Order */}
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all duration-300 ${
+                  step >= 1
+                    ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/25 ring-4 ring-orange-500/10'
+                    : 'bg-slate-100 text-slate-400'
+                }`}
+              >
+                {step > 1 ? <Check size={14} strokeWidth={3} /> : '1'}
+              </span>
+              <div className="hidden sm:block text-left">
+                <p className={`text-xs font-black tracking-wider uppercase ${step >= 1 ? 'text-slate-900' : 'text-slate-400'}`}>
+                  Address & Order
+                </p>
+                <p className="text-[10px] text-slate-400 font-semibold">Review details</p>
+              </div>
+            </div>
+
+            {/* Stepper Progress Line */}
+            <div className="w-10 sm:w-16 h-1 rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className={`h-full bg-gradient-to-r from-orange-500 to-orange-600 transition-all duration-500 ${
+                  step > 1 ? 'w-full' : 'w-0'
+                }`}
+              />
+            </div>
+
+            {/* Step 2: Payment */}
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all duration-300 ${
+                  step >= 2
+                    ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/25 ring-4 ring-orange-500/10'
+                    : 'bg-slate-100 text-slate-400 border border-slate-200'
+                }`}
+              >
+                2
+              </span>
+              <div className="hidden sm:block text-left">
+                <p className={`text-xs font-black tracking-wider uppercase ${step >= 2 ? 'text-slate-900' : 'text-slate-400'}`}>
+                  Payment
+                </p>
+                <p className="text-[10px] text-slate-400 font-semibold">Secure checkout</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Secure Checkout Pill */}
+          <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 bg-emerald-50/90 border border-emerald-200/60 px-3.5 py-1.5 rounded-full shadow-xs">
+            <Lock size={13} className="text-emerald-600" />
+            <span className="hidden md:inline">100% Safe & Secure</span>
+            <span className="md:hidden">Secure</span>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8 sm:py-12">
+      {/* ── Main Content Grid ──────────────────────────────────────── */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         <motion.div
           variants={containerVariants}
           initial="hidden"
           animate="visible"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10"
+          className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 items-start"
         >
-          {/* ── LEFT COLUMN (~66%) ───────────────────────────────── */}
-          <div className="lg:col-span-8 space-y-6">
+          {/* Left Column (Main Form & Review) */}
+          <div className="space-y-5">
             <AnimatePresence mode="wait">
               {step === 1 ? (
                 <motion.div
@@ -471,144 +623,207 @@ export default function CheckoutContent() {
                   exit={{ opacity: 0, x: 16 }}
                   className="space-y-6"
                 >
-                  {/* 1. Product Details Card */}
-                  <section className="bg-white rounded-2xl shadow-sm border overflow-hidden">
-                    <div className="px-5 sm:px-7 py-4 border-b border-gray-100 flex items-center justify-between">
-                      <h2 className="text-base sm:text-lg font-black text-gray-900">Product Details</h2>
-                      <span className="text-[11px] font-bold text-gray-400 bg-gray-50 px-2.5 py-1 rounded-md">
-                        {checkoutItems.length} Item{checkoutItems.length !== 1 ? 's' : ''}
-                      </span>
-                    </div>
+                  {/* 1. Deliver to Card (Compact Flipkart Style) */}
+                  <section className="bg-white rounded-xl border border-slate-200/90 shadow-sm p-4 sm:p-5 transition-all">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                            Deliver to:
+                          </span>
+                        </div>
 
-                    {/* Delivery date banner */}
-                    <div className="mx-5 sm:mx-7 mt-5 flex items-center gap-2.5 rounded-xl bg-green-50 border border-green-100 px-4 py-3">
-                      <Truck size={18} className="text-green-600 shrink-0" />
-                      <p className="text-sm font-bold text-green-700">
-                        Delivery by <span className="font-black">{deliveryDate}</span>
-                      </p>
-                      <span className="ml-auto text-[10px] font-black uppercase tracking-wider text-green-600 bg-white border border-green-200 px-2 py-1 rounded-full shrink-0">
-                        Standard
-                      </span>
-                    </div>
-
-                    <div className="p-5 sm:p-7 space-y-5">
-                      {checkoutItems.map((item, idx) => (
-                        <motion.div
-                          key={`${item.productId}-${idx}`}
-                          variants={itemVariants}
-                          className="flex gap-4 group"
-                        >
-                          <div className="relative w-20 h-24 sm:w-24 sm:h-28 bg-gray-50 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100">
-                            {item.image ? (
-                              <Image
-                                src={item.image}
-                                alt={item.title}
-                                fill
-                                className="object-cover group-hover:scale-110 transition-transform duration-500"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center bg-gray-100 text-[10px] text-gray-400">
-                                No Image
-                              </div>
-                            )}
+                        {loadingAddresses ? (
+                          <div className="py-2 flex items-center gap-2 text-slate-400 text-xs">
+                            <Loader2 size={14} className="animate-spin text-orange-600" />
+                            <span>Loading address...</span>
                           </div>
-                          <div className="flex-grow min-w-0">
-                            <h3 className="font-bold text-sm line-clamp-2 text-gray-900">{item.title}</h3>
-                            <p className="text-gray-500 text-xs mt-1.5">
-                              Size: {item.selectedSize} | Color: {item.selectedColor} | Qty: {item.quantity}
-                            </p>
-                            <div className="flex items-baseline gap-2 mt-2.5">
-                              <span className="font-black text-gray-900">₹{item.price * item.quantity}</span>
-                              <span className="text-xs text-gray-400 line-through">
-                                ₹{Math.round(item.price * 1.25) * item.quantity}
-                              </span>
-                            </div>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </div>
-                  </section>
-
-                  {/* 2. Delivery Address Card */}
-                  <section className="bg-white rounded-2xl shadow-sm border overflow-hidden">
-                    <div className="px-5 sm:px-7 py-4 border-b border-gray-100 flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <MapPin size={18} className="text-orange-600" />
-                        <h2 className="text-base sm:text-lg font-black text-gray-900">Delivery Address</h2>
-                      </div>
-                      {showAddressForm && isAddressComplete && (
-                        <button
-                          onClick={handleDoneAddress}
-                          className="text-xs font-black uppercase tracking-widest text-orange-600 hover:text-orange-700 transition-colors"
-                        >
-                          Done
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="p-5 sm:p-7">
-                      {showAddressForm ? (
-                        <AddressForm
-                          ref={addressFormRef}
-                          initialValues={prefill}
-                          onChange={setAddressValues}
-                          showSubmit={false}
-                          showHeader={false}
-                          showSaveCheckbox
-                          showIsDefaultCheckbox
-                        />
-                      ) : (
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0">
+                        ) : selectedAddress ? (
+                          <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="font-black text-gray-900 text-base">{addressValues.fullName}</h3>
-                              <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-gray-900 text-white">
-                                {addressValues.addressType === 'home' ? 'Home' : 'Work / Office'}
+                              <span className="font-bold text-slate-900 text-sm tracking-wide uppercase">
+                                {selectedAddress.fullName}
                               </span>
-                              {addressValues.isDefault && (
-                                <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
-                                  Default
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                                {selectedAddress.addressType === 'work' || selectedAddress.addressType === 'office'
+                                  ? 'WORK'
+                                  : 'HOME'}
+                              </span>
+                              {selectedAddress.isDefault && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  DEFAULT
                                 </span>
                               )}
                             </div>
-                            <p className="text-sm font-semibold text-gray-500 mt-1.5">
-                              {addressValues.phone}
-                              {addressValues.altPhone && (
-                                <span className="font-medium text-gray-400"> · Alt: {addressValues.altPhone}</span>
-                              )}
-                            </p>
-                            <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                            <p className="text-xs text-slate-600 leading-relaxed">
                               {[
-                                addressValues.addressLine,
-                                addressValues.locality,
-                                addressValues.landmark && `Near ${addressValues.landmark}`,
+                                selectedAddress.houseNo || selectedAddress.addressLine,
+                                selectedAddress.roadArea || selectedAddress.locality,
+                                selectedAddress.landmark && `Near ${selectedAddress.landmark}`,
+                                selectedAddress.city,
+                                selectedAddress.state
+                                  ? `${selectedAddress.state} ${selectedAddress.pincode}`
+                                  : selectedAddress.pincode,
                               ]
                                 .filter(Boolean)
                                 .join(', ')}
                             </p>
-                            <p className="text-sm text-gray-600">
-                              {addressValues.city}, {addressValues.state} — {addressValues.pincode}
+                            <p className="text-xs font-semibold text-slate-800">
+                              {selectedAddress.phone}
+                              {selectedAddress.altPhone && (
+                                <span className="text-slate-400 font-normal ml-2">
+                                  · Alt: {selectedAddress.altPhone}
+                                </span>
+                              )}
                             </p>
                           </div>
+                        ) : (
+                          <div className="py-1">
+                            <p className="text-xs text-slate-600 font-medium">
+                              No delivery address found. Please add an address to continue.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Change / Add Button */}
+                      <div className="shrink-0">
+                        {selectedAddress ? (
                           <button
-                            onClick={() => setEditingAddress(true)}
-                            className="shrink-0 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-orange-600 hover:text-orange-700 border border-orange-200 hover:border-orange-400 rounded-xl px-3.5 py-2 transition-all bg-orange-50/60 hover:bg-orange-50"
+                            type="button"
+                            onClick={() => {
+                              setAddressModalMode('select');
+                              setEditingAddress(null);
+                              setIsAddressModalOpen(true);
+                            }}
+                            className="text-xs font-bold text-blue-600 hover:text-blue-700 bg-white hover:bg-blue-50 border border-blue-600 px-4 py-1.5 rounded-lg transition-all shadow-xs"
                           >
-                            <Pencil size={13} />
                             Change
                           </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddressModalMode('add');
+                              setEditingAddress(null);
+                              setIsAddressModalOpen(true);
+                            }}
+                            className="text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 px-3.5 py-1.5 rounded-lg transition-all shadow-sm flex items-center gap-1.5"
+                          >
+                            <Plus size={14} />
+                            Add Address
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* 2. Order Summary Card — SECOND */}
+                  <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.04)] overflow-hidden transition-all hover:shadow-[0_6px_28px_-4px_rgba(0,0,0,0.06)]">
+                    {/* Card Header */}
+                    <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50/80 via-white to-white">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                          <ShoppingBag size={17} />
                         </div>
-                      )}
+                        <div>
+                          <h2 className="text-base font-black text-slate-900 tracking-tight">Order Summary</h2>
+                          <p className="text-xs text-slate-400">Review items in your order</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full border border-slate-200/60">
+                        {checkoutItems.length} {checkoutItems.length === 1 ? 'Item' : 'Items'}
+                      </span>
+                    </div>
+
+                    {/* Delivery Date Banner */}
+                    <div className="mx-6 mt-5 flex items-center gap-3 rounded-xl bg-gradient-to-r from-emerald-50/90 to-teal-50/50 border border-emerald-100 px-4.5 py-3">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
+                        <Truck size={17} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs sm:text-sm font-semibold text-emerald-900">
+                          Estimated Delivery by <span className="font-black text-emerald-950 underline decoration-emerald-300 decoration-2 underline-offset-2">{deliveryDate}</span>
+                        </p>
+                        <p className="text-[11px] text-emerald-700 font-medium">Standard shipping · Dispatched in 24 hours</p>
+                      </div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-white shadow-xs border border-emerald-200 px-2.5 py-1 rounded-full shrink-0">
+                        STANDARD
+                      </span>
+                    </div>
+
+                    {/* Product Items List */}
+                    <div className="p-6 space-y-4 divide-y divide-slate-100">
+                      {checkoutItems.map((item, idx) => {
+                        const itemMrp = Math.round(item.price * 1.25);
+                        const itemDiscount = itemMrp - item.price;
+                        const itemDiscountPct = itemMrp > 0 ? Math.round((itemDiscount / itemMrp) * 100) : 0;
+                        return (
+                          <motion.div
+                            key={`${item.productId}-${idx}`}
+                            variants={itemVariants}
+                            className={`flex gap-4 group ${idx > 0 ? 'pt-4' : ''}`}
+                          >
+                            <div className="relative w-20 h-24 sm:w-24 sm:h-28 bg-slate-50 rounded-xl overflow-hidden flex-shrink-0 border border-slate-100 shadow-sm">
+                              {item.image ? (
+                                <Image
+                                  src={item.image}
+                                  alt={item.title}
+                                  fill
+                                  className="object-cover group-hover:scale-105 transition-transform duration-500"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center bg-slate-100 text-[10px] text-slate-400">
+                                  No image
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+                              <div>
+                                <h3 className="font-bold text-slate-900 text-sm sm:text-base line-clamp-1 group-hover:text-orange-600 transition-colors">
+                                  {item.title}
+                                </h3>
+                                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                                  <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md font-semibold">
+                                    Size: <span className="text-slate-900 font-bold">{item.selectedSize}</span>
+                                  </span>
+                                  <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md font-semibold">
+                                    Qty: <span className="text-slate-900 font-bold">{item.quantity}</span>
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-baseline gap-2.5 mt-2">
+                                <span className="text-lg font-black text-slate-900">
+                                  ₹{item.price * item.quantity}
+                                </span>
+                                {itemMrp > item.price && (
+                                  <span className="text-xs text-slate-400 line-through font-medium">
+                                    ₹{itemMrp * item.quantity}
+                                  </span>
+                                )}
+                                {itemDiscountPct > 0 && (
+                                  <span className="text-[11px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                                    {itemDiscountPct}% OFF
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </motion.div>
+                        );
+                      })}
                     </div>
                   </section>
                 </motion.div>
               ) : (
+                /* Step 2: Payment Step */
                 <motion.div
                   key="payment"
                   initial={{ opacity: 0, x: 16 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -16 }}
-                  className="bg-white rounded-2xl shadow-sm border p-6 sm:p-10"
+                  className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.04)] p-6 sm:p-10"
                 >
                   <PaymentMethodSelector
                     selected={paymentMethod}
@@ -620,45 +835,77 @@ export default function CheckoutContent() {
             </AnimatePresence>
           </div>
 
-          {/* ── RIGHT COLUMN (~34%) ──────────────────────────────── */}
-          <div className="lg:col-span-4">
-            <div className="sticky top-28 space-y-5">
-              {/* 1. Price Details Card */}
-              <section className="bg-white rounded-2xl shadow-sm border overflow-hidden">
-                <div className="px-6 py-4 border-b border-gray-100">
-                  <h2 className="text-base sm:text-lg font-black text-gray-900">Price Details</h2>
-                </div>
-                <div className="p-6 space-y-3.5 text-sm">
-                  <div className="flex justify-between text-gray-500">
-                    <span>Product Price</span>
-                    <span className="text-gray-900 font-medium">₹{subtotal}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-500">
-                    <span>Delivery Charges</span>
-                    <span className="text-gray-900 font-medium">₹{shipping}</span>
-                  </div>
-                  <div className="flex justify-between text-gray-500">
-                    <span>Total Discounts</span>
-                    <span className="text-pink-600 font-bold">− ₹{discount}</span>
-                  </div>
-                  <div className="flex justify-between items-end pt-4 border-t border-gray-100">
-                    <div>
-                      <span className="text-gray-500 text-xs block mb-1 font-medium">Order Total</span>
-                      <span className="text-2xl font-black text-gray-900">₹{total}</span>
+          {/* ── Right Column: Price Details & Continue ───────────────── */}
+          <div>
+            <div className="sticky top-24 space-y-4">
+              {/* Price Details Card */}
+              <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.04)] overflow-hidden">
+                <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50/80 via-white to-white">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+                      <Receipt size={16} />
                     </div>
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest text-right">
+                    <h2 className="text-base font-black text-slate-900 tracking-tight">Price Details</h2>
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    {checkoutItems.length} {checkoutItems.length === 1 ? 'Item' : 'Items'}
+                  </span>
+                </div>
+
+                <div className="p-6 space-y-4 text-sm">
+                  <div className="flex justify-between items-center text-slate-600 font-medium">
+                    <span>Total MRP</span>
+                    <span className="text-slate-900 font-bold">₹{subtotal + shipping + discount}</span>
+                  </div>
+
+                  <div className="flex justify-between items-center text-slate-600 font-medium">
+                    <span>Delivery Fee</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="line-through text-xs text-slate-400">₹70</span>
+                      <span className="text-emerald-600 font-black text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                        FREE
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between items-center text-slate-600 font-medium">
+                    <span>Bag Discount</span>
+                    <span className="text-emerald-600 font-bold">− ₹{discount}</span>
+                  </div>
+
+                  {/* Total Pay Divider */}
+                  <div className="pt-4 border-t border-dashed border-slate-200 flex justify-between items-end">
+                    <div>
+                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">
+                        Total Payable
+                      </span>
+                      <span className="text-3xl font-black text-slate-900 tracking-tight">₹{total}</span>
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-400 text-right uppercase tracking-wider leading-tight">
                       Inclusive of<br />all taxes
                     </span>
                   </div>
+
+                  {/* Savings Banner */}
+                  {discount > 0 && (
+                    <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-100/90 rounded-xl p-3.5 flex items-center gap-3">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        <Sparkles size={15} />
+                      </div>
+                      <p className="text-xs font-bold text-emerald-800">
+                        You are saving <span className="font-black text-emerald-950">₹{discount}</span> on this order!
+                      </p>
+                    </div>
+                  )}
                 </div>
               </section>
 
-              {/* 2. Continue Button */}
+              {/* Continue Button */}
               <button
                 type="button"
                 disabled={processing || checkoutItems.length === 0}
                 onClick={handleContinuePayment}
-                className="w-full bg-pink-600 hover:bg-pink-700 disabled:opacity-60 disabled:cursor-not-allowed text-white py-5 rounded-2xl font-black text-base transition-all shadow-xl shadow-pink-900/20 active:scale-[0.98] flex items-center justify-center group"
+                className="w-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 disabled:opacity-60 disabled:cursor-not-allowed text-white py-4.5 rounded-2xl font-black text-base transition-all shadow-xl shadow-orange-500/25 active:scale-[0.98] flex items-center justify-center gap-2 group relative overflow-hidden"
               >
                 {processing ? (
                   <>
@@ -667,8 +914,8 @@ export default function CheckoutContent() {
                   </>
                 ) : step === 1 ? (
                   <>
-                    CONTINUE TO PAYMENT
-                    <ChevronRight size={20} className="ml-2 group-hover:translate-x-1 transition-transform" />
+                    <span>CONTINUE TO PAYMENT</span>
+                    <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
                   </>
                 ) : paymentMethod === 'cod' ? (
                   'PLACE ORDER (COD)'
@@ -677,19 +924,36 @@ export default function CheckoutContent() {
                 )}
               </button>
 
-              {/* 3. Safety / Trust Badge */}
-              <div className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50">
-                  <Lock size={18} className="text-green-600" />
+              {/* Guarantees / Safety Badge */}
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4.5 space-y-3.5 shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <ShieldCheck size={18} />
+                  </div>
+                  <div className="text-xs">
+                    <p className="font-black text-slate-900">100% Safe & Secure Payments</p>
+                    <p className="text-slate-400 font-medium">Encrypted SSL checkout experience</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm font-black text-gray-900 flex items-center gap-1.5">
-                    100% Secure Payments
-                    <ShieldCheck size={14} className="text-green-600" />
-                  </p>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Your details are encrypted &amp; protected. UPI, cards &amp; net banking supported.
-                  </p>
+
+                <div className="flex items-center gap-3 pt-2.5 border-t border-slate-100">
+                  <div className="w-8 h-8 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                    <RotateCcw size={17} />
+                  </div>
+                  <div className="text-xs">
+                    <p className="font-black text-slate-900">7 Days Easy Return & Exchange</p>
+                    <p className="text-slate-400 font-medium">Hassle-free doorstep pickup</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 pt-2.5 border-t border-slate-100">
+                  <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <BadgeCheck size={18} />
+                  </div>
+                  <div className="text-xs">
+                    <p className="font-black text-slate-900">100% Authentic Products</p>
+                    <p className="text-slate-400 font-medium">Direct from authorized makers</p>
+                  </div>
                 </div>
               </div>
             </div>

@@ -22,14 +22,25 @@ import {
   getSavedAddresses,
   setDefaultAddress,
   updateSavedAddress,
+  fetchUserAddresses,
+  saveAddressToBackend,
+  updateAddressInBackend,
+  deleteAddressFromBackend,
+  setDefaultAddressInBackend,
 } from "@/lib/addressBook";
+import { getStoredUser } from "@/lib/auth";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { AddressFormValues, SavedAddress } from "@/types/address";
 
 type ModalState = { mode: "add" } | { mode: "edit"; address: SavedAddress } | null;
 
 function formatAddress(a: SavedAddress): string {
-  const parts = [a.addressLine, a.locality, a.landmark && `Near ${a.landmark}`, `${a.city}, ${a.state} — ${a.pincode}`].filter(Boolean);
+  const parts = [
+    a.houseNo || a.addressLine,
+    a.roadArea || a.locality,
+    a.landmark && `Near ${a.landmark}`,
+    `${a.city}, ${a.state} — ${a.pincode}`,
+  ].filter(Boolean);
   return parts.join(", ");
 }
 
@@ -40,29 +51,66 @@ export default function AddressesPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
-    // Load persisted addresses from localStorage on mount (client only)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional external-storage sync
-    setAddresses(getSavedAddresses());
+    const user = getStoredUser();
+    if (user) {
+      fetchUserAddresses(user.id)
+        .then((list) => setAddresses(list))
+        .catch(() => setAddresses(getSavedAddresses()));
+    } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- external-storage sync
+      setAddresses(getSavedAddresses());
+    }
   }, []);
 
-  const handleSave = (values: AddressFormValues) => {
+  const handleSave = async (values: AddressFormValues) => {
+    const user = getStoredUser();
     if (modal?.mode === "edit") {
-      setAddresses(updateSavedAddress({ ...modal.address, ...values }));
-      showToast("Address updated successfully", "success");
+      if (user) {
+        const updated = await updateAddressInBackend(modal.address.id, values, user.id);
+        if (updated) {
+          setAddresses((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+          showToast("Address updated successfully", "success");
+        } else {
+          setAddresses(updateSavedAddress({ ...modal.address, ...values }));
+          showToast("Address updated", "success");
+        }
+      } else {
+        setAddresses(updateSavedAddress({ ...modal.address, ...values }));
+        showToast("Address updated successfully", "success");
+      }
     } else {
-      setAddresses(addSavedAddress(values));
-      showToast("Address saved successfully", "success");
+      if (user) {
+        const saved = await saveAddressToBackend(user.id, values);
+        if (saved) {
+          setAddresses((prev) => [saved, ...prev]);
+          showToast("Address saved successfully", "success");
+        } else {
+          setAddresses(addSavedAddress(values));
+          showToast("Address saved", "success");
+        }
+      } else {
+        setAddresses(addSavedAddress(values));
+        showToast("Address saved successfully", "success");
+      }
     }
     setModal(null);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
+    const user = getStoredUser();
+    if (user) {
+      await deleteAddressFromBackend(id);
+    }
     setAddresses(deleteSavedAddress(id));
     setConfirmDeleteId(null);
     showToast("Address deleted", "info");
   };
 
-  const handleSetDefault = (id: string) => {
+  const handleSetDefault = async (id: string) => {
+    const user = getStoredUser();
+    if (user) {
+      await setDefaultAddressInBackend(id, user.id);
+    }
     setAddresses(setDefaultAddress(id));
     showToast("Default address updated", "success");
   };
@@ -241,7 +289,7 @@ export default function AddressesPage() {
               exit={{ opacity: 0, y: 60, scale: 0.98 }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] overflow-y-auto custom-scrollbar"
+              className="w-full sm:max-w-4xl lg:max-w-5xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[94vh] overflow-y-auto custom-scrollbar"
             >
               <div className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-gray-100 px-6 sm:px-8 py-4 flex items-center justify-between">
                 <h2 className="text-lg font-black text-gray-900">

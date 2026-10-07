@@ -6,6 +6,10 @@ export interface Product {
   description?: string;
   categoryId?: number | null;
   price: number | null; // Min price for variable products, or single price
+  sellingPrice?: number | null;
+  mrp?: number | null;
+  costPrice?: number | null;
+  pricingMode?: string | null;
   stock: number; // Total stock for variable products, or single stock
   image: string | null;
   rating: number;
@@ -15,6 +19,71 @@ export interface Product {
   originalPrice?: number | null;
   variants?: ProductVariant[];
   createdAt?: string;
+
+  slug?: string | null;
+  brand?: string | null;
+  status?: string | null;
+  videoUrl?: string | null;
+
+  inventory?: {
+    sku?: string | null;
+    manageStock?: boolean;
+    stockQuantity?: number;
+    lowStockThreshold?: number;
+    stockStatus?: string;
+  };
+  sku?: string | null;
+
+  descriptionDetails?: {
+    shortDescription?: string | null;
+    highlights?: string[];
+    fullDescription?: string | null;
+    washCare?: string[];
+    packageContents?: string[];
+    specifications?: { key: string; value: string }[];
+  };
+
+  policies?: {
+    returnPolicy?: string | null;
+    warrantyPeriod?: string | null;
+    serviceBadges?: string[];
+  };
+
+  shipping?: {
+    weight?: number | null;
+    length?: number | null;
+    width?: number | null;
+    height?: number | null;
+    shippingClass?: string | null;
+    packageType?: string | null;
+    fragile?: boolean;
+  };
+
+  tax?: {
+    taxClass?: string | null;
+    gstRate?: number | null;
+    hsnCode?: string | null;
+    taxIncludedInPrice?: boolean;
+  };
+
+  seo?: {
+    metaTitle?: string | null;
+    metaDescription?: string | null;
+    canonicalUrl?: string | null;
+    keywords?: string[];
+  };
+
+  filters?: {
+    fabric?: string | null;
+    pattern?: string | null;
+    sleeve?: string | null;
+    neck?: string | null;
+    fit?: string | null;
+    occasion?: string | null;
+    season?: string | null;
+    colorFamily?: string | null;
+  };
+  tags?: string[];
 }
 
 export type ProductVariableOption = {

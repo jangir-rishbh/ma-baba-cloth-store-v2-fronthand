@@ -30,6 +30,7 @@ async function parseJson<T>(res: Response): Promise<T> {
 
 export type CreateOrderPayload = {
   userId: number;
+  addressId?: number;
   products: OrderProduct[];
   address: OrderAddress;
   paymentMethod: "cod" | "razorpay";

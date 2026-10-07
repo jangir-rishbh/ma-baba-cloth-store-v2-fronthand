@@ -143,9 +143,12 @@ const ProductCard = ({ product }: ProductCardProps) => {
 
         <div className="mt-auto flex items-center gap-2">
           <span className="text-base font-black text-gray-900">₹{cardPrice}</span>
-          {product.originalPrice && product.originalPrice > cardPrice && (
-            <span className="text-xs text-gray-400 line-through">₹{product.originalPrice}</span>
-          )}
+          {(product.originalPrice ?? product.mrp) != null &&
+            (product.originalPrice ?? product.mrp)! > cardPrice && (
+              <span className="text-xs text-gray-400 line-through">
+                ₹{product.originalPrice ?? product.mrp}
+              </span>
+            )}
         </div>
 
         {product.stock > 0 ? (
