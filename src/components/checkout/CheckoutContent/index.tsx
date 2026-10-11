@@ -67,6 +67,7 @@ type CheckoutLineItem = {
   title: string;
   image: string;
   price: number;
+  mrp?: number | null;
   quantity: number;
   selectedSize: string;
   selectedColor: string;
@@ -196,6 +197,11 @@ export default function CheckoutContent() {
         title: p?.name || (data?.name as string) || 'Product',
         image: p?.image || (data?.image as string) || '',
         price: Number(p?.price ?? data?.price ?? 0),
+        mrp:
+          p?.mrp ??
+          (data?.mrp as number | undefined) ??
+          (data?.originalPrice as number | undefined) ??
+          null,
         quantity: item.quantity ?? 1,
         selectedSize: (data?.selectedSize as string) || 'N/A',
         selectedColor: (data?.selectedColor as string) || 'Default',
@@ -763,12 +769,7 @@ export default function CheckoutContent() {
                     {/* Product Items List */}
                     <div className="p-6 space-y-4 divide-y divide-slate-100">
                       {checkoutItems.map((item, idx) => {
-                        const data = item.product_data as Record<string, unknown> | null | undefined;
-                        const product = item.product;
-                        const itemMrp =
-                          (product?.mrp ?? data?.mrp ?? data?.originalPrice ?? null) != null
-                            ? Number(product?.mrp ?? data?.mrp ?? data?.originalPrice ?? 0)
-                            : Math.round(item.price * 1.30);
+                        const itemMrp = item.mrp ?? Math.round(item.price * 1.30);
                         const itemDiscount = itemMrp - item.price;
                         const itemDiscountPct = itemMrp > 0 ? Math.round((itemDiscount / itemMrp) * 100) : 0;
                         return (
@@ -873,12 +874,7 @@ export default function CheckoutContent() {
                       {(() => {
                         let totalMrp = 0;
                         for (const item of checkoutItems) {
-                          const data = item.product_data as Record<string, unknown> | null | undefined;
-                          const product = item.product;
-                          const mrp =
-                            (product?.mrp ?? data?.mrp ?? data?.originalPrice ?? null) != null
-                              ? Number(product?.mrp ?? data?.mrp ?? data?.originalPrice ?? 0)
-                              : Math.round(item.price * 1.30);
+                          const mrp = item.mrp ?? Math.round(item.price * 1.30);
                           totalMrp += mrp * item.quantity;
                         }
                         return (
@@ -893,12 +889,7 @@ export default function CheckoutContent() {
                       {(() => {
                         let discountOnMrp = 0;
                         for (const item of checkoutItems) {
-                          const data = item.product_data as Record<string, unknown> | null | undefined;
-                          const product = item.product;
-                          const mrp =
-                            (product?.mrp ?? data?.mrp ?? data?.originalPrice ?? null) != null
-                              ? Number(product?.mrp ?? data?.mrp ?? data?.originalPrice ?? 0)
-                              : Math.round(item.price * 1.30);
+                          const mrp = item.mrp ?? Math.round(item.price * 1.30);
                           discountOnMrp += (mrp - item.price) * item.quantity;
                         }
                         return discountOnMrp > 0 ? (
