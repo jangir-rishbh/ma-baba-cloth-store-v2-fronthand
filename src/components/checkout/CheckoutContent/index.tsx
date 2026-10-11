@@ -204,10 +204,18 @@ export default function CheckoutContent() {
     });
   }, [directOrder, cartItems]);
 
+  // Selling price is the cart item price (already discounted from MRP at product level).
   const subtotal = checkoutItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const shipping = 40;
-  const discount = subtotal > 0 ? 150 : 0;
-  const total = Math.max(0, subtotal + shipping - discount);
+
+  // Delivery fee. If delivery is free, this must contribute ₹0 to the final payable amount.
+  const shipping = 0; // free delivery for now
+
+  // Coupon / order-level discount. Only subtract if a real coupon has been applied.
+  // No hardcoded "Bag Discount" — that was double-counting the MRP discount.
+  const couponDiscount = 0;
+
+  // Final payable = selling price (subtotal) - coupon discount + delivery fee
+  const total = Math.max(0, subtotal - couponDiscount + shipping);
 
   const addressPayload = useCallback((): OrderAddress => {
     const user = getStoredUser();
@@ -755,7 +763,12 @@ export default function CheckoutContent() {
                     {/* Product Items List */}
                     <div className="p-6 space-y-4 divide-y divide-slate-100">
                       {checkoutItems.map((item, idx) => {
-                        const itemMrp = Math.round(item.price * 1.25);
+                        const data = item.product_data as Record<string, unknown> | null | undefined;
+                        const product = item.product;
+                        const itemMrp =
+                          (product?.mrp ?? data?.mrp ?? data?.originalPrice ?? null) != null
+                            ? Number(product?.mrp ?? data?.mrp ?? data?.originalPrice ?? 0)
+                            : Math.round(item.price * 1.30);
                         const itemDiscount = itemMrp - item.price;
                         const itemDiscountPct = itemMrp > 0 ? Math.round((itemDiscount / itemMrp) * 100) : 0;
                         return (
@@ -853,25 +866,79 @@ export default function CheckoutContent() {
                 </div>
 
                 <div className="p-6 space-y-4 text-sm">
-                  <div className="flex justify-between items-center text-slate-600 font-medium">
-                    <span>Total MRP</span>
-                    <span className="text-slate-900 font-bold">₹{subtotal + shipping + discount}</span>
-                  </div>
+                  {/* ── Price Details (Flipkart-style logic, Ma Baba styling) ── */}
+                  {checkoutItems.length > 0 && (
+                    <>
+                      {/* 1. Total MRP (sum of each item's MRP × qty) */}
+                      {(() => {
+                        let totalMrp = 0;
+                        for (const item of checkoutItems) {
+                          const data = item.product_data as Record<string, unknown> | null | undefined;
+                          const product = item.product;
+                          const mrp =
+                            (product?.mrp ?? data?.mrp ?? data?.originalPrice ?? null) != null
+                              ? Number(product?.mrp ?? data?.mrp ?? data?.originalPrice ?? 0)
+                              : Math.round(item.price * 1.30);
+                          totalMrp += mrp * item.quantity;
+                        }
+                        return (
+                          <div className="flex justify-between items-center text-slate-600 font-medium">
+                            <span>Total MRP</span>
+                            <span className="text-slate-900 font-bold">₹{totalMrp}</span>
+                          </div>
+                        );
+                      })()}
 
-                  <div className="flex justify-between items-center text-slate-600 font-medium">
-                    <span>Delivery Fee</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="line-through text-xs text-slate-400">₹70</span>
-                      <span className="text-emerald-600 font-black text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                        FREE
-                      </span>
-                    </div>
-                  </div>
+                      {/* 2. Discount on MRP (MRP - Selling Price) */}
+                      {(() => {
+                        let discountOnMrp = 0;
+                        for (const item of checkoutItems) {
+                          const data = item.product_data as Record<string, unknown> | null | undefined;
+                          const product = item.product;
+                          const mrp =
+                            (product?.mrp ?? data?.mrp ?? data?.originalPrice ?? null) != null
+                              ? Number(product?.mrp ?? data?.mrp ?? data?.originalPrice ?? 0)
+                              : Math.round(item.price * 1.30);
+                          discountOnMrp += (mrp - item.price) * item.quantity;
+                        }
+                        return discountOnMrp > 0 ? (
+                          <div className="flex justify-between items-center text-slate-600 font-medium">
+                            <span>Discount on MRP</span>
+                            <span className="text-emerald-600 font-bold">− ₹{discountOnMrp}</span>
+                          </div>
+                        ) : null;
+                      })()}
 
-                  <div className="flex justify-between items-center text-slate-600 font-medium">
-                    <span>Bag Discount</span>
-                    <span className="text-emerald-600 font-bold">− ₹{discount}</span>
-                  </div>
+                      {/* 3. Selling Price (subtotal after MRP discount) */}
+                      <div className="flex justify-between items-center text-slate-600 font-medium">
+                        <span>Selling Price</span>
+                        <span className="text-slate-900 font-bold">₹{subtotal}</span>
+                      </div>
+
+                      {/* 4. Coupon Discount (only if a real coupon/order discount is applied) */}
+                      {couponDiscount > 0 && (
+                        <div className="flex justify-between items-center text-slate-600 font-medium">
+                          <span>Coupon Discount</span>
+                          <span className="text-emerald-600 font-bold">− ₹{couponDiscount}</span>
+                        </div>
+                      )}
+
+                      {/* 5. Delivery Fee */}
+                      <div className="flex justify-between items-center text-slate-600 font-medium">
+                        <span>Delivery Fee</span>
+                        {shipping === 0 ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="line-through text-xs text-slate-400">₹70</span>
+                            <span className="text-emerald-600 font-black text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                              FREE
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-slate-900 font-bold">₹{shipping}</span>
+                        )}
+                      </div>
+                    </>
+                  )}
 
                   {/* Total Pay Divider */}
                   <div className="pt-4 border-t border-dashed border-slate-200 flex justify-between items-end">
@@ -886,14 +953,14 @@ export default function CheckoutContent() {
                     </span>
                   </div>
 
-                  {/* Savings Banner */}
-                  {discount > 0 && (
+                  {/* Savings Banner — only show when a real coupon discount is applied */}
+                  {couponDiscount > 0 && (
                     <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-100/90 rounded-xl p-3.5 flex items-center gap-3">
                       <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                         <Sparkles size={15} />
                       </div>
                       <p className="text-xs font-bold text-emerald-800">
-                        You are saving <span className="font-black text-emerald-950">₹{discount}</span> on this order!
+                        You are saving <span className="font-black text-emerald-950">₹{couponDiscount}</span> with coupon!
                       </p>
                     </div>
                   )}

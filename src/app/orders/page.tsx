@@ -32,7 +32,7 @@ export default function OrdersPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50/80 to-white pb-20">
-      <div className="container mx-auto max-w-3xl px-4 pt-8 sm:pt-12">
+      <div className="container mx-auto max-w-3xl px-4 pt-28 sm:pt-32">
         <div className="mb-8">
           <Link
             href="/"
