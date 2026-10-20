@@ -206,7 +206,9 @@ export async function addToCart(
   userId: number,
   quantity: number = 1,
   variantId: number,
-  product?: Pick<Product, "name" | "price" | "categoryId" | "image" | "rating" | "isNew">
+  product?: Pick<Product, "name" | "price" | "categoryId" | "image" | "rating" | "isNew"> & {
+    mrp?: number | null;
+  }
 ) {
   return request<CartItem>("/cart", {
     method: "POST",

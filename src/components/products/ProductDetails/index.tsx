@@ -99,10 +99,16 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
       return;
     }
 
+    const currentMrp =
+      activeVariant?.mrp && activeVariant.mrp > 0
+        ? activeVariant.mrp
+        : (product.mrp ?? product.originalPrice ?? null);
+
     try {
       const res = await addToCart(user.id, quantity, activeVariant!.id, {
         name: product.name,
         price: currentPrice,
+        mrp: currentMrp,
         image: currentImage,
         rating: Number(product.rating),
         categoryId: product.categoryId,
@@ -145,7 +151,12 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
       return;
     }
 
-    const query = new URLSearchParams({
+    const currentMrp =
+      activeVariant?.mrp && activeVariant.mrp > 0
+        ? activeVariant.mrp
+        : (product.mrp ?? product.originalPrice ?? null);
+
+    const queryParams: Record<string, string> = {
       id: product.id.toString(),
       name: product.name,
       price: (currentPrice ?? 0).toString(),
@@ -154,8 +165,12 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
       variantId: activeVariant?.id?.toString() || '',
       size: selectedSize,
       color: selectedColor,
-    }).toString();
+    };
+    if (currentMrp != null && currentMrp > 0) {
+      queryParams.mrp = currentMrp.toString();
+    }
 
+    const query = new URLSearchParams(queryParams).toString();
     router.push(`/checkout?${query}`);
   };
 

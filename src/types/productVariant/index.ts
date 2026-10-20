@@ -7,6 +7,7 @@ export type ProductVariant = {
   id: number;
   productId: number;
   price: number;
+  mrp?: number | null;
   stock: number;
   image: string | null;
   images: string[];

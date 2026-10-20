@@ -170,19 +170,46 @@ export default function CheckoutContent() {
     const productId = searchParams.get('id');
     if (productId) {
       const img = searchParams.get('image');
+      const mrpParam = searchParams.get('mrp');
+      const parsedMrp = mrpParam && !isNaN(parseFloat(mrpParam)) ? parseFloat(mrpParam) : null;
+      const parsedPrice = parseFloat(searchParams.get('price') || '0');
+
       // eslint-disable-next-line react-hooks/set-state-in-effect -- direct buy parse on mount
       setDirectOrder([
         {
           productId: parseInt(productId, 10),
           variantId: searchParams.get('variantId') ? parseInt(searchParams.get('variantId')!, 10) : undefined,
           title: searchParams.get('name') || 'Product',
-          price: parseFloat(searchParams.get('price') || '0'),
+          price: parsedPrice,
+          mrp: parsedMrp,
           image: img && img !== 'null' ? img : '',
           quantity: parseInt(searchParams.get('quantity') || '1', 10),
           selectedSize: searchParams.get('size') || 'N/A',
           selectedColor: searchParams.get('color') || 'Default',
         },
       ]);
+
+      // If mrp wasn't provided in searchParams, fetch product details to get admin's MRP
+      if (!parsedMrp) {
+        fetch(`/api/backend/products/${productId}`)
+          .then((res) => res.json())
+          .then((res) => {
+            if (res.success && res.data) {
+              const adminMrp = res.data.mrp != null ? Number(res.data.mrp) : null;
+              if (adminMrp) {
+                setDirectOrder((prev) =>
+                  prev
+                    ? prev.map((item) => ({
+                        ...item,
+                        mrp: adminMrp,
+                      }))
+                    : prev
+                );
+              }
+            }
+          })
+          .catch((err) => console.error('Failed to fetch product MRP for checkout:', err));
+      }
     }
   }, [searchParams]);
 
@@ -190,18 +217,32 @@ export default function CheckoutContent() {
     if (directOrder) return directOrder;
     return cartItems.map((item) => {
       const p = item.product;
+      const v = item.variant;
       const data = item.product_data as Record<string, unknown> | null | undefined;
+      const rawP = p as unknown as Record<string, unknown> | undefined;
+      const price = Number(
+        v?.price ??
+        rawP?.selling_price ??
+        rawP?.sellingPrice ??
+        p?.price ??
+        data?.price ??
+        0
+      );
+      const mrp =
+        (v?.mrp != null && Number(v.mrp) > 0 ? Number(v.mrp) : null) ??
+        (p?.mrp != null && Number(p.mrp) > 0 ? Number(p.mrp) : null) ??
+        (rawP?.original_price != null ? Number(rawP.original_price) : null) ??
+        (data?.mrp != null && Number(data.mrp) > 0 ? Number(data.mrp) : null) ??
+        (data?.originalPrice != null && Number(data.originalPrice) > 0 ? Number(data.originalPrice) : null) ??
+        null;
+
       return {
         productId: item.product_id,
         variantId: item.variant_id || (data?.variantId as number),
         title: p?.name || (data?.name as string) || 'Product',
-        image: p?.image || (data?.image as string) || '',
-        price: Number(p?.price ?? data?.price ?? 0),
-        mrp:
-          p?.mrp ??
-          (data?.mrp as number | undefined) ??
-          (data?.originalPrice as number | undefined) ??
-          null,
+        image: v?.image || p?.image || (data?.image as string) || '',
+        price,
+        mrp,
         quantity: item.quantity ?? 1,
         selectedSize: (data?.selectedSize as string) || 'N/A',
         selectedColor: (data?.selectedColor as string) || 'Default',
@@ -212,6 +253,15 @@ export default function CheckoutContent() {
 
   // Selling price is the cart item price (already discounted from MRP at product level).
   const subtotal = checkoutItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
+
+  // Total MRP (sum of admin's MRP for each item × quantity)
+  const totalMrp = checkoutItems.reduce((acc, item) => {
+    const itemMrp = item.mrp && item.mrp > item.price ? item.mrp : item.price;
+    return acc + itemMrp * item.quantity;
+  }, 0);
+
+  // Discount on MRP = Total MRP - Subtotal (Selling Price)
+  const discountOnMrp = Math.max(0, totalMrp - subtotal);
 
   // Delivery fee. If delivery is free, this must contribute ₹0 to the final payable amount.
   const shipping = 0; // free delivery for now
@@ -769,9 +819,9 @@ export default function CheckoutContent() {
                     {/* Product Items List */}
                     <div className="p-6 space-y-4 divide-y divide-slate-100">
                       {checkoutItems.map((item, idx) => {
-                        const itemMrp = item.mrp ?? Math.round(item.price * 1.30);
+                        const itemMrp = item.mrp && item.mrp > item.price ? item.mrp : item.price;
                         const itemDiscount = itemMrp - item.price;
-                        const itemDiscountPct = itemMrp > 0 ? Math.round((itemDiscount / itemMrp) * 100) : 0;
+                        const itemDiscountPct = itemMrp > 0 && itemDiscount > 0 ? Math.round((itemDiscount / itemMrp) * 100) : 0;
                         return (
                           <motion.div
                             key={`${item.productId}-${idx}`}
@@ -812,7 +862,7 @@ export default function CheckoutContent() {
                                 <span className="text-lg font-black text-slate-900">
                                   ₹{item.price * item.quantity}
                                 </span>
-                                {itemMrp > item.price && (
+                                {itemDiscount > 0 && (
                                   <span className="text-xs text-slate-400 line-through font-medium">
                                     ₹{itemMrp * item.quantity}
                                   </span>
@@ -870,35 +920,19 @@ export default function CheckoutContent() {
                   {/* ── Price Details (Flipkart-style logic, Ma Baba styling) ── */}
                   {checkoutItems.length > 0 && (
                     <>
-                      {/* 1. Total MRP (sum of each item's MRP × qty) */}
-                      {(() => {
-                        let totalMrp = 0;
-                        for (const item of checkoutItems) {
-                          const mrp = item.mrp ?? Math.round(item.price * 1.30);
-                          totalMrp += mrp * item.quantity;
-                        }
-                        return (
-                          <div className="flex justify-between items-center text-slate-600 font-medium">
-                            <span>Total MRP</span>
-                            <span className="text-slate-900 font-bold">₹{totalMrp}</span>
-                          </div>
-                        );
-                      })()}
+                      {/* 1. Total MRP (sum of each item's admin MRP × qty) */}
+                      <div className="flex justify-between items-center text-slate-600 font-medium">
+                        <span>Total MRP</span>
+                        <span className="text-slate-900 font-bold">₹{totalMrp}</span>
+                      </div>
 
-                      {/* 2. Discount on MRP (MRP - Selling Price) */}
-                      {(() => {
-                        let discountOnMrp = 0;
-                        for (const item of checkoutItems) {
-                          const mrp = item.mrp ?? Math.round(item.price * 1.30);
-                          discountOnMrp += (mrp - item.price) * item.quantity;
-                        }
-                        return discountOnMrp > 0 ? (
-                          <div className="flex justify-between items-center text-slate-600 font-medium">
-                            <span>Discount on MRP</span>
-                            <span className="text-emerald-600 font-bold">− ₹{discountOnMrp}</span>
-                          </div>
-                        ) : null;
-                      })()}
+                      {/* 2. Discount on MRP (Total MRP - Selling Price) */}
+                      {discountOnMrp > 0 && (
+                        <div className="flex justify-between items-center text-slate-600 font-medium">
+                          <span>Discount on MRP</span>
+                          <span className="text-emerald-600 font-bold">− ₹{discountOnMrp}</span>
+                        </div>
+                      )}
 
                       {/* 3. Selling Price (subtotal after MRP discount) */}
                       <div className="flex justify-between items-center text-slate-600 font-medium">
