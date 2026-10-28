@@ -94,6 +94,13 @@ export default function LoginForm() {
         return;
       }
 
+      // Direct login without OTP (e.g. for admin@mababa.store)
+      if (result.data?.session && result.data?.user) {
+        saveAuth(result.data.session, result.data.user);
+        router.push("/");
+        return;
+      }
+
       if (result.data?.emailNotVerified) {
         // Email not verified — need to verify first
         setError("");

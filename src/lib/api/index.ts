@@ -124,7 +124,7 @@ export async function signup(payload: {
 }
 
 export async function login(payload: { email: string; password: string }) {
-  return request<{ otpMethodRequired?: boolean; otpSent?: boolean; emailNotVerified?: boolean; email: string }>("/auth/login", {
+  return request<{ otpMethodRequired?: boolean; otpSent?: boolean; emailNotVerified?: boolean; email?: string; session?: AuthSession; user?: AuthUser }>("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });

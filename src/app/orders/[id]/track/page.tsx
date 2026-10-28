@@ -14,16 +14,12 @@ import {
   Loader2,
   XCircle,
   RotateCcw,
+  ExternalLink,
   type LucideIcon,
 } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
-
-async function fetchOrderDetails(id: string) {
-  const url = `/api/backend/orders/${id}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("Failed to fetch order details");
-  return res.json();
-}
+import { fetchOrderDetails } from "@/lib/orders";
+import type { Order } from "@/types/order";
 
 type TrackingStep = {
   label: string;
@@ -48,6 +44,7 @@ const MAIN_TRACKING_STEPS: TrackingStep[] = [
 const TERMINAL_TRACKING_STEPS: TrackingStep[] = [
   { label: "Cancelled", status: "Cancelled", icon: XCircle },
   { label: "Refunded", status: "Refunded", icon: RotateCcw },
+  { label: "Return Requested", status: "Return Requested", icon: RotateCcw },
 ];
 
 function matchesStep(step: TrackingStep, status: string) {
@@ -74,6 +71,7 @@ function buildTrackingSteps(status: string) {
   const normalized = status.trim().toLowerCase();
   const isCancelled = normalized === "cancelled";
   const isRefunded = normalized === "refunded";
+  const isReturnRequested = normalized === "return requested" || normalized === "return_requested";
   const mainIndex = findMainStepIndex(status);
   const isDelivered = mainIndex === MAIN_TRACKING_STEPS.length - 1;
 
@@ -84,10 +82,13 @@ function buildTrackingSteps(status: string) {
         ? true
         : isCancelled
           ? idx === 0
-          : mainIndex >= 0 && (idx < mainIndex || (idx === mainIndex && isDelivered)),
+          : isReturnRequested
+            ? true
+            : mainIndex >= 0 && (idx < mainIndex || (idx === mainIndex && isDelivered)),
       isCurrent:
         !isCancelled &&
         !isRefunded &&
+        !isReturnRequested &&
         mainIndex >= 0 &&
         idx === mainIndex &&
         !isDelivered,
@@ -102,6 +103,12 @@ function buildTrackingSteps(status: string) {
   } else if (isRefunded) {
     steps.push({
       ...TERMINAL_TRACKING_STEPS[1],
+      isCompleted: true,
+      isCurrent: true,
+    });
+  } else if (isReturnRequested) {
+    steps.push({
+      ...TERMINAL_TRACKING_STEPS[2],
       isCompleted: true,
       isCurrent: true,
     });
@@ -121,19 +128,20 @@ function isSegmentHighlighted(
 
 function getSegmentColor(label: string) {
   if (label === "Cancelled") return "bg-rose-500";
-  if (label === "Refunded") return "bg-violet-500";
+  if (label === "Refunded") return "bg-purple-500";
+  if (label === "Return Requested") return "bg-amber-500";
   return "bg-slate-900";
 }
 
 export default function TrackOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [order, setOrder] = useState<any>(null);
+  const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const { showToast } = useToast();
 
   useEffect(() => {
     fetchOrderDetails(id)
-      .then((res) => setOrder(res.data))
+      .then((data) => setOrder(data))
       .catch((err) => showToast(err.message, "error"))
       .finally(() => setLoading(false));
   }, [id, showToast]);
@@ -151,7 +159,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
   const currentStatus = order.orderStatus || "Pending";
   const displayStatus = getDisplayStatus(currentStatus);
   const trackingSteps = buildTrackingSteps(currentStatus);
-  const isTerminalStatus = ["cancelled", "refunded"].includes(
+  const isTerminalStatus = ["cancelled", "refunded", "return requested", "return_requested"].includes(
     currentStatus.trim().toLowerCase()
   );
 
@@ -177,19 +185,20 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
           Back to My Orders
         </Link>
 
-        <div className="mb-10">
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight text-center">
+        <div className="mb-8 text-center">
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight">
             Track Order
           </h1>
-          <p className="text-slate-500 mt-2 font-medium text-center">
-            Tracking details for Order{" "}
+          <p className="text-slate-500 mt-2 font-medium">
+            Live delivery journey for Order{" "}
             <span className="text-slate-900 font-bold">
-              #{order.id.toString().toUpperCase()}
+              #{String(order.id).toUpperCase()}
             </span>
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-8 text-center">
+        {/* Status Card */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 mb-6 text-center">
           <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">
             Current Status
           </p>
@@ -198,7 +207,7 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
           </h2>
 
           {!isTerminalStatus && displayStatus.toLowerCase() !== "delivered" && (
-            <div className="mt-4 flex items-center justify-center gap-2 text-slate-500">
+            <div className="mt-3 flex items-center justify-center gap-2 text-slate-500">
               <Calendar className="h-4 w-4" />
               <p className="text-sm font-bold">
                 Expected Delivery:{" "}
@@ -210,20 +219,54 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
           )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 sm:p-10 relative overflow-hidden">
+        {/* Courier & AWB Details Banner */}
+        {order.shipment?.trackingNumber && (
+          <div className="bg-gradient-to-r from-orange-50 to-amber-50 rounded-2xl border border-orange-200 p-5 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0">
+                <Truck size={20} />
+              </div>
+              <div>
+                <p className="text-xs font-black text-orange-950 uppercase tracking-wide">
+                  Courier: {order.shipment.carrier || "Standard Dispatch"}
+                </p>
+                <p className="text-xs text-orange-800 font-mono mt-0.5">
+                  AWB Number: <span className="font-bold">{order.shipment.trackingNumber}</span>
+                </p>
+              </div>
+            </div>
+
+            {order.shipment.trackingUrl && (
+              <a
+                href={order.shipment.trackingUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-white text-orange-700 border border-orange-200 hover:bg-orange-50 rounded-xl text-xs font-bold transition shadow-2xs"
+              >
+                Track on Courier Site
+                <ExternalLink size={13} />
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Step-by-Step Timeline */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-8 sm:p-10 relative overflow-hidden">
           <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider mb-10 text-center">
-            Tracking Timeline
+            Tracking Milestones
           </h3>
 
           <div className="relative">
             {trackingSteps.map((step, idx) => {
               const Icon = step.icon;
-              const isTerminal = ["Cancelled", "Refunded"].includes(step.label);
+              const isTerminal = ["Cancelled", "Refunded", "Return Requested"].includes(step.label);
               const completedClass = isTerminal
                 ? step.label === "Cancelled"
-                  ? "bg-rose-600 border-rose-600 text-white shadow-lg shadow-rose-200"
-                  : "bg-violet-600 border-violet-600 text-white shadow-lg shadow-violet-200"
-                : "bg-slate-900 border-slate-900 text-white shadow-lg shadow-slate-200";
+                  ? "bg-rose-600 border-rose-600 text-white shadow-md shadow-rose-200"
+                  : step.label === "Refunded"
+                    ? "bg-purple-600 border-purple-600 text-white shadow-md shadow-purple-200"
+                    : "bg-amber-500 border-amber-500 text-white shadow-md shadow-amber-200"
+                : "bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-200";
               const segmentHighlighted = isSegmentHighlighted(trackingSteps, idx);
               const nextStep = trackingSteps[idx + 1];
 
@@ -270,11 +313,11 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
                     </p>
                     {step.isCurrent && (
                       <span
-                        className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase ${
+                        className={`mt-1 inline-flex items-center rounded-full px-2.5 py-0.5 text-[9px] font-black uppercase ${
                           isTerminal
                             ? step.label === "Cancelled"
                               ? "bg-rose-50 text-rose-600"
-                              : "bg-violet-50 text-violet-600"
+                              : "bg-purple-50 text-purple-600"
                             : "bg-emerald-50 text-emerald-600"
                         }`}
                       >
@@ -288,9 +331,10 @@ export default function TrackOrderPage({ params }: { params: Promise<{ id: strin
           </div>
         </div>
 
-        <div className="mt-10 text-center">
+        {/* Footer Support */}
+        <div className="mt-8 text-center">
           <p className="text-xs text-slate-400 font-medium">
-            Need help with your shipment?{" "}
+            Need help with your delivery?{" "}
             <Link href="/support" className="text-slate-900 font-bold hover:underline">
               Contact Support
             </Link>

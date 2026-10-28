@@ -66,6 +66,44 @@ export async function getMyOrders(userId: number) {
   return body.data ?? [];
 }
 
+export async function fetchOrderDetails(id: string | number): Promise<Order> {
+  const res = await safeFetch(apiUrl(`/orders/${id}`), {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+  });
+  const body = await parseJson<{ success: boolean; data?: Order; message?: string }>(res);
+  if (!res.ok || !body.success || !body.data) {
+    throw new Error(body.message || "Failed to fetch order details");
+  }
+  return body.data;
+}
+
+export async function cancelOrder(id: string | number, reason: string): Promise<Order> {
+  const res = await safeFetch(apiUrl(`/orders/${id}/cancel`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+  const body = await parseJson<{ success: boolean; data?: Order; message?: string }>(res);
+  if (!res.ok || !body.success || !body.data) {
+    throw new Error(body.message || "Failed to cancel order");
+  }
+  return body.data;
+}
+
+export async function requestReturn(id: string | number, reason: string): Promise<Order> {
+  const res = await safeFetch(apiUrl(`/orders/${id}/return`), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+  const body = await parseJson<{ success: boolean; data?: Order; message?: string }>(res);
+  if (!res.ok || !body.success || !body.data) {
+    throw new Error(body.message || "Failed to submit return request");
+  }
+  return body.data;
+}
+
 export type RazorpayOrderResponse = {
   success: boolean;
   orderId: string;
