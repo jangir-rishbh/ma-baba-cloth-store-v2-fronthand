@@ -6,6 +6,7 @@ import {
   isServerError,
   SERVER_ERROR_MESSAGE,
 } from "./backend-error";
+import { getAccessToken, refreshAuthToken, clearAuth } from "../auth";
 
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
@@ -49,20 +50,46 @@ export type CartItem = {
   product_data?: Record<string, unknown> | null;
 };
 
-async function request<T>(path: string, options: RequestInit): Promise<ApiResponse<T>> {
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  isRetry: boolean = false
+): Promise<ApiResponse<T>> {
+  const token = getAccessToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (token && !headers["Authorization"]) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   let res: Response;
   try {
     res = await safeFetch(apiUrl(path), {
       ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
-      },
+      credentials: "include",
+      headers,
     });
   } catch (err) {
     // safeFetch already notified the backend-error banner
     console.error(`Backend request failed (${path}):`, err);
     throw new Error(SERVER_ERROR_MESSAGE);
+  }
+
+  // Handle 401 Unauthorized: Attempt silent refresh and retry if not an auth endpoint
+  if (
+    res.status === 401 &&
+    !isRetry &&
+    !path.startsWith("/auth/login") &&
+    !path.startsWith("/auth/refresh") &&
+    !path.startsWith("/auth/signup")
+  ) {
+    const newToken = await refreshAuthToken();
+    if (newToken) {
+      return request<T>(path, options, true);
+    }
   }
 
   let body: ApiResponse<T>;
@@ -124,7 +151,14 @@ export async function signup(payload: {
 }
 
 export async function login(payload: { email: string; password: string }) {
-  return request<{ otpMethodRequired?: boolean; otpSent?: boolean; emailNotVerified?: boolean; email?: string; session?: AuthSession; user?: AuthUser }>("/auth/login", {
+  return request<{
+    otpMethodRequired?: boolean;
+    otpSent?: boolean;
+    emailNotVerified?: boolean;
+    email?: string;
+    session?: AuthSession;
+    user?: AuthUser;
+  }>("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -166,9 +200,13 @@ export async function loginVerifyEmail(email: string, otp: string) {
 }
 
 export async function logout() {
-  return request<void>("/auth/logout", {
-    method: "POST",
-  });
+  try {
+    return await request<void>("/auth/logout", {
+      method: "POST",
+    });
+  } finally {
+    clearAuth();
+  }
 }
 
 export async function getProfile(email: string) {
@@ -270,16 +308,16 @@ export async function sendResetOtp(email: string) {
 }
 
 export async function verifyResetOtp(email: string, otp: string) {
-  return request<void>("/auth/verify-reset-otp", {
+  return request<{ resetToken: string }>("/auth/verify-reset-otp", {
     method: "POST",
     body: JSON.stringify({ email, otp }),
   });
 }
 
-export async function resetPassword(email: string, password: string) {
+export async function resetPassword(email: string, password: string, resetToken?: string) {
   return request<void>("/auth/reset-password", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, resetToken }),
   });
 }
 
@@ -304,10 +342,18 @@ export async function uploadProfileImage(email: string, file: File) {
   const formData = new FormData();
   formData.append("image", file);
 
+  const token = getAccessToken();
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   let res: Response;
   try {
     res = await safeFetch(apiUrl(endpoint), {
       method: "POST",
+      credentials: "include",
+      headers,
       body: formData,
     });
   } catch (err) {
@@ -337,4 +383,3 @@ export async function uploadProfileImage(email: string, file: File) {
 
   return body;
 }
-

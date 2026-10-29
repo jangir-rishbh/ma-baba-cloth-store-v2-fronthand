@@ -17,6 +17,7 @@ export default function ForgotPasswordForm() {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [resetToken, setResetToken] = useState("");
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   // Auto-focus first OTP input when entering step 2
@@ -132,6 +133,7 @@ export default function ForgotPasswordForm() {
     try {
       const result = await verifyResetOtp(email.trim().toLowerCase(), otpString);
       if (result.success) {
+        if (result.data?.resetToken) setResetToken(result.data.resetToken);
         setSuccess("OTP verified! Please set a new password.");
         setStep(3);
       } else {
@@ -160,7 +162,7 @@ export default function ForgotPasswordForm() {
 
     setLoading(true);
     try {
-      const result = await resetPassword(email.trim().toLowerCase(), newPassword);
+      const result = await resetPassword(email.trim().toLowerCase(), newPassword, resetToken);
       if (result.success) {
         setSuccess("Password reset successful!");
         // Redirect to login after short delay
