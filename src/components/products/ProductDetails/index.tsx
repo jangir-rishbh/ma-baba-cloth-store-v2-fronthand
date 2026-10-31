@@ -63,7 +63,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
   }, [variantImages, product.image]);
 
   const { showToast } = useToast();
-  const { isInCart, refreshCart } = useCart();
+  const { isInCart, addToCart: optimisticAddToCart, refreshCart } = useCart();
   const router = useRouter();
   const alreadyInCart = activeVariant
     ? isInCart(activeVariant.id)
@@ -77,13 +77,6 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
     .replace(' ', '-');
 
   const handleAddToCart = async () => {
-    const user = getStoredUser();
-    if (!user) {
-      showToast('Please login to continue', 'error');
-      router.push('/login');
-      return;
-    }
-
     if (usesEmbeddedSizes && !selectedSize) {
       showToast('Please select a size', 'error');
       return;
@@ -105,18 +98,24 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
         : (product.mrp ?? product.originalPrice ?? null);
 
     try {
-      const res = await addToCart(user.id, quantity, activeVariant!.id, {
-        name: product.name,
-        price: currentPrice,
-        mrp: currentMrp,
-        image: currentImage,
-        rating: Number(product.rating),
-        categoryId: product.categoryId,
-        isNew: product.isNew,
+      const success = await optimisticAddToCart({
+        productId: product.id,
+        variantId: activeVariant?.id || product.id,
+        quantity,
+        product: {
+          id: product.id,
+          name: product.name,
+          price: currentPrice,
+          mrp: currentMrp,
+          image: currentImage,
+          rating: Number(product.rating),
+          categoryId: product.categoryId,
+          isNew: product.isNew,
+        } as any,
+        variant: activeVariant || undefined,
       });
-      if (res.success) {
-        notifyCartChange();
-        await refreshCart();
+
+      if (success) {
         showToast('Added to bag', 'success');
       } else {
         showToast('Failed to add to bag', 'error');

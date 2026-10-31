@@ -1,6 +1,7 @@
 "use client";
 
 import Header from "@/components/layout/Header";
+import Footer from "@/components/layout/Footer";
 import BackendStatusBanner from "@/components/ui/BackendStatusBanner";
 import { usePathname } from "next/navigation";
 
@@ -15,6 +16,7 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
       <main className={hideStoreHeader ? "min-h-screen overflow-y-auto" : "flex-grow"}>
         {children}
       </main>
+      {!hideStoreHeader && <Footer />}
     </>
   );
 }

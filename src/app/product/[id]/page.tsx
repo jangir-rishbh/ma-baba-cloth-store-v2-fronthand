@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import ProductDetails from "@/components/products/ProductDetails";
 import { fetchProductByIdServer, fetchProductsServer } from "@/lib/products";
 
+export const dynamic = "force-dynamic";
+
 export default async function ProductPage({
   params,
 }: {

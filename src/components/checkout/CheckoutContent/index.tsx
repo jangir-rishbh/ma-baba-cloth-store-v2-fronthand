@@ -136,7 +136,7 @@ export default function CheckoutContent() {
 
     // Fetch user addresses from DB
     setLoadingAddresses(true);
-    fetchUserAddresses(user.id)
+    fetchUserAddresses(user?.id)
       .then((list) => {
         setAddresses(list);
         if (list.length > 0) {

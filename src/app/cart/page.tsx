@@ -10,41 +10,28 @@ import {
   ShieldCheck,
   ArrowLeft,
   Sparkles,
+  LogIn,
 } from "lucide-react";
 import CartItemCard from "@/components/cart/CartItemCard";
 import CartDeliveryInfo from "@/components/cart/CartDeliveryInfo";
 import CartOrderSummary from "@/components/cart/CartOrderSummary";
-import { getStoredUser, notifyCartChange } from "@/lib/auth";
-import { getCart, removeFromCart, updateCartQuantity, CartItem } from "@/lib/api";
+import { getStoredUser } from "@/lib/auth";
+import { useCart } from "@/components/providers/CartProvider";
 
 export default function CartPage() {
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const { cartItems, loading, updateQuantity, removeFromCart } = useCart();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [visibleCount, setVisibleCount] = useState(10);
-
-  const fetchCart = async (userId: number) => {
-    try {
-      const res = await getCart(userId);
-      if (res.success && res.data) {
-        setCartItems(res.data);
-      }
-    } catch (error) {
-      console.error("Failed to fetch cart:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   useEffect(() => {
     const user = getStoredUser();
-    if (user) {
-      setIsLoggedIn(true);
-      fetchCart(user.id);
-    } else {
-      setIsLoggedIn(false);
-      setLoading(false);
-    }
+    setIsLoggedIn(!!user);
+
+    const handleAuthChange = () => {
+      setIsLoggedIn(!!getStoredUser());
+    };
+    window.addEventListener("auth-change", handleAuthChange);
+    return () => window.removeEventListener("auth-change", handleAuthChange);
   }, []);
 
   useEffect(() => {
@@ -62,32 +49,11 @@ export default function CartPage() {
   }, []);
 
   const handleRemove = async (id: number) => {
-    try {
-      const res = await removeFromCart(id);
-      if (res.success) {
-        setCartItems(cartItems.filter((item) => item.id !== id));
-        notifyCartChange();
-      }
-    } catch (error) {
-      console.error("Failed to remove item:", error);
-    }
+    await removeFromCart(id);
   };
 
   const handleUpdateQuantity = async (id: number, newQuantity: number) => {
-    if (newQuantity < 1) return;
-    try {
-      const res = await updateCartQuantity(id, newQuantity);
-      if (res.success) {
-        setCartItems(
-          cartItems.map((item) =>
-            item.id === id ? { ...item, quantity: newQuantity } : item
-          )
-        );
-        notifyCartChange();
-      }
-    } catch (error) {
-      console.error("Failed to update quantity:", error);
-    }
+    await updateQuantity(id, newQuantity);
   };
 
   const subtotal = cartItems.reduce(
@@ -112,7 +78,8 @@ export default function CartPage() {
     );
   }
 
-  if (!isLoggedIn) {
+  // If user is not logged in AND cart is completely empty, encourage them to sign in or shop
+  if (!isLoggedIn && cartItems.length === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#fafafa] px-4 py-16">
         <motion.div
@@ -134,7 +101,7 @@ export default function CartPage() {
             <div className="flex flex-col gap-3">
               <motion.div whileTap={{ scale: 0.98 }}>
                 <Link
-                  href="/login"
+                  href="/login?redirect=/cart"
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-8 py-3.5 text-sm font-bold text-white shadow-md transition-all duration-300 hover:bg-orange-600"
                 >
                   Sign In Now
@@ -186,6 +153,20 @@ export default function CartPage() {
           </div>
         </div>
       </header>
+
+      {/* Guest Notice Banner if shopping without account */}
+      {!isLoggedIn && cartItems.length > 0 && (
+        <div className="bg-orange-50 border-b border-orange-100 py-2.5 px-4 text-center">
+          <p className="text-xs sm:text-sm text-orange-800 font-medium flex items-center justify-center gap-2">
+            <LogIn className="w-4 h-4 text-orange-600" />
+            Shopping as guest.{" "}
+            <Link href="/login?redirect=/cart" className="underline font-bold text-orange-900 hover:text-orange-700">
+              Sign in
+            </Link>{" "}
+            to save your bag across devices.
+          </p>
+        </div>
+      )}
 
       <main className="mx-auto mt-6 max-w-7xl px-4 sm:mt-8 sm:px-6 lg:px-8">
         {cartItems.length === 0 ? (

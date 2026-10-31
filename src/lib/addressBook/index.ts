@@ -1,4 +1,5 @@
 import type { AddressFormValues, SavedAddress } from "@/types/address";
+import { request } from "@/lib/api";
 
 const STORAGE_KEY = "mb-saved-addresses";
 
@@ -79,14 +80,15 @@ export function getDefaultAddress(): SavedAddress | undefined {
  * Fetch all addresses from the backend database for the logged-in user.
  * Syncs the local storage cache upon success.
  */
-export async function fetchUserAddresses(userId: number): Promise<SavedAddress[]> {
+export async function fetchUserAddresses(userId?: number | string): Promise<SavedAddress[]> {
   try {
-    const res = await fetch(`/api/backend/addresses/${userId}`, {
-      cache: "no-store",
+    const validId = userId && String(userId) !== "undefined" && String(userId) !== "null" ? userId : "";
+    const endpoint = validId ? `/addresses/${validId}` : "/addresses";
+    const res = await request<SavedAddress[]>(endpoint, {
+      method: "GET",
     });
-    const json = await res.json();
-    if (json.success && Array.isArray(json.data)) {
-      const addresses: SavedAddress[] = json.data;
+    if (res.success && Array.isArray(res.data)) {
+      const addresses: SavedAddress[] = res.data;
       persistLocalAddresses(addresses);
       return addresses;
     }
@@ -104,9 +106,8 @@ export async function saveAddressToBackend(
   values: AddressFormValues
 ): Promise<SavedAddress | null> {
   try {
-    const res = await fetch("/api/backend/addresses", {
+    const res = await request<SavedAddress>("/addresses", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userId,
         fullName: values.fullName,
@@ -122,9 +123,8 @@ export async function saveAddressToBackend(
         isDefault: Boolean(values.isDefault),
       }),
     });
-    const json = await res.json();
-    if (json.success && json.data) {
-      const saved: SavedAddress = json.data;
+    if (res.success && res.data) {
+      const saved: SavedAddress = res.data;
       const current = getSavedAddresses().filter((a) => a.id !== saved.id);
       let updated = [saved, ...current];
       if (saved.isDefault) {
@@ -151,9 +151,8 @@ export async function updateAddressInBackend(
   userId?: number
 ): Promise<SavedAddress | null> {
   try {
-    const res = await fetch(`/api/backend/addresses/${id}`, {
+    const res = await request<SavedAddress>(`/addresses/${id}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userId,
         fullName: values.fullName,
@@ -169,9 +168,8 @@ export async function updateAddressInBackend(
         isDefault: values.isDefault,
       }),
     });
-    const json = await res.json();
-    if (json.success && json.data) {
-      const updatedItem: SavedAddress = json.data;
+    if (res.success && res.data) {
+      const updatedItem: SavedAddress = res.data;
       const updatedList = getSavedAddresses().map((a) => (a.id === updatedItem.id ? updatedItem : a));
       persistLocalAddresses(updatedList);
       return updatedItem;
@@ -188,11 +186,10 @@ export async function updateAddressInBackend(
 export async function deleteAddressFromBackend(id: string): Promise<boolean> {
   deleteSavedAddress(id);
   try {
-    const res = await fetch(`/api/backend/addresses/${id}`, {
+    const res = await request<void>(`/addresses/${id}`, {
       method: "DELETE",
     });
-    const json = await res.json();
-    return Boolean(json.success);
+    return Boolean(res.success);
   } catch (err) {
     console.error("Failed to delete address in backend:", err);
     return false;
@@ -205,13 +202,11 @@ export async function deleteAddressFromBackend(id: string): Promise<boolean> {
 export async function setDefaultAddressInBackend(id: string, userId?: number): Promise<boolean> {
   setDefaultAddress(id);
   try {
-    const res = await fetch(`/api/backend/addresses/${id}/default`, {
+    const res = await request<void>(`/addresses/${id}/default`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId }),
     });
-    const json = await res.json();
-    return Boolean(json.success);
+    return Boolean(res.success);
   } catch (err) {
     console.error("Failed to set default address in backend:", err);
     return false;

@@ -1,57 +1,43 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { ShoppingCart, Search, User, Heart, LogOut, X, MapPin } from "lucide-react";
 import Link from "next/link";
 import CategoryBar from "@/components/home/CategoryBar";
 import { getStoredUser, clearAuth } from "@/lib/auth";
-import { logout, getCart } from "@/lib/api";
+import { logout } from "@/lib/api";
 import { useRouter } from "next/navigation";
+import { useCart } from "@/components/providers/CartProvider";
+import { useWishlist } from "@/components/providers/WishlistProvider";
 
 const Header = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [user, setUser] = useState(() => getStoredUser());
-  const [cartCount, setCartCount] = useState(0);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const router = useRouter();
 
-  const fetchCartCount = useCallback(async () => {
-    const storedUser = getStoredUser();
-    if (storedUser) {
-      try {
-        const res = await getCart(storedUser.id);
-        if (res.success && res.data) {
-          const totalItems = res.data.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
-          setCartCount(totalItems);
-        }
-      } catch (error) {
-        console.error("Failed to fetch cart count:", error);
-      }
-    } else {
-      setCartCount(0);
-    }
-  }, []);
+  const { cartItems } = useCart();
+  const { wishlistItems } = useWishlist();
+
+  // Instant reactive counts from local-first context
+  const cartCount = cartItems.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
+  const wishlistCount = wishlistItems.length;
 
   useEffect(() => {
     const sync = () => {
       const storedUser = getStoredUser();
       setIsLoggedIn(!!storedUser);
       setUser(storedUser);
-      // Removed fetchCartCount() from here to speed up initial load/login
-      // Cart will load only when entering cart page or when items are added/removed
     };
 
     sync();
 
     window.addEventListener("auth-change", sync);
-    window.addEventListener("cart-change", fetchCartCount);
-
     return () => {
       window.removeEventListener("auth-change", sync);
-      window.removeEventListener("cart-change", fetchCartCount);
     };
-  }, [fetchCartCount]);
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -167,9 +153,25 @@ const Header = () => {
               )}
             </div>
 
+            {/* Wishlist Link with Badge */}
+            <Link
+              href="/wishlist"
+              className="p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex flex-col items-center relative"
+              aria-label="Wishlist"
+            >
+              <Heart className="w-5 h-5 md:w-6 md:h-6 group-hover:text-orange-600 transition-colors" />
+              <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">Wishlist</span>
+              {wishlistCount > 0 && (
+                <span className="absolute top-1 right-1 md:top-1.5 md:right-1.5 bg-orange-600 text-white text-[9px] md:text-[10px] font-bold min-w-[16px] h-[16px] md:min-w-[18px] md:h-[18px] flex items-center justify-center rounded-full px-0.5 md:px-1 border-2 border-white animate-in zoom-in duration-300">
+                  {wishlistCount}
+                </span>
+              )}
+            </Link>
+
+            {/* Shopping Cart Link with Badge */}
             <Link
               href="/cart"
-              className="p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex-col items-center relative"
+              className="p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex flex-col items-center relative"
               aria-label="Shopping Cart"
             >
               <ShoppingCart className="w-5 h-5 md:w-6 md:h-6 group-hover:text-orange-600 transition-colors" />

@@ -2,36 +2,37 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   Heart,
   User,
+  LogIn,
 } from "lucide-react";
 import WishlistItemCard from "@/components/wishlist/WishlistItemCard";
 import { useWishlist } from "@/components/providers/WishlistProvider";
-import { getStoredUser, notifyCartChange, notifyWishlistChange } from "@/lib/auth";
-import {
-  addToCart,
-  removeFromWishlist,
-  type CartItem,
-} from "@/lib/api";
+import { useCart } from "@/components/providers/CartProvider";
+import { getStoredUser, notifyCartChange } from "@/lib/auth";
+import type { CartItem } from "@/lib/api";
+import type { Product } from "@/types/product";
 
 export default function WishlistPage() {
-  const router = useRouter();
-  const { wishlistItems, refreshWishlist, loading } = useWishlist();
+  const { wishlistItems, refreshWishlist, removeFromWishlist, loading } = useWishlist();
+  const { addToCart } = useCart();
   const [addingId, setAddingId] = useState<number | null>(null);
   const [visibleCount, setVisibleCount] = useState(10);
-  const user = getStoredUser();
-  const isLoggedIn = Boolean(user);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  // Load wishlist only when we enter this page
   useEffect(() => {
-    if (isLoggedIn) {
-      refreshWishlist();
-    }
-  }, [isLoggedIn, refreshWishlist]);
+    const user = getStoredUser();
+    setIsLoggedIn(Boolean(user));
+
+    const handleAuthChange = () => {
+      setIsLoggedIn(Boolean(getStoredUser()));
+    };
+    window.addEventListener("auth-change", handleAuthChange);
+    return () => window.removeEventListener("auth-change", handleAuthChange);
+  }, []);
 
   // Scroll logic for lazy loading
   useEffect(() => {
@@ -51,44 +52,37 @@ export default function WishlistPage() {
   const visibleItems = wishlistItems.slice(0, visibleCount);
 
   const handleRemove = async (id: number) => {
-    try {
-      const res = await removeFromWishlist(id);
-      if (res.success) {
-        notifyWishlistChange();
-        await refreshWishlist();
-      }
-    } catch (error) {
-      console.error("Failed to remove from wishlist:", error);
-    }
+    await removeFromWishlist(id);
   };
 
   const handleAddToCart = async (item: CartItem) => {
-    if (!user) {
-      router.push("/login");
-      return;
-    }
-
-    const product =
+    const rawProd =
       item.product ??
       (item.product_data && typeof item.product_data === "object"
         ? {
-            name: String((item.product_data as any).name ?? ""),
-            price: Number((item.product_data as any).price ?? 0),
-            categoryId: Number((item.product_data as any).categoryId ?? 0),
-            image: String((item.product_data as any).image ?? ""),
-            rating: Number((item.product_data as any).rating ?? 0),
-            isNew: Boolean((item.product_data as any).isNew ?? (item.product_data as any).is_new),
+            name: String((item.product_data as Record<string, unknown>).name ?? ""),
+            price: Number((item.product_data as Record<string, unknown>).price ?? 0),
+            categoryId: Number((item.product_data as Record<string, unknown>).categoryId ?? 0),
+            image: String((item.product_data as Record<string, unknown>).image ?? ""),
+            rating: Number((item.product_data as Record<string, unknown>).rating ?? 0),
+            isNew: Boolean(
+              (item.product_data as Record<string, unknown>).isNew ??
+                (item.product_data as Record<string, unknown>).is_new
+            ),
           }
         : null);
 
-    if (!product?.name || !product.image) return;
+    if (!rawProd?.name || !rawProd.image) return;
 
     setAddingId(item.id);
     try {
-      const res = await addToCart(user.id, 1, item.variant_id || item.product_id, product as any);
-      if (res.success) {
-        notifyCartChange();
-      }
+      await addToCart({
+        productId: item.product_id,
+        variantId: item.variant_id || item.product_id,
+        quantity: 1,
+        product: rawProd as Product,
+      });
+      notifyCartChange();
     } catch (error) {
       console.error("Failed to add to cart:", error);
     } finally {
@@ -107,7 +101,7 @@ export default function WishlistPage() {
     );
   }
 
-  if (!isLoggedIn) {
+  if (!isLoggedIn && wishlistItems.length === 0) {
     return (
       <div className="min-h-screen bg-[#fcfcfc] px-4 py-16 flex items-center justify-center">
         <div className="max-w-md w-full text-center">
@@ -123,7 +117,7 @@ export default function WishlistPage() {
             </p>
             <div className="flex flex-col gap-4">
               <Link
-                href="/login"
+                href="/login?redirect=/wishlist"
                 className="inline-flex items-center justify-center gap-3 bg-gray-900 text-white px-10 py-5 rounded-2xl font-bold hover:bg-orange-600 transition-all duration-300"
               >
                 Sign In
@@ -160,6 +154,19 @@ export default function WishlistPage() {
           <Heart className="w-7 h-7 text-orange-600 ml-auto fill-orange-600" />
         </div>
       </div>
+
+      {!isLoggedIn && wishlistItems.length > 0 && (
+        <div className="bg-orange-50 border-b border-orange-100 py-2.5 px-4 text-center">
+          <p className="text-xs sm:text-sm text-orange-800 font-medium flex items-center justify-center gap-2">
+            <LogIn className="w-4 h-4 text-orange-600" />
+            Wishlist saved locally.{" "}
+            <Link href="/login?redirect=/wishlist" className="underline font-bold text-orange-900 hover:text-orange-700">
+              Sign in
+            </Link>{" "}
+            to sync across devices.
+          </p>
+        </div>
+      )}
 
       <div className="max-w-3xl mx-auto px-4 sm:px-6 mt-10">
         {wishlistItems.length === 0 ? (

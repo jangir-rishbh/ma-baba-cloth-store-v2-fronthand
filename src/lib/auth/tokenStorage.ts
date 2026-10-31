@@ -29,23 +29,39 @@ export function setAccessToken(token: string | null): void {
 }
 
 export function getAccessToken(): string | null {
-  return inMemoryAccessToken;
+  if (inMemoryAccessToken) return inMemoryAccessToken;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.access_token) {
+          inMemoryAccessToken = parsed.access_token;
+          return parsed.access_token;
+        }
+      }
+    } catch {}
+  }
+  return null;
 }
 
 export function saveAuth(session: AuthSession, user: AuthUser): void {
   if (typeof window === "undefined") return;
   inMemoryAccessToken = session.access_token;
-  // Security Hardening: Never store raw access tokens in localStorage
-  localStorage.removeItem(SESSION_KEY);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch {}
   notifyAuthChange();
 }
 
 export function clearAuth(): void {
   if (typeof window === "undefined") return;
   inMemoryAccessToken = null;
-  localStorage.removeItem(SESSION_KEY);
-  localStorage.removeItem(USER_KEY);
+  try {
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(USER_KEY);
+  } catch {}
   notifyAuthChange();
 }
 
@@ -85,7 +101,11 @@ export async function refreshAuthToken(): Promise<string | null> {
       });
 
       if (!res.ok) {
-        clearAuth();
+        // Only clear persistent auth if backend explicitly rejected session (401/403).
+        // Transient server downtime or 5xx errors should never wipe user session.
+        if (res.status === 401 || res.status === 403) {
+          clearAuth();
+        }
         return null;
       }
 
@@ -98,6 +118,15 @@ export async function refreshAuthToken(): Promise<string | null> {
 
       if (newToken) {
         inMemoryAccessToken = newToken;
+        try {
+          localStorage.setItem(
+            SESSION_KEY,
+            JSON.stringify({
+              access_token: newToken,
+              refresh_token: "",
+            })
+          );
+        } catch {}
         if (json?.data?.user) {
           updateStoredUser(json.data.user);
         }
@@ -107,8 +136,8 @@ export async function refreshAuthToken(): Promise<string | null> {
       clearAuth();
       return null;
     } catch (err) {
-      console.error("Silent refresh error:", err);
-      clearAuth();
+      console.error("Silent refresh error (network/server):", err);
+      // Network error or fetch exception: do not wipe user auth
       return null;
     } finally {
       refreshPromise = null;

@@ -20,7 +20,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const router = useRouter();
   const { showToast } = useToast();
-  const { isInWishlist, wishlistItems, refreshWishlist } = useWishlist();
+  const { isInWishlist, toggleWishlist } = useWishlist();
 
   const defaultVariant =
     product.isVariableProduct && product.variants?.length
@@ -34,34 +34,16 @@ const ProductCard = ({ product }: ProductCardProps) => {
   const handleWishlistToggle = async (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
-    const user = getStoredUser();
-    if (!user) {
-      showToast('Please login to use wishlist', 'error');
-      router.push('/login');
-      return;
-    }
 
     setWishlistLoading(true);
     try {
-      if (alreadyInWishlist) {
-        const item = wishlistItems.find(i => i.product_id === product.id);
-        if (item) {
-          await removeFromWishlist(item.id);
-          notifyWishlistChange();
-          await refreshWishlist();
-          showToast('Removed from wishlist', 'success');
-        }
-      } else {
-        await addToWishlist(user.id, product.id, {
-          name: product.name,
-          price: cardPrice,
-          image: cardImage,
-          rating: Number(product.rating),
-        });
-        notifyWishlistChange();
-        await refreshWishlist();
-        showToast('Added to wishlist', 'success');
-      }
+      const added = await toggleWishlist(product.id, {
+        name: product.name,
+        price: cardPrice,
+        image: cardImage,
+        rating: Number(product.rating),
+      });
+      showToast(added ? 'Added to wishlist' : 'Removed from wishlist', 'success');
     } catch (error) {
       console.error('Wishlist error:', error);
       showToast('Action failed', 'error');

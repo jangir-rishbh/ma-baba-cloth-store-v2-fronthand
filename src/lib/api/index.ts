@@ -1,4 +1,5 @@
 import { Product } from "@/types/product";
+export type { Product };
 import { ProductVariant } from "@/types/productVariant";
 import {
   notifyBackendError,
@@ -6,14 +7,14 @@ import {
   isServerError,
   SERVER_ERROR_MESSAGE,
 } from "./backend-error";
-import { getAccessToken, refreshAuthToken, clearAuth } from "../auth";
+import { getAccessToken, refreshAuthToken, clearAuth, getStoredUser } from "../auth";
 
 function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;
   return `/api/backend${normalized}`;
 }
 
-type ApiResponse<T> = {
+export type ApiResponse<T> = {
   success: boolean;
   message: string;
   data?: T;
@@ -50,12 +51,16 @@ export type CartItem = {
   product_data?: Record<string, unknown> | null;
 };
 
-async function request<T>(
+export async function request<T>(
   path: string,
   options: RequestInit = {},
   isRetry: boolean = false
 ): Promise<ApiResponse<T>> {
-  const token = getAccessToken();
+  let token = getAccessToken();
+  if (!token && typeof window !== "undefined" && getStoredUser()) {
+    token = await refreshAuthToken();
+  }
+
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
@@ -78,9 +83,9 @@ async function request<T>(
     throw new Error(SERVER_ERROR_MESSAGE);
   }
 
-  // Handle 401 Unauthorized: Attempt silent refresh and retry if not an auth endpoint
+  // Handle 401 Unauthorized or 403 Forbidden: Attempt silent refresh and retry if not an auth endpoint
   if (
-    res.status === 401 &&
+    (res.status === 401 || res.status === 403) &&
     !isRetry &&
     !path.startsWith("/auth/login") &&
     !path.startsWith("/auth/refresh") &&
@@ -97,11 +102,10 @@ async function request<T>(
     body = await res.json();
   } catch {
     if (!res.ok) notifyBackendError({ status: res.status, endpoint: path });
-    throw new Error(
-      res.ok
-        ? "Invalid response from server."
-        : "Server error. Please contact the administrator."
-    );
+    return {
+      success: false,
+      message: res.statusText || "Server error. Please contact the administrator.",
+    } as ApiResponse<T>;
   }
 
   if (!res.ok) {

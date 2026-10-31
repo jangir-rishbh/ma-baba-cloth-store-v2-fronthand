@@ -1,32 +1,5 @@
 import type { Order, OrderAddress, OrderProduct } from "@/types/order";
-import {
-  notifyBackendError,
-  safeFetch,
-  isServerError,
-} from "@/lib/api/backend-error";
-
-function apiUrl(path: string) {
-  const normalized = path.startsWith("/") ? path : `/${path}`;
-  return `/api/backend${normalized}`;
-}
-
-async function parseJson<T>(res: Response): Promise<T> {
-  if (!res.ok && isServerError(res.status)) {
-    notifyBackendError({ status: res.status, endpoint: res.url });
-  }
-  try {
-    return await res.json();
-  } catch {
-    if (!res.ok && !isServerError(res.status)) {
-      notifyBackendError({ status: res.status, endpoint: res.url });
-    }
-    throw new Error(
-      res.ok
-        ? "Invalid response from server."
-        : "Server error. Please contact the administrator."
-    );
-  }
-}
+import { request } from "@/lib/api";
 
 export type CreateOrderPayload = {
   userId: number;
@@ -41,67 +14,57 @@ export type CreateOrderPayload = {
   razorpayPaymentId?: string;
 };
 
-export async function createOrder(payload: CreateOrderPayload) {
-  const res = await safeFetch(apiUrl("/orders"), {
+export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
+  const res = await request<Order>("/orders", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  const body = await parseJson<{ success: boolean; data?: Order; message?: string }>(res);
-  if (!res.ok || !body.success) {
-    throw new Error(body.message || "Failed to create order");
+  if (!res.success || !res.data) {
+    throw new Error(res.message || "Failed to create order");
   }
-  return body.data as Order;
+  return res.data;
 }
 
-export async function getMyOrders(userId: number) {
-  const res = await safeFetch(apiUrl(`/orders/my-orders?userId=${encodeURIComponent(userId.toString())}`), {
+export async function getMyOrders(userId: number): Promise<Order[]> {
+  const res = await request<Order[]>(`/orders/my-orders?userId=${encodeURIComponent(userId.toString())}`, {
     method: "GET",
-    headers: { "Content-Type": "application/json" },
   });
-  const body = await parseJson<{ success: boolean; data?: Order[]; message?: string }>(res);
-  if (!res.ok || !body.success) {
-    throw new Error(body.message || "Failed to fetch orders");
+  if (!res.success) {
+    throw new Error(res.message || "Failed to fetch orders");
   }
-  return body.data ?? [];
+  return res.data ?? [];
 }
 
 export async function fetchOrderDetails(id: string | number): Promise<Order> {
-  const res = await safeFetch(apiUrl(`/orders/${id}`), {
+  const res = await request<Order>(`/orders/${id}`, {
     method: "GET",
-    headers: { "Content-Type": "application/json" },
   });
-  const body = await parseJson<{ success: boolean; data?: Order; message?: string }>(res);
-  if (!res.ok || !body.success || !body.data) {
-    throw new Error(body.message || "Failed to fetch order details");
+  if (!res.success || !res.data) {
+    throw new Error(res.message || "Failed to fetch order details");
   }
-  return body.data;
+  return res.data;
 }
 
 export async function cancelOrder(id: string | number, reason: string): Promise<Order> {
-  const res = await safeFetch(apiUrl(`/orders/${id}/cancel`), {
+  const res = await request<Order>(`/orders/${id}/cancel`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reason }),
   });
-  const body = await parseJson<{ success: boolean; data?: Order; message?: string }>(res);
-  if (!res.ok || !body.success || !body.data) {
-    throw new Error(body.message || "Failed to cancel order");
+  if (!res.success || !res.data) {
+    throw new Error(res.message || "Failed to cancel order");
   }
-  return body.data;
+  return res.data;
 }
 
 export async function requestReturn(id: string | number, reason: string): Promise<Order> {
-  const res = await safeFetch(apiUrl(`/orders/${id}/return`), {
+  const res = await request<Order>(`/orders/${id}/return`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reason }),
   });
-  const body = await parseJson<{ success: boolean; data?: Order; message?: string }>(res);
-  if (!res.ok || !body.success || !body.data) {
-    throw new Error(body.message || "Failed to submit return request");
+  if (!res.success || !res.data) {
+    throw new Error(res.message || "Failed to submit return request");
   }
-  return body.data;
+  return res.data;
 }
 
 export type RazorpayOrderResponse = {
@@ -114,16 +77,15 @@ export type RazorpayOrderResponse = {
 };
 
 export async function createRazorpayOrder(amount: number): Promise<RazorpayOrderResponse> {
-  const res = await safeFetch(apiUrl("/payment/create-order"), {
+  const res = await request<RazorpayOrderResponse>("/payment/create-order", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ amount }),
   });
-  const body = await parseJson<RazorpayOrderResponse>(res);
-  if (!res.ok || !body.success) {
-    throw new Error(body.message || "Failed to create payment order");
+  const data = res.data || (res as unknown as RazorpayOrderResponse);
+  if (!res.success || !data?.orderId) {
+    throw new Error(res.message || "Failed to create payment order");
   }
-  return body;
+  return data;
 }
 
 export type VerifyPaymentPayload = {
@@ -133,22 +95,15 @@ export type VerifyPaymentPayload = {
 };
 
 export async function verifyRazorpayPayment(payload: VerifyPaymentPayload) {
-  const res = await safeFetch(apiUrl("/payment/verify"), {
+  const res = await request<{ verified: boolean }>("/payment/verify", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  const body = await parseJson<{
-    success: boolean;
-    verified: boolean;
-    message?: string;
-    razorpayOrderId?: string;
-    razorpayPaymentId?: string;
-  }>(res);
-  if (!res.ok || !body.success || !body.verified) {
-    throw new Error(body.message || "Payment verification failed");
+  const isVerified = Boolean(res.data?.verified ?? (res as unknown as { verified?: boolean }).verified);
+  if (!res.success || !isVerified) {
+    throw new Error(res.message || "Payment verification failed");
   }
-  return body;
+  return res.data ?? res;
 }
 
 export function loadRazorpayScript(): Promise<boolean> {
