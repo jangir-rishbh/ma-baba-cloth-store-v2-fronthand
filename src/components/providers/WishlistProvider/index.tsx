@@ -42,13 +42,8 @@ export const useWishlist = () => {
 };
 
 export const WishlistProvider = ({ children }: { children: React.ReactNode }) => {
-  // Synchronous local-first hydration
-  const [wishlistItems, setWishlistItems] = useState<CartItem[]>(() => {
-    if (typeof window !== "undefined") {
-      return getLocalWishlist();
-    }
-    return [];
-  });
+  // Initial State: Start empty so server and client hydration match exactly
+  const [wishlistItems, setWishlistItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Merge guest wishlist into user account

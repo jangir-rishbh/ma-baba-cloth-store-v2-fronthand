@@ -14,9 +14,10 @@ import { useWishlist } from '@/components/providers/WishlistProvider';
 
 interface ProductCardProps {
   product: Product;
+  priority?: boolean;
 }
 
-const ProductCard = ({ product }: ProductCardProps) => {
+const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const router = useRouter();
   const { showToast } = useToast();
@@ -69,8 +70,9 @@ const ProductCard = ({ product }: ProductCardProps) => {
               src={cardImage}
               alt={product.name}
               fill
-              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-              priority
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              priority={priority}
+              loading={priority ? undefined : "lazy"}
               className="object-cover group-hover:scale-110 transition-transform duration-700"
             />
           ) : (
@@ -91,6 +93,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
         <button
           onClick={handleWishlistToggle}
           disabled={wishlistLoading}
+          aria-label={alreadyInWishlist ? "Remove from wishlist" : "Add to wishlist"}
           className={`absolute top-3 right-3 p-2 rounded-full transition-all duration-300 shadow-sm z-10 ${
             alreadyInWishlist
               ? 'bg-red-500 text-white opacity-100'
@@ -114,7 +117,7 @@ const ProductCard = ({ product }: ProductCardProps) => {
         </div>
 
         <p className="text-[11px] text-orange-600 font-bold uppercase tracking-widest mb-1">
-          {product.categoryId ? CATEGORY_MAP[product.categoryId] : 'Uncategorized'}
+          {product.categoryId ? (CATEGORY_MAP[product.categoryId] || 'Collection') : 'Collection'}
         </p>
 
         <Link href={`/product/${product.id}`}>

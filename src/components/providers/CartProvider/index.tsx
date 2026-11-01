@@ -55,13 +55,8 @@ export const useCart = () => {
 };
 
 export const CartProvider = ({ children }: { children: React.ReactNode }) => {
-  // 1. Initial State: Load synchronously from localStorage to prevent layout flash/delay
-  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
-    if (typeof window !== "undefined") {
-      return getLocalCart();
-    }
-    return [];
-  });
+  // 1. Initial State: Start empty so server and client hydration match exactly
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Debounce timers reference for quantity updates: Map<itemId, NodeJS.Timeout>

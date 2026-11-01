@@ -5,14 +5,15 @@ import { ShoppingCart, Search, User, Heart, LogOut, X, MapPin } from "lucide-rea
 import Link from "next/link";
 import CategoryBar from "@/components/home/CategoryBar";
 import { getStoredUser, clearAuth } from "@/lib/auth";
-import { logout } from "@/lib/api";
+import { logout, type AuthUser } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/providers/CartProvider";
 import { useWishlist } from "@/components/providers/WishlistProvider";
 
 const Header = () => {
+  const [mounted, setMounted] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [user, setUser] = useState(() => getStoredUser());
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const router = useRouter();
@@ -25,6 +26,7 @@ const Header = () => {
   const wishlistCount = wishlistItems.length;
 
   useEffect(() => {
+    setMounted(true);
     const sync = () => {
       const storedUser = getStoredUser();
       setIsLoggedIn(!!storedUser);
@@ -85,10 +87,10 @@ const Header = () => {
 
             <div className="relative">
               <button
-                onClick={() => isLoggedIn ? setShowProfileMenu(!showProfileMenu) : router.push('/login')}
+                onClick={() => (mounted && isLoggedIn) ? setShowProfileMenu(!showProfileMenu) : router.push('/login')}
                 className="flex p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 hover:text-orange-600 flex-col items-center"
               >
-                {isLoggedIn && user?.profile_image_url ? (
+                {mounted && isLoggedIn && user?.profile_image_url ? (
                   <div className="h-8 w-8 md:h-10 md:w-10 overflow-hidden rounded-full border-2 border-orange-200">
                     <img
                       src={user.profile_image_url}
@@ -100,11 +102,11 @@ const Header = () => {
                   <User className="w-5 h-5 md:w-6 md:h-6" />
                 )}
                 <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">
-                  {isLoggedIn ? "Profile" : "Account"}
+                  {mounted && isLoggedIn ? "Profile" : "Account"}
                 </span>
               </button>
 
-              {isLoggedIn && showProfileMenu && (
+              {mounted && isLoggedIn && showProfileMenu && (
                 <div className="absolute top-full right-0 w-48 mt-1 py-2 bg-white border border-gray-100 rounded-2xl shadow-xl z-50">
                   <Link
                     href="/profile"
@@ -161,7 +163,7 @@ const Header = () => {
             >
               <Heart className="w-5 h-5 md:w-6 md:h-6 group-hover:text-orange-600 transition-colors" />
               <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">Wishlist</span>
-              {wishlistCount > 0 && (
+              {mounted && wishlistCount > 0 && (
                 <span className="absolute top-1 right-1 md:top-1.5 md:right-1.5 bg-orange-600 text-white text-[9px] md:text-[10px] font-bold min-w-[16px] h-[16px] md:min-w-[18px] md:h-[18px] flex items-center justify-center rounded-full px-0.5 md:px-1 border-2 border-white animate-in zoom-in duration-300">
                   {wishlistCount}
                 </span>
@@ -176,7 +178,7 @@ const Header = () => {
             >
               <ShoppingCart className="w-5 h-5 md:w-6 md:h-6 group-hover:text-orange-600 transition-colors" />
               <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">Cart</span>
-              {cartCount > 0 && (
+              {mounted && cartCount > 0 && (
                 <span className="absolute top-1 right-1 md:top-1.5 md:right-1.5 bg-orange-600 text-white text-[9px] md:text-[10px] font-bold min-w-[16px] h-[16px] md:min-w-[18px] md:h-[18px] flex items-center justify-center rounded-full px-0.5 md:px-1 border-2 border-white animate-in zoom-in duration-300">
                   {cartCount}
                 </span>

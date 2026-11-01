@@ -1,9 +1,8 @@
-import ProductCard from "@/components/products/ProductCard";
 import { notFound } from "next/navigation";
-import { NAV_CATEGORIES } from "@/constants/categories";
-import { fetchProductsServer } from "@/lib/products";
+import InfiniteProductGrid from "@/components/products/InfiniteProductGrid";
+import { fetchPaginatedProductsServer } from "@/lib/products";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120; // ISR 2-minute revalidation cache
 
 export default async function CategoryPage({
   params,
@@ -26,7 +25,12 @@ export default async function CategoryPage({
     notFound();
   }
 
-  const categoryProducts = await fetchProductsServer(category.id);
+  // Fetch initial batch of 12 items server-side for instant initial render & SEO
+  const { products, pagination } = await fetchPaginatedProductsServer({
+    categoryId: category.id,
+    page: 1,
+    limit: 12,
+  });
 
   return (
     <div className="py-12 px-4 md:px-8 bg-gray-50 min-h-screen">
@@ -40,11 +44,12 @@ export default async function CategoryPage({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {categoryProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <InfiniteProductGrid
+          initialProducts={products}
+          initialPagination={pagination}
+          categoryId={category.id}
+          gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+        />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import type { Product } from "@/types/product";
+import type { Product, PaginationMeta, PaginatedProductsResponse } from "@/types/product";
 import { notifyBackendError, isServerError } from "@/lib/api/backend-error";
 
 function serverApiUrl(path: string) {
@@ -8,10 +8,19 @@ function serverApiUrl(path: string) {
   return `${apiBase}${normalized}`;
 }
 
+export type ProductFetchParams = {
+  categoryId?: number;
+  page?: number;
+  limit?: number;
+  search?: string;
+  sort?: string;
+};
+
 type ApiResponse<T> = {
   success: boolean;
   message?: string;
   data?: T;
+  pagination?: PaginationMeta;
 };
 
 async function parseResponse<T>(res: Response): Promise<ApiResponse<T>> {
@@ -28,27 +37,113 @@ async function parseResponse<T>(res: Response): Promise<ApiResponse<T>> {
   }
 }
 
-/** Server Components — home, category, product detail */
-export async function fetchProductsServer(categoryId?: number): Promise<Product[]> {
-  const qs = categoryId ? `?categoryId=${categoryId}` : "";
+function buildQueryString(params: ProductFetchParams = {}): string {
+  const searchParams = new URLSearchParams();
+  if (params.categoryId !== undefined) searchParams.set("categoryId", String(params.categoryId));
+  if (params.page !== undefined) searchParams.set("page", String(params.page));
+  if (params.limit !== undefined) searchParams.set("limit", String(params.limit));
+  if (params.search) searchParams.set("search", params.search.trim());
+  if (params.sort) searchParams.set("sort", params.sort.trim());
+
+  const qs = searchParams.toString();
+  return qs ? `?${qs}` : "";
+}
+
+const DEFAULT_PAGINATION: PaginationMeta = {
+  page: 1,
+  limit: 12,
+  total: 0,
+  totalPages: 1,
+  hasNextPage: false,
+  hasPrevPage: false,
+};
+
+/**
+ * Server Components — Paginated fetching for category and listing pages
+ */
+export async function fetchPaginatedProductsServer(
+  params: ProductFetchParams = {}
+): Promise<{ products: Product[]; pagination: PaginationMeta }> {
+  const qs = buildQueryString(params);
   const url = serverApiUrl(`/products${qs}`);
 
   try {
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await fetch(url, {
+      next: { revalidate: 120, tags: ["products"] },
+    });
     const body = await parseResponse<Product[]>(res);
-    if (body.success && body.data) return body.data;
+    if (body.success && body.data) {
+      return {
+        products: body.data,
+        pagination: body.pagination || {
+          page: params.page || 1,
+          limit: params.limit || body.data.length,
+          total: body.data.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
+      };
+    }
   } catch (err) {
-    // During build, the backend might not be reachable. 
-    // We catch the error so the build can complete.
-    console.error("fetchProductsServer error (this is expected during build if backend is down):", err);
+    console.error("fetchPaginatedProductsServer error (fallback empty):", err);
   }
 
-  return [];
+  return { products: [], pagination: DEFAULT_PAGINATION };
 }
 
+/**
+ * Backwards-compatible server fetcher (supports either categoryId number or params object)
+ */
+export async function fetchProductsServer(
+  arg?: number | ProductFetchParams
+): Promise<Product[]> {
+  const params: ProductFetchParams =
+    typeof arg === "number" ? { categoryId: arg } : arg || {};
+  const res = await fetchPaginatedProductsServer(params);
+  return res.products;
+}
+
+/**
+ * Client-side paginated fetcher for Infinite Scroll batches
+ */
+export async function fetchPaginatedProductsClient(
+  params: ProductFetchParams = {}
+): Promise<{ products: Product[]; pagination: PaginationMeta }> {
+  const qs = buildQueryString(params);
+  const url = `/api/backend/products${qs}`;
+
+  try {
+    const res = await fetch(url, { method: "GET" });
+    const body = await parseResponse<Product[]>(res);
+    if (body.success && body.data) {
+      return {
+        products: body.data,
+        pagination: body.pagination || {
+          page: params.page || 1,
+          limit: params.limit || body.data.length,
+          total: body.data.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: false,
+        },
+      };
+    }
+  } catch (err) {
+    console.error("fetchPaginatedProductsClient error:", err);
+  }
+
+  return { products: [], pagination: DEFAULT_PAGINATION };
+}
+
+/**
+ * Server Components — fetch single product details
+ */
 export async function fetchProductByIdServer(id: number): Promise<Product | null> {
   try {
-    const res = await fetch(serverApiUrl(`/products/${id}`), { cache: "no-store" });
+    const res = await fetch(serverApiUrl(`/products/${id}`), {
+      next: { revalidate: 60, tags: [`product-${id}`] },
+    });
     const body = await parseResponse<Product>(res);
     if (body.success && body.data) return body.data;
   } catch (err) {

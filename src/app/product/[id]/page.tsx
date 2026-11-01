@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import ProductDetails from "@/components/products/ProductDetails";
 import { fetchProductByIdServer, fetchProductsServer } from "@/lib/products";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60; // 1 minute ISR cache
 
 export default async function ProductPage({
   params,
@@ -22,9 +22,10 @@ export default async function ProductPage({
     notFound();
   }
 
+  // Fetch only up to 9 products in the category (to display 8 similar products)
   const categoryProducts = product.categoryId
-    ? await fetchProductsServer(product.categoryId)
-    : await fetchProductsServer();
+    ? await fetchProductsServer({ categoryId: product.categoryId, limit: 9 })
+    : await fetchProductsServer({ limit: 9 });
 
   const similarProducts = categoryProducts
     .filter((p) => p.id !== product.id)

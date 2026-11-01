@@ -1,5 +1,14 @@
 import type { ProductVariant } from "@/types/productVariant";
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
 export interface Product {
   id: number;
   name: string;
@@ -84,6 +93,13 @@ export interface Product {
     colorFamily?: string | null;
   };
   tags?: string[];
+}
+
+export interface PaginatedProductsResponse {
+  success: boolean;
+  data: Product[];
+  products: Product[];
+  pagination: PaginationMeta;
 }
 
 export type ProductVariableOption = {
