@@ -11,19 +11,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: "Invalid secret token" }, { status: 401 });
     }
 
-    const tag = body.tag || req.nextUrl.searchParams.get("tag");
-    if (tag) {
-      revalidateTag(tag);
-    } else {
-      revalidateTag("products");
-    }
+    const tag = body.tag || req.nextUrl.searchParams.get("tag") || "products";
+    revalidateTag(tag, "max");
 
+    revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/category/[slug]", "page");
 
     return NextResponse.json({
       success: true,
-      message: "Cache revalidated successfully",
+      message: `Cache tag '${tag}' and paths revalidated successfully`,
       revalidatedAt: new Date().toISOString(),
     });
   } catch (err: any) {
@@ -39,7 +36,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, message: "Invalid secret token" }, { status: 401 });
   }
 
-  revalidateTag("products");
+  revalidateTag("products", "max");
+  revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/category/[slug]", "page");
 
@@ -49,4 +47,3 @@ export async function GET(req: NextRequest) {
     revalidatedAt: new Date().toISOString(),
   });
 }
-
