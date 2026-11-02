@@ -286,7 +286,11 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
         </div>
 
         <ProductInfoSections product={product} />
-        <SimilarProducts products={similarProducts} />
+        <SimilarProducts
+          products={similarProducts}
+          categoryId={product.categoryId}
+          currentProductId={product.id}
+        />
       </div>
 
       <MobileStickyCta
