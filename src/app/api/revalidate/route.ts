@@ -1,0 +1,52 @@
+import { revalidateTag, revalidatePath } from "next/cache";
+import { NextRequest, NextResponse } from "next/server";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const secret = body.secret || req.nextUrl.searchParams.get("secret");
+    const expectedSecret = process.env.REVALIDATION_SECRET || "mb-secret-revalidate-token";
+
+    if (secret !== expectedSecret) {
+      return NextResponse.json({ success: false, message: "Invalid secret token" }, { status: 401 });
+    }
+
+    const tag = body.tag || req.nextUrl.searchParams.get("tag");
+    if (tag) {
+      revalidateTag(tag);
+    } else {
+      revalidateTag("products");
+    }
+
+    revalidatePath("/");
+    revalidatePath("/category/[slug]", "page");
+
+    return NextResponse.json({
+      success: true,
+      message: "Cache revalidated successfully",
+      revalidatedAt: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const secret = req.nextUrl.searchParams.get("secret");
+  const expectedSecret = process.env.REVALIDATION_SECRET || "mb-secret-revalidate-token";
+
+  if (secret !== expectedSecret) {
+    return NextResponse.json({ success: false, message: "Invalid secret token" }, { status: 401 });
+  }
+
+  revalidateTag("products");
+  revalidatePath("/");
+  revalidatePath("/category/[slug]", "page");
+
+  return NextResponse.json({
+    success: true,
+    message: "All product caches revalidated",
+    revalidatedAt: new Date().toISOString(),
+  });
+}
+

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import ProductCard from "@/components/products/ProductCard";
-import { fetchProductsServer } from "@/lib/products";
+import { fetchPaginatedProductsServer } from "@/lib/products";
 
-export const revalidate = 120; // 2 minutes ISR edge cache
+export const revalidate = 30; // 30 seconds ISR edge cache for fast live catalog updates
 
 export default async function Home() {
   const categories = [
@@ -13,21 +13,21 @@ export default async function Home() {
     { id: 5, name: "Accessories" },
   ];
 
-  // Fetch initial top 5 products per category concurrently with bounded limit
+  // Fetch up to 8 products per category concurrently for balanced 2-row preview (4 cards/row)
   const categorySections = await Promise.all(
     categories.map(async (category) => {
-      const products = await fetchProductsServer({
+      const { products, pagination } = await fetchPaginatedProductsServer({
         categoryId: category.id,
-        limit: 5,
+        limit: 8,
       });
-      return { category, products };
+      return { category, products, total: pagination?.total ?? products.length };
     })
   );
 
   return (
     <div className="py-12 px-4 md:px-8 bg-gray-50 min-h-screen">
       <div className="container mx-auto space-y-20">
-        {categorySections.map(({ category, products }, sectionIndex) => {
+        {categorySections.map(({ category, products, total }, sectionIndex) => {
           if (!products || products.length === 0) return null;
 
           return (
@@ -45,11 +45,11 @@ export default async function Home() {
                   href={`/category/${category.name.toLowerCase()}`}
                   className="text-sm font-bold text-black hover:text-orange-600 transition-colors uppercase tracking-widest border-b-2 border-black hover:border-orange-600 pb-1"
                 >
-                  View All
+                  View All {total > products.length ? `(${total})` : `(${products.length})`}
                 </Link>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                 {products.map((product, cardIndex) => (
                   <ProductCard
                     key={product.id}

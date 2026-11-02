@@ -69,7 +69,7 @@ export async function fetchPaginatedProductsServer(
 
   try {
     const res = await fetch(url, {
-      next: { revalidate: 120, tags: ["products"] },
+      next: { revalidate: 30, tags: ["products"] },
     });
     const body = await parseResponse<Product[]>(res);
     if (body.success && body.data) {

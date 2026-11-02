@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import InfiniteProductGrid from "@/components/products/InfiniteProductGrid";
 import { fetchPaginatedProductsServer } from "@/lib/products";
 
-export const revalidate = 120; // ISR 2-minute revalidation cache
+export const revalidate = 30; // ISR 30-second revalidation cache
 
 export default async function CategoryPage({
   params,
@@ -16,6 +16,7 @@ export default async function CategoryPage({
     "women": { id: 2, name: "Women" },
     "kids": { id: 3, name: "Kids" },
     "footwear": { id: 4, name: "Footwear" },
+    "shoes": { id: 4, name: "Footwear" },
     "accessories": { id: 5, name: "Accessories" },
   };
 
