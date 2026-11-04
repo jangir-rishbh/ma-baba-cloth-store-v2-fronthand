@@ -14,13 +14,20 @@ export async function POST(req: NextRequest) {
     const tag = body.tag || req.nextUrl.searchParams.get("tag") || "products";
     revalidateTag(tag, "max");
 
+    // Default general paths
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/category/[slug]", "page");
 
+    // Specific path revalidation if supplied (e.g. /product/192)
+    if (body.path && typeof body.path === "string") {
+      revalidatePath(body.path);
+    }
+
     return NextResponse.json({
       success: true,
       message: `Cache tag '${tag}' and paths revalidated successfully`,
+      path: body.path || null,
       revalidatedAt: new Date().toISOString(),
     });
   } catch (err: any) {
