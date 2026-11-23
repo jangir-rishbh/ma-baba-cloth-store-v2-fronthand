@@ -1,6 +1,11 @@
 export type VariantSize = {
   size: string;
   stock: number;
+  sizeName?: string;
+  sku?: string | null;
+  price?: number | string | null;
+  mrp?: number | string | null;
+  costPrice?: number | string | null;
 };
 
 export type ProductVariant = {

@@ -95,7 +95,7 @@ export default function WishlistItemCard({
               </div>
             )}
             <p className="mb-0.5 text-[10px] font-bold uppercase tracking-widest text-orange-600">
-              {product?.categoryId ? CATEGORY_MAP[product.categoryId] : ""}
+              {product?.categoryName || product?.category?.name || (product?.categoryId ? CATEGORY_MAP[product.categoryId] : "")}
             </p>
             <Link
               href={`/product/${item.product_id}`}

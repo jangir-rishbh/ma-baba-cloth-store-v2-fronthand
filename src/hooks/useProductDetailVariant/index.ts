@@ -151,7 +151,44 @@ export function useProductDetailVariant(product: Product) {
     [variantImages, currentImageIndex, isVariableProduct, activeVariant, product.image]
   );
 
-  const currentPrice = activeVariant?.price ?? product.price;
+  const selectedSizeData = useMemo((): VariantSize | null => {
+    if (!selectedSize || !variantSizes.length) return null;
+    return (
+      variantSizes.find(
+        (s) => s.size === selectedSize || (s as any).sizeName === selectedSize
+      ) ?? null
+    );
+  }, [selectedSize, variantSizes]);
+
+  const currentPrice = useMemo(() => {
+    if (selectedSize) {
+      if (selectedSizeData?.price != null && Number(selectedSizeData.price) > 0) {
+        return Number(selectedSizeData.price);
+      }
+      if (product.sizePricing?.[selectedSize]?.price != null) {
+        const p = Number(product.sizePricing[selectedSize].price);
+        if (!isNaN(p) && p > 0) return p;
+      }
+    }
+    return activeVariant?.price ?? product.price ?? 0;
+  }, [selectedSize, selectedSizeData, product.sizePricing, activeVariant?.price, product.price]);
+
+  const currentMrp = useMemo(() => {
+    if (selectedSize) {
+      if (selectedSizeData?.mrp != null && Number(selectedSizeData.mrp) > 0) {
+        return Number(selectedSizeData.mrp);
+      }
+      if (product.sizePricing?.[selectedSize]?.mrp != null) {
+        const m = Number(product.sizePricing[selectedSize].mrp);
+        if (!isNaN(m) && m > 0) return m;
+      }
+    }
+    return (
+      activeVariant?.mrp && activeVariant.mrp > 0
+        ? activeVariant.mrp
+        : (product.mrp ?? product.originalPrice ?? null)
+    );
+  }, [selectedSize, selectedSizeData, product.sizePricing, activeVariant?.mrp, product.mrp, product.originalPrice]);
 
   // For embedded sizes, stock depends on selected size
   const displayStock = useMemo(() => {
@@ -210,6 +247,8 @@ export function useProductDetailVariant(product: Product) {
     currentImage,
     currentImageIndex,
     currentPrice,
+    currentMrp,
+    selectedSizeData,
     activeVariant,
     variantImages,
     displayStock,

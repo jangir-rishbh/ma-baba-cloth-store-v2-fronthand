@@ -44,7 +44,7 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
         {/* Brand Info */}
         <div className="space-y-4">
-          <Link href="/" className="flex items-center gap-3 group">
+          <Link href="/category/men" className="flex items-center gap-3 group">
             <div className="relative h-11 w-11 rounded-xl overflow-hidden shadow-xs border border-rose-100 flex-shrink-0">
               <Image
                 src="/logo.png"

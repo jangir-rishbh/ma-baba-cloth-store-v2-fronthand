@@ -260,7 +260,7 @@ export default function ProfilePage() {
 
   function handleLogout() {
     clearAuth();
-    router.push("/login");
+    router.push("/category/men");
   }
 
   function handleToggleChangePassword() {

@@ -28,6 +28,7 @@ export default function LoginForm() {
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const registered = searchParams.get("registered") === "1";
+  const redirectUrl = searchParams.get("redirect") || "/category/men";
   const isEmailVerifyStep = step === "verify-email-otp";
 
   // OTP countdown timer
@@ -98,7 +99,7 @@ export default function LoginForm() {
       // Direct login without OTP (e.g. for admin@mababa.store)
       if (result.data?.session && result.data?.user) {
         saveAuth(result.data.session, result.data.user);
-        router.push("/");
+        router.push(redirectUrl);
         return;
       }
 
@@ -180,7 +181,7 @@ export default function LoginForm() {
           return;
         }
         saveAuth(result.data.session, result.data.user);
-        router.push("/");
+        router.push(redirectUrl);
       } else {
         // Verify login OTP (works for both email & mobile OTP)
         const result = await loginVerifyOtp(email, otpString);
@@ -189,7 +190,7 @@ export default function LoginForm() {
           return;
         }
         saveAuth(result.data.session, result.data.user);
-        router.push("/");
+        router.push(redirectUrl);
       }
     } catch {
       setError("Server error. Please contact the administrator.");

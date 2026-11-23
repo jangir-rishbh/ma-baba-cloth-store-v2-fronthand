@@ -27,6 +27,7 @@ const CATEGORY_MAP: Record<number, string> = {
 type ProductBuyBoxProps = {
   product: Product;
   currentPrice: number | null;
+  currentMrp?: number | null;
   isVariableProduct: boolean;
   colorKey: string | null;
   colorOptions: string[];
@@ -54,6 +55,7 @@ function formatInr(value: number) {
 export default function ProductBuyBox({
   product,
   currentPrice,
+  currentMrp,
   isVariableProduct,
   colorKey,
   colorOptions,
@@ -74,7 +76,7 @@ export default function ProductBuyBox({
   onShare,
 }: ProductBuyBoxProps) {
   const price = currentPrice ?? 0;
-  const mrp = product.mrp ?? product.originalPrice ?? null;
+  const mrp = currentMrp && currentMrp > 0 ? currentMrp : (product.mrp ?? product.originalPrice ?? null);
   const showMrp = mrp != null && mrp > price;
   const discountPct =
     product.discount && product.discount > 0
@@ -84,7 +86,11 @@ export default function ProductBuyBox({
         : 0;
 
   const categoryLabel =
-    (product.categoryId && CATEGORY_MAP[product.categoryId]) || 'Uncategorized';
+    product.categoryName ||
+    product.category?.name ||
+    product.rootCategoryName ||
+    (product.categoryId && CATEGORY_MAP[product.categoryId]) ||
+    'Men';
 
   return (
     <div className="flex flex-col">

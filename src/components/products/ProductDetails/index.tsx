@@ -44,6 +44,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
     currentImage,
     currentImageIndex,
     currentPrice,
+    currentMrp,
     activeVariant,
     variantImages,
     outOfStock,
@@ -72,12 +73,21 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
     ? isInCart(activeVariant.id)
     : isInCart(product.id);
 
-  const categorySlug = (
+  const displayCategoryName =
+    product.categoryName ||
+    product.category?.name ||
+    product.rootCategoryName ||
     (product.categoryId && CATEGORY_MAP[product.categoryId]) ||
-    ''
+    'Men';
+
+  const categorySlug = (
+    product.rootCategorySlug ||
+    product.categorySlug ||
+    product.category?.slug ||
+    displayCategoryName
   )
     .toLowerCase()
-    .replace(' ', '-');
+    .replace(/\s+/g, '-');
 
   const handleAddToCart = async () => {
     if (usesEmbeddedSizes && !selectedSize) {
@@ -95,10 +105,12 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
       return;
     }
 
-    const currentMrp =
-      activeVariant?.mrp && activeVariant.mrp > 0
-        ? activeVariant.mrp
-        : (product.mrp ?? product.originalPrice ?? null);
+    const currentFinalMrp =
+      currentMrp && currentMrp > 0
+        ? currentMrp
+        : (activeVariant?.mrp && activeVariant.mrp > 0
+          ? activeVariant.mrp
+          : (product.mrp ?? product.originalPrice ?? null));
 
     try {
       const success = await optimisticAddToCart({
@@ -109,7 +121,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
           id: product.id,
           name: product.name,
           price: currentPrice,
-          mrp: currentMrp,
+          mrp: currentFinalMrp,
           image: currentImage,
           rating: Number(product.rating),
           categoryId: product.categoryId,
@@ -210,7 +222,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
   };
 
   const price = currentPrice ?? 0;
-  const mrp = product.mrp ?? product.originalPrice ?? null;
+  const mrp = currentMrp && currentMrp > 0 ? currentMrp : (product.mrp ?? product.originalPrice ?? null);
 
   return (
     <div className="bg-white min-h-screen pb-24 sm:pb-8">
@@ -230,16 +242,30 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
                   Home
                 </Link>
               </li>
-              <ChevronRight size={14} className="shrink-0" />
-              <li className="truncate">
-                <Link
-                  href={`/category/${categorySlug}`}
-                  className="hover:text-black"
-                >
-                  {(product.categoryId && CATEGORY_MAP[product.categoryId]) ||
-                    'Uncategorized'}
-                </Link>
-              </li>
+              {product.breadcrumbs && product.breadcrumbs.length > 1 ? (
+                product.breadcrumbs.slice(1).map((b, bIdx) => (
+                  <React.Fragment key={bIdx}>
+                    <ChevronRight size={14} className="shrink-0 text-gray-400" />
+                    <li className="truncate">
+                      <Link href={b.url} className="hover:text-black">
+                        {b.name}
+                      </Link>
+                    </li>
+                  </React.Fragment>
+                ))
+              ) : (
+                <>
+                  <ChevronRight size={14} className="shrink-0 text-gray-400" />
+                  <li className="truncate">
+                    <Link
+                      href={`/category/${categorySlug}`}
+                      className="hover:text-black"
+                    >
+                      {displayCategoryName}
+                    </Link>
+                  </li>
+                </>
+              )}
               <ChevronRight size={14} className="shrink-0" />
               <li className="text-black truncate max-w-[120px] sm:max-w-[240px]">
                 {product.name}
@@ -267,6 +293,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
           <ProductBuyBox
             product={product}
             currentPrice={currentPrice}
+            currentMrp={currentMrp}
             isVariableProduct={isVariableProduct}
             colorKey={colorKey}
             colorOptions={colorOptions}

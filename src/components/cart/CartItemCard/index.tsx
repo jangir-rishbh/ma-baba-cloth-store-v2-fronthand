@@ -80,9 +80,9 @@ export default function CartItemCard({
                 </div>
               </div>
             )}
-            {product?.categoryId && (
+            {(product?.categoryName || product?.category?.name || product?.categoryId) && (
               <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-orange-600">
-                {CATEGORY_MAP[product.categoryId]}
+                {product?.categoryName || product?.category?.name || (product?.categoryId ? CATEGORY_MAP[product.categoryId] : "")}
               </p>
             )}
             <h3 className="line-clamp-2 text-[13px] font-semibold leading-snug text-gray-900 transition-colors duration-200 group-hover:text-orange-600 sm:text-sm">

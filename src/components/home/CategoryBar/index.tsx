@@ -14,8 +14,10 @@ const CategoryBar = () => {
         <ul className="flex items-center justify-start md:justify-center space-x-8 py-4 min-w-max">
           {NAV_CATEGORIES.map((category) => {
             const href = `/category/${category.toLowerCase().replace(' ', '-')}`;
-            const isActive = pathname === href;
-            
+            const isActive =
+              pathname === href ||
+              (category === 'Men' && (pathname === '/' || pathname === '/category/men'));
+
             return (
               <li key={category} className="relative group">
                 <Link

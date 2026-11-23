@@ -14,6 +14,22 @@ export interface Product {
   name: string;
   description?: string;
   categoryId?: number | null;
+  categoryName?: string | null;
+  categorySlug?: string | null;
+  parentCategoryName?: string | null;
+  parentCategorySlug?: string | null;
+  rootCategoryName?: string | null;
+  rootCategorySlug?: string | null;
+  category?: {
+    id: number;
+    name: string;
+    slug: string;
+    parentName?: string | null;
+    parentSlug?: string | null;
+    rootName?: string | null;
+    rootSlug?: string | null;
+  } | null;
+  breadcrumbs?: { name: string; url: string }[];
   price: number | null; // Min price for variable products, or single price
   sellingPrice?: number | null;
   mrp?: number | null;
@@ -94,6 +110,8 @@ export interface Product {
     colorFamily?: string | null;
   };
   tags?: string[];
+  sizePricing?: Record<string, { mrp?: number | string; price?: number | string; costPrice?: number | string; sku?: string; stock?: number | string }> | null;
+  sizeMeasurements?: Record<string, Record<string, string>> | null;
 }
 
 export interface PaginatedProductsResponse {

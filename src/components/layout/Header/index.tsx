@@ -49,7 +49,7 @@ const Header = () => {
       console.error("Logout failed:", err);
     } finally {
       clearAuth();
-      router.push("/login");
+      router.push("/category/men");
     }
   };
 
@@ -58,7 +58,7 @@ const Header = () => {
       <div className="border-b border-gray-100">
         <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-8">
           <div className="flex-shrink-0">
-            <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group cursor-pointer leading-none">
+            <Link href="/category/men" className="flex items-center gap-2.5 sm:gap-3 group cursor-pointer leading-none">
               <div className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-xl overflow-hidden shadow-xs border border-rose-100/80 group-hover:scale-105 transition-transform duration-300">
                 <Image
                   src="/logo.png"

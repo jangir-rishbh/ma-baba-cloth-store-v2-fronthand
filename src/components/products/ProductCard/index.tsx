@@ -117,7 +117,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
         </div>
 
         <p className="text-[11px] text-orange-600 font-bold uppercase tracking-widest mb-1">
-          {product.categoryId ? (CATEGORY_MAP[product.categoryId] || 'Collection') : 'Collection'}
+          {product.categoryName || product.category?.name || (product.categoryId ? (CATEGORY_MAP[product.categoryId] || 'Collection') : 'Collection')}
         </p>
 
         <Link href={`/product/${product.id}`}>
