@@ -6,8 +6,52 @@ import AppProviders from "@/components/providers/AppProviders";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Ma Baba Cloth Store | Premium Clothing & Ethnic Apparel",
-  description: "Ma Baba Cloth Store — premium apparel, sarees, and more.",
+  metadataBase: new URL("https://www.mababa.store"),
+  title: {
+    default: "Ma Baba Cloth Store | Premium Clothing & Ethnic Apparel",
+    template: "%s | Ma Baba Cloth Store",
+  },
+  description: "Ma Baba Cloth Store — Authentic everyday comfort and festive elegance with premium textiles, sarees, and modern apparel.",
+  applicationName: "Ma Baba Cloth Store",
+  authors: [{ name: "Ma Baba Cloth Store" }],
+  generator: "Next.js",
+  keywords: [
+    "Ma Baba Cloth Store",
+    "mababa store",
+    "mababa.store",
+    "online clothing store",
+    "ethnic wear",
+    "sarees",
+    "men clothing",
+    "women collection",
+    "kids clothing",
+    "traditional apparel",
+  ],
+  alternates: {
+    canonical: "https://www.mababa.store",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: "https://www.mababa.store",
+    siteName: "Ma Baba Cloth Store",
+    title: "Ma Baba Cloth Store | Premium Clothing & Ethnic Apparel",
+    description: "Shop premium everyday comfort and festive elegance at Ma Baba Cloth Store.",
+    images: [
+      {
+        url: "/logo.png",
+        width: 1200,
+        height: 1200,
+        alt: "Ma Baba Cloth Store",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Ma Baba Cloth Store",
+    description: "Shop premium everyday comfort and festive elegance at Ma Baba Cloth Store.",
+    images: ["/logo.png"],
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -32,6 +76,45 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Ma Baba Cloth Store",
+  alternateName: [
+    "mababa.store",
+    "www.mababa.store",
+    "Ma Baba",
+    "MB Cloth Store",
+  ],
+  url: "https://www.mababa.store",
+  potentialAction: {
+    "@type": "SearchAction",
+    target: {
+      "@type": "EntryPoint",
+      urlTemplate: "https://www.mababa.store/?search={search_term_string}",
+    },
+    "query-input": "required name=search_term_string",
+  },
+};
+
+const storeJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ClothingStore",
+  name: "Ma Baba Cloth Store",
+  url: "https://www.mababa.store",
+  logo: "https://www.mababa.store/logo.png",
+  image: "https://www.mababa.store/logo.png",
+  telephone: "+91 98765 43210",
+  email: "support@mababa.store",
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Jaipur",
+    addressRegion: "Rajasthan",
+    addressCountry: "IN",
+  },
+  priceRange: "₹₹",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -42,6 +125,16 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-gray-50">
         <AppProviders>
           <LayoutContent>{children}</LayoutContent>

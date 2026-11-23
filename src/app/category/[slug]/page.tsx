@@ -1,8 +1,66 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import InfiniteProductGrid from "@/components/products/InfiniteProductGrid";
 import { fetchPaginatedProductsServer } from "@/lib/products";
 
 export const revalidate = 30; // ISR 30-second revalidation cache
+
+const CATEGORY_SLUGS: Record<string, { id: number; name: string }> = {
+  men: { id: 1, name: "Men" },
+  women: { id: 2, name: "Women" },
+  kids: { id: 3, name: "Kids" },
+  footwear: { id: 4, name: "Footwear" },
+  shoes: { id: 4, name: "Footwear" },
+  accessories: { id: 5, name: "Accessories" },
+};
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const category = CATEGORY_SLUGS[slug.toLowerCase()];
+
+  if (!category) {
+    return {
+      title: "Collection Not Found",
+    };
+  }
+
+  const title = `${category.name} Collection`;
+  const description = `Shop authentic and premium ${category.name.toLowerCase()} collection at Ma Baba Cloth Store. Everyday comfort and festive elegance with best prices.`;
+  const canonicalUrl = `https://www.mababa.store/category/${slug.toLowerCase()}`;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      title: `${category.name} Collection | Ma Baba Cloth Store`,
+      description,
+      url: canonicalUrl,
+      siteName: "Ma Baba Cloth Store",
+      type: "website",
+      images: [
+        {
+          url: "/logo.png",
+          width: 1200,
+          height: 1200,
+          alt: `${category.name} Collection - Ma Baba Cloth Store`,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${category.name} Collection | Ma Baba Cloth Store`,
+      description,
+      images: ["/logo.png"],
+    },
+  };
+}
 
 export default async function CategoryPage({
   params,
@@ -10,16 +68,6 @@ export default async function CategoryPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-
-  const CATEGORY_SLUGS: Record<string, { id: number; name: string }> = {
-    "men": { id: 1, name: "Men" },
-    "women": { id: 2, name: "Women" },
-    "kids": { id: 3, name: "Kids" },
-    "footwear": { id: 4, name: "Footwear" },
-    "shoes": { id: 4, name: "Footwear" },
-    "accessories": { id: 5, name: "Accessories" },
-  };
-
   const category = CATEGORY_SLUGS[slug.toLowerCase()];
 
   if (!category) {

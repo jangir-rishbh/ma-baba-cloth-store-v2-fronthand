@@ -114,7 +114,7 @@ export default function CustomerInvoiceModal({ order, onClose }: Props) {
                   <h1 className="text-2xl font-black tracking-tight text-slate-900">MA BABA CLOTH STORE</h1>
                   <p className="text-xs text-slate-500 font-bold mt-0.5">Authentic Traditional & Modern Apparel</p>
                   <p className="text-xs text-slate-500">GSTIN: 08AABCM1234F1Z8</p>
-                  <p className="text-xs text-slate-500">Website: https://mababacloth.com</p>
+                  <p className="text-xs text-slate-500">Website: https://www.mababa.store</p>
                 </div>
               </div>
               <div className="text-right">
