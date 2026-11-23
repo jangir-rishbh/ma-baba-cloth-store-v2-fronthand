@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef } from "react";
+import Image from "next/image";
 import { Printer, X, Download, Package } from "lucide-react";
 import type { Order } from "@/types/order";
 
@@ -99,11 +100,22 @@ export default function CustomerInvoiceModal({ order, onClose }: Props) {
         <div className="p-8 overflow-y-auto" ref={printAreaRef}>
           <div id="customer-invoice" className="bg-white text-slate-900 font-sans space-y-6">
             <div className="flex items-start justify-between border-b-2 border-slate-900 pb-6">
-              <div>
-                <h1 className="text-2xl font-black tracking-tight text-slate-900">MA BABA CLOTH STORE</h1>
-                <p className="text-xs text-slate-500 font-bold mt-1">Authentic Traditional & Modern Apparel</p>
-                <p className="text-xs text-slate-500">GSTIN: 08AABCM1234F1Z8</p>
-                <p className="text-xs text-slate-500">Website: https://mababacloth.com</p>
+              <div className="flex items-center gap-4">
+                <div className="relative h-14 w-14 rounded-xl overflow-hidden border border-slate-200 flex-shrink-0">
+                  <Image
+                    src="/logo.png"
+                    alt="Ma Baba Cloth Store Logo"
+                    width={56}
+                    height={56}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div>
+                  <h1 className="text-2xl font-black tracking-tight text-slate-900">MA BABA CLOTH STORE</h1>
+                  <p className="text-xs text-slate-500 font-bold mt-0.5">Authentic Traditional & Modern Apparel</p>
+                  <p className="text-xs text-slate-500">GSTIN: 08AABCM1234F1Z8</p>
+                  <p className="text-xs text-slate-500">Website: https://mababacloth.com</p>
+                </div>
               </div>
               <div className="text-right">
                 <p className="text-sm font-black text-slate-900">TAX INVOICE</p>

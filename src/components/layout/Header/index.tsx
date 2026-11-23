@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ShoppingCart, Search, User, Heart, LogOut, X, MapPin } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import CategoryBar from "@/components/home/CategoryBar";
 import { getStoredUser, clearAuth } from "@/lib/auth";
 import { logout, type AuthUser } from "@/lib/api";
@@ -57,10 +58,25 @@ const Header = () => {
       <div className="border-b border-gray-100">
         <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-8">
           <div className="flex-shrink-0">
-            <Link href="/" className="flex items-center group cursor-pointer leading-none">
-              <span className="text-sm sm:text-2xl md:text-3xl font-black tracking-tighter whitespace-nowrap bg-clip-text text-transparent bg-gradient-to-br from-gray-900 via-orange-600 to-red-600">
-                Ma Baba Cloth Store
-              </span>
+            <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group cursor-pointer leading-none">
+              <div className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-xl overflow-hidden shadow-xs border border-rose-100/80 group-hover:scale-105 transition-transform duration-300">
+                <Image
+                  src="/logo.png"
+                  alt="Ma Baba Cloth Store"
+                  width={48}
+                  height={48}
+                  className="h-full w-full object-cover"
+                  priority
+                />
+              </div>
+              <div className="flex flex-col">
+                <span className="text-sm sm:text-2xl md:text-3xl font-black tracking-tighter whitespace-nowrap bg-clip-text text-transparent bg-gradient-to-br from-gray-900 via-orange-600 to-red-600">
+                  Ma Baba Cloth Store
+                </span>
+                <span className="hidden sm:block text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                  Premium Apparel & Sarees
+                </span>
+              </div>
             </Link>
           </div>
 

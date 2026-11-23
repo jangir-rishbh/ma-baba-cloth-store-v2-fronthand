@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { Eye, EyeOff, Lock, Mail, User, Check, ArrowRight, ArrowLeft, RefreshCw, Camera } from "lucide-react";
@@ -301,8 +302,18 @@ export default function RegisterForm() {
 
   return (
     <div className="w-full max-w-2xl">
-      <div className="mb-8 text-center">
-        <Link href="/" className="inline-block">
+      <div className="mb-8 text-center flex flex-col items-center">
+        <Link href="/" className="inline-flex flex-col items-center group">
+          <div className="relative h-16 w-16 mb-3 rounded-2xl overflow-hidden shadow-sm border border-rose-100 group-hover:scale-105 transition-transform duration-300">
+            <Image
+              src="/logo.png"
+              alt="Ma Baba Cloth Store Logo"
+              width={64}
+              height={64}
+              className="h-full w-full object-cover"
+              priority
+            />
+          </div>
           <span className="bg-gradient-to-br from-gray-900 via-orange-600 to-red-600 bg-clip-text text-2xl font-black tracking-tighter text-transparent">
             Ma Baba Cloth Store
           </span>

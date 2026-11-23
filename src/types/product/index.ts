@@ -21,6 +21,7 @@ export interface Product {
   pricingMode?: string | null;
   stock: number; // Total stock for variable products, or single stock
   image: string | null;
+  media?: { url: string; isMain?: boolean }[];
   rating: number;
   isNew: boolean;
   isVariableProduct: boolean;

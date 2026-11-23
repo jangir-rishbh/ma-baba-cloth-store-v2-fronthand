@@ -161,13 +161,8 @@ export default function ProductBuyBox({
         {/* Color */}
         {isVariableProduct && colorOptions.length > 0 && colorKey && (
           <div className="mb-5">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 mb-3">
-              {colorKey}
-              {selectedColor ? (
-                <span className="normal-case tracking-normal font-semibold text-gray-500 ml-2">
-                  : {selectedColor}
-                </span>
-              ) : null}
+            <h3 className="text-sm font-bold text-gray-900 mb-3">
+              Selected Color: <span className="font-semibold text-gray-700 capitalize">{selectedColor || colorOptions[0]}</span>
             </h3>
             <ProductColorSwatches
               colors={colorOptions}

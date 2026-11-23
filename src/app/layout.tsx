@@ -6,8 +6,20 @@ import AppProviders from "@/components/providers/AppProviders";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Ma Baba Cloth Store",
+  title: "Ma Baba Cloth Store | Premium Clothing & Ethnic Apparel",
   description: "Ma Baba Cloth Store — premium apparel, sarees, and more.",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.png", type: "image/png", sizes: "192x192" },
+      { url: "/logo.png", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      { url: "/logo.png" },
+    ],
+    shortcut: ["/favicon.ico"],
+  },
 };
 
 const geistSans = Geist({

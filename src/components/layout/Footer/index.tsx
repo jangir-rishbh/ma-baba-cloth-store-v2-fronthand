@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ShieldCheck, Truck, RotateCcw, Heart, Phone, Mail, MapPin } from "lucide-react";
 
 export default function Footer() {
@@ -43,8 +44,24 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
         {/* Brand Info */}
         <div className="space-y-4">
-          <Link href="/" className="inline-block text-xl font-black text-gray-900 tracking-tight uppercase">
-            Ma Baba <span className="text-orange-600">Cloth Store</span>
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="relative h-11 w-11 rounded-xl overflow-hidden shadow-xs border border-rose-100 flex-shrink-0">
+              <Image
+                src="/logo.png"
+                alt="Ma Baba Cloth Store Logo"
+                width={44}
+                height={44}
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div>
+              <span className="text-lg font-black text-gray-900 tracking-tight uppercase group-hover:text-orange-600 transition-colors">
+                Ma Baba <span className="text-orange-600">Cloth Store</span>
+              </span>
+              <p className="text-[10px] font-bold tracking-widest text-gray-400 uppercase">
+                Premium Apparel Since 1998
+              </p>
+            </div>
           </Link>
           <p className="text-xs text-gray-500 leading-relaxed">
             Crafting premium everyday comfort and festive elegance with authentic textiles and timeless designs.

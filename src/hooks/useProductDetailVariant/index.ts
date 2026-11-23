@@ -119,12 +119,16 @@ export function useProductDetailVariant(product: Product) {
     return variantSizes.filter((s) => s.stock > 0);
   }, [variantSizes]);
 
-  // Clear selected size when color changes (for embedded sizes system)
+  // Clear selected size when color changes (or auto-select if single size available)
   useEffect(() => {
     if (usesEmbeddedSizes) {
-      setSelectedSize("");
+      if (variantSizes.length === 1) {
+        setSelectedSize(variantSizes[0].size);
+      } else {
+        setSelectedSize("");
+      }
     }
-  }, [selectedColor, usesEmbeddedSizes]);
+  }, [selectedColor, usesEmbeddedSizes, variantSizes]);
 
   useEffect(() => {
     setCurrentImageIndex(0);
