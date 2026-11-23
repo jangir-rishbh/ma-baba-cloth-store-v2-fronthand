@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     canonical: "https://www.mababa.store",
   },
   verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    google: "1p1kP5PHhOBO6z8D7Lk5VCxqOZZIn2dAXXW4yr4u3Ws",
   },
   openGraph: {
     type: "website",
@@ -129,6 +129,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
+        <meta
+          name="google-site-verification"
+          content="1p1kP5PHhOBO6z8D7Lk5VCxqOZZIn2dAXXW4yr4u3Ws"
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
