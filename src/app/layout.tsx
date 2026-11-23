@@ -30,6 +30,9 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://www.mababa.store",
   },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+  },
   openGraph: {
     type: "website",
     locale: "en_IN",
@@ -104,7 +107,7 @@ const storeJsonLd = {
   url: "https://www.mababa.store",
   logo: "https://www.mababa.store/logo.png",
   image: "https://www.mababa.store/logo.png",
-  telephone: "+91 98765 43210",
+  telephone: "+91 88755 89221",
   email: "support@mababa.store",
   address: {
     "@type": "PostalAddress",

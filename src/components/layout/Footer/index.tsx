@@ -73,7 +73,7 @@ export default function Footer() {
             </p>
             <p className="flex items-center gap-2">
               <Phone className="w-3.5 h-3.5 text-orange-600" />
-              +91 98765 43210 (Mon - Sat, 10am - 7pm)
+              +91 88755 89221 (Mon - Sat, 10am - 7pm)
             </p>
           </div>
         </div>
