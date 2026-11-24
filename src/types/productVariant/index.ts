@@ -1,4 +1,5 @@
 export type VariantSize = {
+  id?: number | string;
   size: string;
   stock: number;
   sizeName?: string;

@@ -108,10 +108,19 @@ export function useProductDetailVariant(product: Product) {
     return product.variants[0] ?? null;
   }, [isVariableProduct, product.variants, selectedAttributes, selectedColor, colorKey, usesEmbeddedSizes]);
 
-  // Get sizes for the selected variant (embedded sizes system)
+  // Get sizes for the selected variant (embedded sizes system) with defensive deduplication
   const variantSizes = useMemo((): VariantSize[] => {
     if (!usesEmbeddedSizes || !activeVariant?.sizes) return [];
-    return activeVariant.sizes;
+    const seen = new Set<string>();
+    const uniqueSizes: VariantSize[] = [];
+    for (const s of activeVariant.sizes) {
+      const sizeKey = (s.size || (s as any).sizeName || "").trim().toUpperCase();
+      if (sizeKey && !seen.has(sizeKey)) {
+        seen.add(sizeKey);
+        uniqueSizes.push(s);
+      }
+    }
+    return uniqueSizes;
   }, [usesEmbeddedSizes, activeVariant?.sizes]);
 
   // Filter available (in-stock) sizes

@@ -193,11 +193,11 @@ export default function ProductBuyBox({
               ) : null}
             </h3>
             <div className="flex flex-wrap gap-2.5">
-              {variantSizes.map((vs) => {
+              {variantSizes.map((vs, idx) => {
                 const isOutOfStock = vs.stock <= 0;
                 return (
                   <button
-                    key={vs.size}
+                    key={vs.id ? `variant-size-${vs.id}` : `variant-size-${vs.size}-${idx}`}
                     type="button"
                     onClick={() => !isOutOfStock && onSelectSize(vs.size)}
                     disabled={isOutOfStock}
