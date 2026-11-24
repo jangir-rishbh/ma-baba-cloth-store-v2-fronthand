@@ -29,27 +29,15 @@ export function setAccessToken(token: string | null): void {
 }
 
 export function getAccessToken(): string | null {
-  if (inMemoryAccessToken) return inMemoryAccessToken;
-  if (typeof window !== "undefined") {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.access_token) {
-          inMemoryAccessToken = parsed.access_token;
-          return parsed.access_token;
-        }
-      }
-    } catch {}
-  }
-  return null;
+  return inMemoryAccessToken;
 }
 
 export function saveAuth(session: AuthSession, user: AuthUser): void {
   if (typeof window === "undefined") return;
   inMemoryAccessToken = session.access_token;
   try {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    // Security Hardening: Never store raw access tokens in localStorage (XSS prevention)
+    localStorage.removeItem(SESSION_KEY);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
   } catch {}
   notifyAuthChange();
@@ -119,13 +107,8 @@ export async function refreshAuthToken(): Promise<string | null> {
       if (newToken) {
         inMemoryAccessToken = newToken;
         try {
-          localStorage.setItem(
-            SESSION_KEY,
-            JSON.stringify({
-              access_token: newToken,
-              refresh_token: "",
-            })
-          );
+          // Security Hardening: Never persist access tokens in localStorage
+          localStorage.removeItem(SESSION_KEY);
         } catch {}
         if (json?.data?.user) {
           updateStoredUser(json.data.user);
