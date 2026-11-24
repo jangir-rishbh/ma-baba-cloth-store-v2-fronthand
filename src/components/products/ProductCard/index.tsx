@@ -19,6 +19,7 @@ interface ProductCardProps {
 
 const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
+  const [imageError, setImageError] = useState(false);
   const router = useRouter();
   const { showToast } = useToast();
   const { isInWishlist, toggleWishlist } = useWishlist();
@@ -65,7 +66,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
     <div className="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-xl transition-all duration-500 flex flex-col h-full">
       <div className="relative aspect-[3/4] overflow-hidden bg-gray-100">
         <Link href={`/product/${product.id}`} className="absolute inset-0 z-0">
-          {cardImage ? (
+          {cardImage && !imageError ? (
             <Image
               src={cardImage}
               alt={product.name}
@@ -73,6 +74,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               priority={priority}
               loading={priority ? undefined : "lazy"}
+              onError={() => setImageError(true)}
               className="object-cover group-hover:scale-110 transition-transform duration-700"
             />
           ) : (

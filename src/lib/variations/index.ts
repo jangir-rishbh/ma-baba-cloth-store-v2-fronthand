@@ -117,8 +117,15 @@ export type VariantThumbnail = {
 
 /** Get all image URLs for a single variant (variant_images table se, ya legacy comma-separated se) */
 export function getVariantGallery(variant: ProductVariant | null | undefined): string[] {
-  if (variant?.images?.length) return variant.images;
-  if (variant?.image?.trim()) return variant.image.split(",").map((u) => u.trim()).filter(Boolean);
+  if (variant?.images?.length) {
+    return variant.images.filter((u) => u && !u.includes("example.com") && (u.startsWith("http") || u.startsWith("/")));
+  }
+  if (variant?.image?.trim()) {
+    return variant.image
+      .split(",")
+      .map((u) => u.trim())
+      .filter((u) => u && !u.includes("example.com") && (u.startsWith("http") || u.startsWith("/")));
+  }
   return [];
 }
 
