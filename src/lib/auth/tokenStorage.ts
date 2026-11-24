@@ -89,10 +89,19 @@ export async function refreshAuthToken(): Promise<string | null> {
       });
 
       if (!res.ok) {
-        // Only clear persistent auth if backend explicitly rejected session (401/403).
-        // Transient server downtime or 5xx errors should never wipe user session.
-        if (res.status === 401 || res.status === 403) {
-          clearAuth();
+        try {
+          const errData = await res.json();
+          // Only clear persistent auth if backend explicitly confirmed token was invalid or revoked.
+          // Never wipe user on COOKIE_MISSING during browser startup or temporary network errors.
+          if (
+            errData?.code === "INVALID_TOKEN" ||
+            errData?.code === "REPLAY_ATTACK_DETECTED" ||
+            errData?.code === "FORBIDDEN"
+          ) {
+            clearAuth();
+          }
+        } catch {
+          // Response body couldn't be parsed - do not wipe user profile
         }
         return null;
       }
@@ -116,7 +125,6 @@ export async function refreshAuthToken(): Promise<string | null> {
         return newToken;
       }
 
-      clearAuth();
       return null;
     } catch (err) {
       console.error("Silent refresh error (network/server):", err);
