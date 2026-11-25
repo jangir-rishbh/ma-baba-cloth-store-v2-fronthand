@@ -124,6 +124,11 @@ export default function ProductBuyBox({
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-1 leading-snug">
               {product.name}
             </h1>
+            {Boolean(product.shortDescription || product.descriptionDetails?.shortDescription) && (
+              <p className="text-sm text-gray-600 mb-2 leading-relaxed">
+                {product.shortDescription || product.descriptionDetails?.shortDescription}
+              </p>
+            )}
             <p className="text-sm sm:text-base text-gray-500 font-medium mb-3">
               {categoryLabel}
             </p>
@@ -137,12 +142,6 @@ export default function ProductBuyBox({
             <Share2 size={22} />
           </button>
         </div>
-
-        {Boolean(product.shortDescription || product.descriptionDetails?.shortDescription) && (
-          <p className="text-xs sm:text-sm text-gray-500 mb-3 -mt-2 leading-relaxed">
-            {product.shortDescription || product.descriptionDetails?.shortDescription}
-          </p>
-        )}
 
         <div className="flex items-center gap-3 mb-5">
           <div className="flex items-center bg-green-600 text-white px-2 py-0.5 rounded text-sm font-bold gap-1">
