@@ -48,8 +48,18 @@ const FILTER_LABELS: Record<string, string> = {
   fit: 'Fit',
   occasion: 'Occasion',
   season: 'Season',
-  colorFamily: 'Color Family',
 };
+
+function isExcludedSpecKey(key: string): boolean {
+  if (!key) return false;
+  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return (
+    normalized.includes('color') ||
+    normalized.includes('colour') ||
+    normalized.includes('silhouette') ||
+    normalized.includes('silouette')
+  );
+}
 
 export default function ProductInfoSections({ product }: ProductInfoSectionsProps) {
   const highlights = product.descriptionDetails?.highlights ?? [];
@@ -70,21 +80,29 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
     [];
   const specs = product.descriptionDetails?.specifications ?? [];
 
-  // Filter rows from product.filters
+  // Filter rows from product.filters (excluding color, colour, silhouette)
   const filterRows = Object.entries(product.filters ?? {})
-    .filter(([, value]) => value != null && String(value).trim() !== '' && String(value).toLowerCase() !== 'none')
+    .filter(([key, value]) => {
+      if (value == null || String(value).trim() === '' || String(value).toLowerCase() === 'none') {
+        return false;
+      }
+      return !isExcludedSpecKey(key);
+    })
     .map(([key, value]) => ({
       key: FILTER_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1),
       value: String(value),
     }));
 
-  // Deduplicate and combine filter rows with product specifications
+  // Deduplicate and combine filter rows with product specifications (excluding color, colour, silhouette)
   const specMap = new Map<string, string>();
   for (const r of filterRows) {
-    if (r.key && r.value) specMap.set(r.key.toLowerCase(), r.value);
+    if (r.key && r.value && !isExcludedSpecKey(r.key)) {
+      specMap.set(r.key.toLowerCase(), r.value);
+    }
   }
   for (const s of specs) {
     if (s.key && s.value && !s.key.startsWith('_')) {
+      if (isExcludedSpecKey(s.key)) continue;
       const lower = s.key.toLowerCase();
       if (!specMap.has(lower)) {
         specMap.set(lower, s.value);
@@ -92,10 +110,12 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
     }
   }
 
-  const allSpecs = Array.from(specMap.entries()).map(([k, v]) => {
-    const displayKey = FILTER_LABELS[k] || k.charAt(0).toUpperCase() + k.slice(1);
-    return { key: displayKey, value: v };
-  });
+  const allSpecs = Array.from(specMap.entries())
+    .filter(([k]) => !isExcludedSpecKey(k))
+    .map(([k, v]) => {
+      const displayKey = FILTER_LABELS[k] || k.charAt(0).toUpperCase() + k.slice(1);
+      return { key: displayKey, value: v };
+    });
 
   // Country of Origin and Package Weight for More Information
   const countryOfOrigin =
