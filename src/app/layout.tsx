@@ -82,14 +82,24 @@ const geistMono = Geist_Mono({
 const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
+  "@id": "https://www.mababa.store/#website",
   name: "Ma Baba Cloth Store",
   alternateName: [
-    "mababa.store",
-    "www.mababa.store",
-    "Ma Baba",
+    "Ma Baba Store",
+    "Ma Baba Cloth",
     "MB Cloth Store",
   ],
-  url: "https://www.mababa.store",
+  url: "https://www.mababa.store/",
+  publisher: {
+    "@type": "Organization",
+    "@id": "https://www.mababa.store/#organization",
+    name: "Ma Baba Cloth Store",
+    url: "https://www.mababa.store/",
+    logo: {
+      "@type": "ImageObject",
+      url: "https://www.mababa.store/logo.png",
+    },
+  },
   potentialAction: {
     "@type": "SearchAction",
     target: {
@@ -103,8 +113,9 @@ const websiteJsonLd = {
 const storeJsonLd = {
   "@context": "https://schema.org",
   "@type": "ClothingStore",
+  "@id": "https://www.mababa.store/#organization",
   name: "Ma Baba Cloth Store",
-  url: "https://www.mababa.store",
+  url: "https://www.mababa.store/",
   logo: "https://www.mababa.store/logo.png",
   image: "https://www.mababa.store/logo.png",
   telephone: "+91 88755 89221",

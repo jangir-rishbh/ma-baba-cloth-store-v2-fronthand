@@ -1,9 +1,26 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import ProductCard from "@/components/products/ProductCard";
 import { fetchPaginatedProductsServer } from "@/lib/products";
 import { Sparkles, ArrowRight, ShieldCheck, Truck, RotateCcw, HeartHandshake } from "lucide-react";
 
 export const revalidate = 30; // 30 seconds ISR edge cache for fast live catalog updates
+
+export const metadata: Metadata = {
+  title: "Ma Baba Cloth Store | Premium Clothing & Ethnic Apparel",
+  description:
+    "Welcome to Ma Baba Cloth Store. Shop handcrafted ethnic textiles, traditional apparel, and contemporary menswear, womenswear, and kidswear.",
+  alternates: {
+    canonical: "https://www.mababa.store",
+  },
+  openGraph: {
+    title: "Ma Baba Cloth Store | Premium Clothing & Ethnic Apparel",
+    description:
+      "Shop authentic everyday comfort and festive elegance with premium textiles, sarees, and modern apparel at Ma Baba Cloth Store.",
+    url: "https://www.mababa.store",
+    siteName: "Ma Baba Cloth Store",
+  },
+};
 
 export default async function Home() {
   const categories = [
