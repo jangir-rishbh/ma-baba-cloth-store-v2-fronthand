@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Star,
   ShoppingBag,
@@ -11,10 +11,14 @@ import {
   ShieldCheck,
   RotateCcw,
   Truck,
+  Flame,
+  Ruler,
+  Banknote,
 } from 'lucide-react';
 import type { Product } from '@/types/product';
 import type { VariantSize } from '@/types/productVariant';
 import ProductColorSwatches from '@/components/products/ProductColorSwatches';
+import SizeChartModal from '../SizeChartModal';
 
 const CATEGORY_MAP: Record<number, string> = {
   1: 'Men',
@@ -39,6 +43,7 @@ type ProductBuyBoxProps = {
   sizeOptions: string[];
   selectedSize: string;
   onSelectSize: (size: string) => void;
+  displayStock?: number;
   outOfStock: boolean;
   quantity: number;
   onQuantityChange: (type: 'inc' | 'dec') => void;
@@ -74,7 +79,21 @@ export default function ProductBuyBox({
   onAddToCart,
   onBuyNow,
   onShare,
+  displayStock,
 }: ProductBuyBoxProps) {
+  const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
+
+  // Size-specific stock calculation
+  const selectedSizeObj = useMemo(() => {
+    if (!selectedSize || !variantSizes?.length) return null;
+    return variantSizes.find((s) => s.size === selectedSize);
+  }, [selectedSize, variantSizes]);
+
+  const currentSizeStock = selectedSizeObj ? selectedSizeObj.stock : (displayStock ?? (outOfStock ? 0 : 10));
+  const isSelectedOutOfStock = selectedSize ? currentSizeStock <= 0 : outOfStock;
+  const lowStockThreshold = product.inventory?.lowStockThreshold || 5;
+  const isLowStock = Boolean(selectedSize && currentSizeStock > 0 && currentSizeStock <= lowStockThreshold);
+
   const price = currentPrice ?? 0;
   const mrp = currentMrp && currentMrp > 0 ? currentMrp : (product.mrp ?? product.originalPrice ?? null);
   const showMrp = mrp != null && mrp > price;
@@ -150,17 +169,28 @@ export default function ProductBuyBox({
             inclusive of all taxes
           </p>
           {isVariableProduct && (
-            <p
-              className={`text-sm font-semibold mt-2 ${
-                outOfStock ? 'text-rose-600' : 'text-emerald-600'
-              }`}
-            >
-              {outOfStock
-                ? 'Out of stock for this combination'
-                : selectedSize || !usesEmbeddedSizes
-                  ? 'In Stock'
-                  : 'Select a size'}
-            </p>
+            <div className="mt-2.5">
+              {!selectedSize && usesEmbeddedSizes ? (
+                <p className="text-sm font-medium text-slate-500">
+                  Please select a size to view availability
+                </p>
+              ) : isSelectedOutOfStock ? (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  <span>Out of stock in Size {selectedSize}</span>
+                </div>
+              ) : isLowStock ? (
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                  <Flame className="h-4 w-4 text-amber-600 fill-amber-500 shrink-0" />
+                  <span>Only {currentSizeStock} left in Size {selectedSize} — order soon!</span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-emerald-700 text-xs font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <span>In Stock</span>
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -184,14 +214,24 @@ export default function ProductBuyBox({
         {/* Size — embedded */}
         {isVariableProduct && usesEmbeddedSizes && variantSizes.length > 0 && (
           <div className="mb-5">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 mb-3">
-              Select Size
-              {selectedSize ? (
-                <span className="normal-case tracking-normal font-semibold text-gray-500 ml-2">
-                  : {selectedSize}
-                </span>
-              ) : null}
-            </h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900">
+                Select Size
+                {selectedSize ? (
+                  <span className="normal-case tracking-normal font-semibold text-gray-500 ml-2">
+                    : {selectedSize}
+                  </span>
+                ) : null}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsSizeChartOpen(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-600 hover:text-pink-700 hover:underline transition"
+              >
+                <Ruler size={14} />
+                <span>Size Chart</span>
+              </button>
+            </div>
             <div className="flex flex-wrap gap-2.5">
               {variantSizes.map((vs, idx) => {
                 const isOutOfStock = vs.stock <= 0;
@@ -205,7 +245,7 @@ export default function ProductBuyBox({
                       selectedSize === vs.size
                         ? 'border-pink-600 text-pink-600 bg-pink-50'
                         : isOutOfStock
-                          ? 'border-gray-100 text-gray-300 cursor-not-allowed line-through'
+                          ? 'border-gray-100 text-gray-300 cursor-not-allowed line-through bg-gray-50'
                           : 'border-gray-300 text-gray-900 hover:border-black'
                     }`}
                   >
@@ -223,14 +263,24 @@ export default function ProductBuyBox({
           !usesEmbeddedSizes &&
           sizeOptions.length > 0 && (
             <div className="mb-5">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 mb-3">
-                Select {sizeKey || 'Size'}
-                {selectedSize ? (
-                  <span className="normal-case tracking-normal font-semibold text-gray-500 ml-2">
-                    : {selectedSize}
-                  </span>
-                ) : null}
-              </h3>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900">
+                  Select {sizeKey || 'Size'}
+                  {selectedSize ? (
+                    <span className="normal-case tracking-normal font-semibold text-gray-500 ml-2">
+                      : {selectedSize}
+                    </span>
+                  ) : null}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsSizeChartOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-600 hover:text-pink-700 hover:underline transition"
+                >
+                  <Ruler size={14} />
+                  <span>Size Chart</span>
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2.5">
                 {sizeOptions.map((size) => (
                   <button
@@ -311,10 +361,13 @@ export default function ProductBuyBox({
                 badge.toLowerCase().includes('return') ||
                 badge.toLowerCase().includes('exchange');
               const isOriginal = badge.toLowerCase().includes('original');
-              const Icon = isReturn ? RotateCcw : isOriginal ? ShieldCheck : Truck;
+              const isCod =
+                badge.toLowerCase().includes('cash') ||
+                badge.toLowerCase().includes('cod');
+              const Icon = isReturn ? RotateCcw : isOriginal ? ShieldCheck : isCod ? Banknote : Truck;
               return (
                 <div key={badge} className="flex items-center space-x-3 text-gray-600">
-                  <Icon size={22} strokeWidth={1.5} className="shrink-0" />
+                  <Icon size={22} strokeWidth={1.5} className="shrink-0 text-gray-700" />
                   <span className="text-xs font-medium leading-tight">{badge}</span>
                 </div>
               );
@@ -322,19 +375,19 @@ export default function ProductBuyBox({
           : (
             <>
               <div className="flex items-center space-x-3 text-gray-600">
-                <Truck size={22} strokeWidth={1.5} className="shrink-0" />
+                <Truck size={22} strokeWidth={1.5} className="shrink-0 text-gray-700" />
                 <span className="text-xs font-medium leading-tight">
                   Fast Delivery Available
                 </span>
               </div>
               <div className="flex items-center space-x-3 text-gray-600">
-                <RotateCcw size={22} strokeWidth={1.5} className="shrink-0" />
+                <RotateCcw size={22} strokeWidth={1.5} className="shrink-0 text-gray-700" />
                 <span className="text-xs font-medium leading-tight">
                   {product.policies?.returnPolicy || '7 Days Return & Exchange'}
                 </span>
               </div>
               <div className="flex items-center space-x-3 text-gray-600">
-                <ShieldCheck size={22} strokeWidth={1.5} className="shrink-0" />
+                <ShieldCheck size={22} strokeWidth={1.5} className="shrink-0 text-gray-700" />
                 <span className="text-xs font-medium leading-tight">
                   100% Original Products
                 </span>
@@ -350,6 +403,18 @@ export default function ProductBuyBox({
           </p>
         </div>
       )}
+
+      {/* Size Chart Modal */}
+      <SizeChartModal
+        isOpen={isSizeChartOpen}
+        onClose={() => setIsSizeChartOpen(false)}
+        productName={product.name}
+        categoryName={product.categoryName || categoryLabel}
+        sizes={variantSizes}
+        selectedSize={selectedSize}
+        onSelectSize={onSelectSize}
+        sizeMeasurements={product.sizeMeasurements}
+      />
     </div>
   );
 }

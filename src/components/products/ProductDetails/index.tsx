@@ -53,6 +53,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
     selectImageIndex,
     usesEmbeddedSizes,
     variantSizes,
+    displayStock,
   } = useProductDetailVariant(product);
 
   const [quantity, setQuantity] = useState(1);
@@ -305,6 +306,7 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
             sizeOptions={sizeOptions}
             selectedSize={selectedSize}
             onSelectSize={selectSize}
+            displayStock={displayStock}
             outOfStock={outOfStock}
             quantity={quantity}
             onQuantityChange={handleQuantityChange}

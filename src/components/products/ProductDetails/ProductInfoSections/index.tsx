@@ -61,11 +61,28 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
   const filterRows = Object.entries(product.filters ?? {})
     .filter(([, value]) => value != null && String(value).trim() !== '')
     .map(([key, value]) => ({
-      key: FILTER_LABELS[key] || key,
+      key: FILTER_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1),
       value: String(value),
     }));
 
-  const allSpecs = [...filterRows, ...specs];
+  // Deduplicate and combine filter rows with product specifications
+  const specMap = new Map<string, string>();
+  for (const r of filterRows) {
+    if (r.key && r.value) specMap.set(r.key.toLowerCase(), r.value);
+  }
+  for (const s of specs) {
+    if (s.key && s.value && !s.key.startsWith('_')) {
+      const lower = s.key.toLowerCase();
+      if (!specMap.has(lower)) {
+        specMap.set(lower, s.value);
+      }
+    }
+  }
+
+  const allSpecs = Array.from(specMap.entries()).map(([k, v]) => {
+    const displayKey = FILTER_LABELS[k] || k.charAt(0).toUpperCase() + k.slice(1);
+    return { key: displayKey, value: v };
+  });
   const hasReturn =
     Boolean(product.policies?.returnPolicy) ||
     (Boolean(product.policies?.warrantyPeriod) &&
@@ -94,7 +111,7 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
             {highlights.map((h, i) => (
               <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-pink-500" />
-                {h}
+                <span dangerouslySetInnerHTML={{ __html: h }} />
               </li>
             ))}
           </ul>
@@ -103,9 +120,16 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
 
       {fullDescription && (
         <AccordionItem title="Product Details" defaultOpen={!highlights.length}>
-          <p className="text-gray-600 leading-relaxed text-sm whitespace-pre-line">
-            {fullDescription}
-          </p>
+          {fullDescription.includes('<') && fullDescription.includes('>') ? (
+            <div
+              className="text-gray-600 leading-relaxed text-sm prose prose-sm max-w-none"
+              dangerouslySetInnerHTML={{ __html: fullDescription }}
+            />
+          ) : (
+            <p className="text-gray-600 leading-relaxed text-sm whitespace-pre-line">
+              {fullDescription}
+            </p>
+          )}
         </AccordionItem>
       )}
 
