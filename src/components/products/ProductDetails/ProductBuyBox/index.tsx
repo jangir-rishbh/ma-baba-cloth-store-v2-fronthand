@@ -124,9 +124,9 @@ export default function ProductBuyBox({
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-1 leading-snug">
               {product.name}
             </h1>
-            {Boolean(product.shortDescription || product.descriptionDetails?.shortDescription) && (
+            {Boolean(product.shortDescription || product.descriptionDetails?.shortDescription || product.descriptionDetails?.short_description) && (
               <p className="text-sm text-gray-600 mb-2 leading-relaxed">
-                {product.shortDescription || product.descriptionDetails?.shortDescription}
+                {product.shortDescription || product.descriptionDetails?.shortDescription || product.descriptionDetails?.short_description}
               </p>
             )}
             <p className="text-sm sm:text-base text-gray-500 font-medium mb-3">
@@ -401,13 +401,7 @@ export default function ProductBuyBox({
           )}
       </div>
 
-      {product.descriptionDetails?.shortDescription && (
-        <div className="py-4">
-          <p className="text-gray-600 leading-relaxed text-sm">
-            {product.descriptionDetails.shortDescription}
-          </p>
-        </div>
-      )}
+
 
       {/* Size Chart Modal */}
       <SizeChartModal

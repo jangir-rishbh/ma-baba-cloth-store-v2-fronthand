@@ -61,17 +61,25 @@ export interface Product {
   sku?: string | null;
 
   shortDescription?: string | null;
+  short_description?: string | null;
+  fullDescription?: string | null;
+  full_description?: string | null;
   countryOfOrigin?: string | null;
   packageWeight?: string | null;
 
   descriptionDetails?: {
     shortDescription?: string | null;
+    short_description?: string | null;
     highlights?: string[];
     fullDescription?: string | null;
+    full_description?: string | null;
     washCare?: string[];
+    wash_care?: string[];
     packageContents?: string[];
+    package_contents?: string[];
     specifications?: { key: string; value: string }[];
     countryOfOrigin?: string | null;
+    country_of_origin?: string | null;
     packageWeight?: string | null;
   };
 

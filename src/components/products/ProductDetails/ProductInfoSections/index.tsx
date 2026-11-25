@@ -53,9 +53,21 @@ const FILTER_LABELS: Record<string, string> = {
 
 export default function ProductInfoSections({ product }: ProductInfoSectionsProps) {
   const highlights = product.descriptionDetails?.highlights ?? [];
-  const fullDescription = product.descriptionDetails?.fullDescription?.trim();
-  const washCare = product.descriptionDetails?.washCare ?? [];
-  const packageContents = product.descriptionDetails?.packageContents ?? [];
+  const fullDescription = (
+    product.descriptionDetails?.fullDescription ||
+    product.descriptionDetails?.full_description ||
+    product.fullDescription ||
+    (product as { description?: string })?.description ||
+    ''
+  ).trim();
+  const washCare =
+    product.descriptionDetails?.washCare ??
+    product.descriptionDetails?.wash_care ??
+    [];
+  const packageContents =
+    product.descriptionDetails?.packageContents ??
+    product.descriptionDetails?.package_contents ??
+    [];
   const specs = product.descriptionDetails?.specifications ?? [];
 
   // Filter rows from product.filters
@@ -88,12 +100,13 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
   // Country of Origin and Package Weight for More Information
   const countryOfOrigin =
     product.descriptionDetails?.countryOfOrigin ||
-    (product as { countryOfOrigin?: string })?.countryOfOrigin ||
+    product.descriptionDetails?.country_of_origin ||
+    product.countryOfOrigin ||
     'India';
 
   const rawWeight =
     product.descriptionDetails?.packageWeight ||
-    (product as { packageWeight?: string })?.packageWeight ||
+    product.packageWeight ||
     (product.shipping?.weight ? `${product.shipping.weight} g` : '300 g');
   const packageWeight = String(rawWeight).toLowerCase().includes('g')
     ? String(rawWeight)
