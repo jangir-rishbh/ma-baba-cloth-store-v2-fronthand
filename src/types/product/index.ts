@@ -60,6 +60,10 @@ export interface Product {
   };
   sku?: string | null;
 
+  shortDescription?: string | null;
+  countryOfOrigin?: string | null;
+  packageWeight?: string | null;
+
   descriptionDetails?: {
     shortDescription?: string | null;
     highlights?: string[];
@@ -67,6 +71,8 @@ export interface Product {
     washCare?: string[];
     packageContents?: string[];
     specifications?: { key: string; value: string }[];
+    countryOfOrigin?: string | null;
+    packageWeight?: string | null;
   };
 
   policies?: {

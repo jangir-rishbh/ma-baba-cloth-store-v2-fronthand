@@ -138,6 +138,12 @@ export default function ProductBuyBox({
           </button>
         </div>
 
+        {Boolean(product.shortDescription || product.descriptionDetails?.shortDescription) && (
+          <p className="text-xs sm:text-sm text-gray-500 mb-3 -mt-2 leading-relaxed">
+            {product.shortDescription || product.descriptionDetails?.shortDescription}
+          </p>
+        )}
+
         <div className="flex items-center gap-3 mb-5">
           <div className="flex items-center bg-green-600 text-white px-2 py-0.5 rounded text-sm font-bold gap-1">
             <span>{Number(product.rating).toFixed(1)}</span>
