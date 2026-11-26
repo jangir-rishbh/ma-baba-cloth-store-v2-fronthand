@@ -257,12 +257,20 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       // Step B: Server Sync
       try {
         const res = await apiRemoveFromCart(itemId);
-        if (res.success) {
+        if (
+          res.success ||
+          res.message?.toLowerCase().includes("not found") ||
+          res.message?.toLowerCase().includes("already removed")
+        ) {
           return true;
         } else {
           throw new Error(res.message || "Failed to remove from server");
         }
-      } catch (err) {
+      } catch (err: any) {
+        // If the item is already not found on the server, it is successfully removed
+        if (err?.message?.toLowerCase().includes("not found")) {
+          return true;
+        }
         console.error("[Cart] Remove sync failed, rolling back:", err);
         setCartItems(snapshot);
         saveLocalCart(snapshot);
