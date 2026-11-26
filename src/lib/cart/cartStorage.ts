@@ -61,6 +61,17 @@ export function addLocalCartItem(params: {
     .trim()
     .toLowerCase();
 
+  const paramColor = (
+    params.color ||
+    (params.variant as any)?.selectedColor ||
+    (params.variant as any)?.color ||
+    (params.product as any)?.selectedColor ||
+    ""
+  )
+    .toString()
+    .trim()
+    .toLowerCase();
+
   const existingIndex = current.findIndex((item) => {
     if (item.variant_id !== params.variantId) return false;
     const itemSize = (
@@ -72,7 +83,17 @@ export function addLocalCartItem(params: {
       .toString()
       .trim()
       .toLowerCase();
-    return itemSize === paramSize;
+    const itemColor = (
+      item.color ||
+      (item.variant as any)?.selectedColor ||
+      (item.variant as any)?.color ||
+      (item.product as any)?.selectedColor ||
+      ""
+    )
+      .toString()
+      .trim()
+      .toLowerCase();
+    return itemSize === paramSize && itemColor === paramColor;
   });
 
   let addedItem: CartItem;

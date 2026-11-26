@@ -40,7 +40,7 @@ type AddToCartParams = {
 type CartContextType = {
   cartItems: CartItem[];
   refreshCart: () => Promise<void>;
-  isInCart: (variantId: number, size?: string) => boolean;
+  isInCart: (variantId: number, size?: string, color?: string) => boolean;
   loading: boolean;
   addToCart: (params: AddToCartParams) => Promise<boolean>;
   updateQuantity: (itemId: number, newQuantity: number) => Promise<boolean>;
@@ -274,25 +274,51 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   const isInCart = useCallback(
-    (id: number, size?: string) => {
+    (id: number, size?: string, color?: string) => {
       return cartItems.some((item) => {
         const matchesId =
           item.variant_id === id ||
           item.product_id === id ||
           item.product?.id === id;
         if (!matchesId) return false;
+
+        if (color) {
+          const itemColor = (
+            item.color ||
+            item.selectedColor ||
+            item.selected_color ||
+            (item.variant as any)?.selectedColor ||
+            (item.variant as any)?.color ||
+            (item.variant?.attributes as any)?.Colour ||
+            (item.variant?.attributes as any)?.Color ||
+            (item.product as any)?.selectedColor ||
+            ""
+          )
+            .toString()
+            .trim()
+            .toLowerCase();
+          if (itemColor && itemColor !== color.toString().trim().toLowerCase()) {
+            return false;
+          }
+        }
+
         if (size) {
           const itemSize = (
             item.size ||
+            item.selectedSize ||
+            item.selected_size ||
             (item.variant as any)?.selectedSize ||
             (item.variant as any)?.size ||
+            (item.variant?.attributes as any)?.Size ||
             (item.product as any)?.selectedSize ||
             ""
           )
             .toString()
             .trim()
             .toLowerCase();
-          return itemSize === size.toString().trim().toLowerCase();
+          if (itemSize && itemSize !== size.toString().trim().toLowerCase()) {
+            return false;
+          }
         }
         return true;
       });

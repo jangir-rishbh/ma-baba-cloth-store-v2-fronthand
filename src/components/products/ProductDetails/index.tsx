@@ -70,9 +70,9 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
   const { showToast } = useToast();
   const { isInCart, addToCart: optimisticAddToCart, refreshCart } = useCart();
   const router = useRouter();
-  const alreadyInCart =
-    (activeVariant ? isInCart(activeVariant.id, selectedSize) : false) ||
-    (product?.id ? isInCart(product.id, selectedSize) : false);
+  const alreadyInCart = activeVariant
+    ? isInCart(activeVariant.id, selectedSize, selectedColor)
+    : (product?.id ? isInCart(product.id, selectedSize, selectedColor) : false);
 
   const displayCategoryName =
     product.categoryName ||

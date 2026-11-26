@@ -34,8 +34,12 @@ export default function CartItemCard({
   const hasDiscount = mrp > price;
   const discountPct = hasDiscount ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
-  // Image
-  const image = variant?.image ?? product?.image;
+  // Image: variant image or product image or specific item image
+  const image =
+    (item as any)?.image ||
+    (item as any)?.product_data?.image ||
+    variant?.image ||
+    product?.image;
 
   // Stock status: check item.stock (size & color specific), then variant.stock, then product.stock
   const stock =
