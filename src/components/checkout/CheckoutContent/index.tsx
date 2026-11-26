@@ -236,16 +236,39 @@ export default function CheckoutContent() {
         (data?.originalPrice != null && Number(data.originalPrice) > 0 ? Number(data.originalPrice) : null) ??
         null;
 
+      const size =
+        (item as any)?.size ||
+        (item as any)?.selectedSize ||
+        (item as any)?.selected_size ||
+        (v as any)?.selectedSize ||
+        (v as any)?.size ||
+        (v?.attributes as any)?.Size ||
+        (data?.selectedSize as string) ||
+        (data?.size as string) ||
+        '';
+
+      const color =
+        (item as any)?.color ||
+        (item as any)?.selectedColor ||
+        (item as any)?.selected_color ||
+        (v as any)?.selectedColor ||
+        (v as any)?.color ||
+        (v?.attributes as any)?.Colour ||
+        (v?.attributes as any)?.Color ||
+        (data?.selectedColor as string) ||
+        (data?.color as string) ||
+        '';
+
       return {
         productId: item.product_id,
         variantId: item.variant_id || (data?.variantId as number),
         title: p?.name || (data?.name as string) || 'Product',
-        image: v?.image || p?.image || (data?.image as string) || '',
+        image: (item as any)?.image || v?.image || p?.image || (data?.image as string) || '',
         price,
         mrp,
         quantity: item.quantity ?? 1,
-        selectedSize: (data?.selectedSize as string) || 'N/A',
-        selectedColor: (data?.selectedColor as string) || 'Default',
+        selectedSize: size || 'N/A',
+        selectedColor: color || 'Default',
         cartItemId: item.id,
       };
     });
@@ -263,8 +286,9 @@ export default function CheckoutContent() {
   // Discount on MRP = Total MRP - Subtotal (Selling Price)
   const discountOnMrp = Math.max(0, totalMrp - subtotal);
 
-  // Delivery fee. If delivery is free, this must contribute ₹0 to the final payable amount.
-  const shipping = 0; // free delivery for now
+  // User rule: single item in cart/order -> shipping fee is ₹50; > 1 item -> FREE (₹0)
+  const totalQuantity = checkoutItems.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
+  const shipping = totalQuantity === 1 ? 50 : 0;
 
   // Coupon / order-level discount. Only subtract if a real coupon has been applied.
   // No hardcoded "Bag Discount" — that was double-counting the MRP discount.
@@ -849,9 +873,16 @@ export default function CheckoutContent() {
                                   {item.title}
                                 </h3>
                                 <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                                  <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md font-semibold">
-                                    Size: <span className="text-slate-900 font-bold">{item.selectedSize}</span>
-                                  </span>
+                                  {item.selectedColor && item.selectedColor !== 'Default' && (
+                                    <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md font-semibold">
+                                      Color: <span className="text-slate-900 font-bold capitalize">{item.selectedColor}</span>
+                                    </span>
+                                  )}
+                                  {item.selectedSize && item.selectedSize !== 'N/A' && (
+                                    <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md font-semibold">
+                                      Size: <span className="text-slate-900 font-bold">{item.selectedSize}</span>
+                                    </span>
+                                  )}
                                   <span className="text-xs text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-md font-semibold">
                                     Qty: <span className="text-slate-900 font-bold">{item.quantity}</span>
                                   </span>
@@ -953,7 +984,7 @@ export default function CheckoutContent() {
                         <span>Delivery Fee</span>
                         {shipping === 0 ? (
                           <div className="flex items-center gap-1.5">
-                            <span className="line-through text-xs text-slate-400">₹70</span>
+                            <span className="line-through text-xs text-slate-400">₹50</span>
                             <span className="text-emerald-600 font-black text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
                               FREE
                             </span>
