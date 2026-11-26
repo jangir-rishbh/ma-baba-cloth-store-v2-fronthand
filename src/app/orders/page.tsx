@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ChevronLeft, Package } from "lucide-react";
+import { ChevronLeft, Package, ShoppingBag } from "lucide-react";
 import { getStoredUser } from "@/lib/auth";
 import { getMyOrders } from "@/lib/orders";
 import type { Order } from "@/types/order";
@@ -31,52 +31,72 @@ export default function OrdersPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50/80 to-white pb-20">
-      <div className="container mx-auto max-w-3xl px-4 pt-28 sm:pt-32">
-        <div className="mb-8">
+    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 pb-24 font-sans antialiased">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12">
+        {/* ── Navigation & Page Header ── */}
+        <div className="mb-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-orange-600 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors w-fit group"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
             Back to store
           </Link>
-          <h1 className="mt-4 text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">My Orders</h1>
-          <p className="mt-2 text-gray-500 text-sm">Track deliveries and payment status for all your purchases</p>
+
+          <div className="mt-3 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                My Orders
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-slate-500 font-medium">
+                Track deliveries, payment status, and order history for all your purchases
+              </p>
+            </div>
+
+            {!loading && !error && orders.length > 0 && (
+              <span className="self-start sm:self-auto text-xs font-bold text-slate-600 bg-white border border-slate-200/80 px-3 py-1.5 rounded-xl shadow-2xs">
+                {orders.length} {orders.length === 1 ? "Order" : "Orders"}
+              </span>
+            )}
+          </div>
         </div>
 
+        {/* ── Loading Skeleton ── */}
         {loading && <OrdersSkeleton />}
 
+        {/* ── Error Banner ── */}
         {!loading && error && (
-          <div className="rounded-2xl border border-red-100 bg-red-50 p-6 text-center text-red-700 text-sm font-medium">
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-red-700 text-xs font-bold shadow-2xs">
             {error}
           </div>
         )}
 
+        {/* ── Empty State ── */}
         {!loading && !error && orders.length === 0 && (
           <motion.div
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="rounded-3xl bg-white shadow-sm border border-gray-100 overflow-hidden p-12 text-center"
+            className="rounded-3xl bg-white shadow-2xs border border-slate-200/80 p-12 text-center"
           >
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-orange-50 text-orange-600">
-              <Package className="h-8 w-8" />
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
+              <ShoppingBag className="h-8 w-8" />
             </div>
-            <h2 className="text-xl font-black text-gray-900">No orders yet</h2>
-            <p className="mt-3 text-gray-500 text-sm max-w-sm mx-auto">
-              You haven&apos;t placed any orders yet. Start shopping to see your orders here.
+            <h2 className="text-lg font-black text-slate-900">No orders yet</h2>
+            <p className="mt-2 text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+              You haven&apos;t placed any orders yet. Browse our collection and start shopping today!
             </p>
             <Link
               href="/"
-              className="mt-8 inline-block rounded-xl bg-gray-900 px-10 py-4 text-sm font-bold text-white hover:bg-orange-600 transition-all"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-7 py-3 text-xs font-bold text-white hover:bg-orange-600 transition-all shadow-2xs active:scale-95"
             >
               Start Shopping
             </Link>
           </motion.div>
         )}
 
+        {/* ── Orders List ── */}
         {!loading && !error && orders.length > 0 && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             {orders.map((order, index) => (
               <OrderCard key={order.id} order={order} index={index} />
             ))}
