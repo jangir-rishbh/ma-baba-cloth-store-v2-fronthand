@@ -21,6 +21,7 @@ import { getStoredUser, notifyCartChange } from "@/lib/auth";
 import {
   getLocalCart,
   saveLocalCart,
+  clearLocalCart,
   addLocalCartItem,
   updateLocalCartItemQuantity,
   removeLocalCartItem,
@@ -64,39 +65,19 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   // Snapshot ref for optimistic rollback: Map<itemId, number>
   const snapshotQuantitiesRef = useRef<Map<number, number>>(new Map());
 
-  // Merge guest items into authenticated account
-  const mergeGuestCart = useCallback(async (userId: number, localItems: CartItem[]) => {
-    const guestItems = localItems.filter((i) => i.id < 0);
-    if (guestItems.length === 0) return;
-
-    for (const item of guestItems) {
-      try {
-        await apiAddToCart(userId, item.quantity || 1, item.variant_id, item.product);
-      } catch (err) {
-        console.warn("[CartSync] Failed to merge guest item:", item.variant_id, err);
-      }
-    }
-  }, []);
-
+  // Refresh cart from backend for logged in user
   const refreshCart = useCallback(async () => {
     const user = getStoredUser();
 
-    // If guest user, keep using local-first storage
+    // If guest user, cart is empty and any local guest cart is cleared
     if (!user) {
-      const local = getLocalCart();
-      setCartItems(local);
+      clearLocalCart();
+      setCartItems([]);
       setLoading(false);
       return;
     }
 
     try {
-      // Check for any unmerged guest items in local storage
-      const local = getLocalCart();
-      const hasGuestItems = local.some((i) => i.id < 0);
-      if (hasGuestItems) {
-        await mergeGuestCart(user.id, local);
-      }
-
       // Fetch consolidated cart from backend
       const res = await apiGetCart(user.id);
       if (res.success && res.data) {
@@ -113,7 +94,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     } finally {
       setLoading(false);
     }
-  }, [mergeGuestCart]);
+  }, []);
 
   useEffect(() => {
     refreshCart();
@@ -138,14 +119,19 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     };
   }, [refreshCart]);
 
-  // 2. Optimistic Add to Cart
+  // 2. Optimistic Add to Cart (Only for authenticated customer)
   const addToCart = useCallback(
     async ({ productId, variantId, quantity = 1, product, variant }: AddToCartParams): Promise<boolean> => {
       const user = getStoredUser();
 
+      // If user is not logged in, disallow adding to cart
+      if (!user) {
+        return false;
+      }
+
       // Step A: Immediate Optimistic Update in State & LocalStorage
       const { items: updatedLocal, addedItem } = addLocalCartItem({
-        userId: user?.id,
+        userId: user.id,
         productId,
         variantId,
         quantity,
@@ -154,11 +140,6 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       });
       setCartItems(updatedLocal);
       notifyCartChange();
-
-      // If guest user, action is complete in localStorage
-      if (!user) {
-        return true;
-      }
 
       // Step B: Background Server Synchronization
       try {

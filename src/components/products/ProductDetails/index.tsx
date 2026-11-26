@@ -91,6 +91,14 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
     .replace(/\s+/g, '-');
 
   const handleAddToCart = async () => {
+    const user = getStoredUser();
+    if (!user) {
+      showToast('Pehle login karein / Please login first to add items to bag', 'error');
+      const redirectUrl = typeof window !== 'undefined' ? window.location.pathname : '';
+      router.push(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
+      return;
+    }
+
     if (usesEmbeddedSizes && !selectedSize) {
       showToast('Please select a size', 'error');
       return;

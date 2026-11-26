@@ -56,6 +56,12 @@ export default function WishlistPage() {
   };
 
   const handleAddToCart = async (item: CartItem) => {
+    const user = getStoredUser();
+    if (!user) {
+      window.location.href = "/login?redirect=/wishlist";
+      return;
+    }
+
     const rawProd =
       item.product ??
       (item.product_data && typeof item.product_data === "object"

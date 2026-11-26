@@ -101,8 +101,8 @@ export default function CartPage() {
     );
   }
 
-  // If user is not logged in AND cart is completely empty, encourage them to sign in or shop
-  if (!isLoggedIn && cartItems.length === 0) {
+  // If user is not logged in, enforce sign-in gate
+  if (!isLoggedIn) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#fafafa] px-4 py-16">
         <motion.div
@@ -119,7 +119,7 @@ export default function CartPage() {
               Your Cart Awaits
             </h1>
             <p className="mb-8 text-sm leading-relaxed text-gray-500">
-              Sign in to sync your bag across devices and checkout faster.
+              Please sign in to view your bag and checkout.
             </p>
             <div className="flex flex-col gap-3">
               <motion.div whileTap={{ scale: 0.98 }}>
@@ -175,23 +175,6 @@ export default function CartPage() {
           </div>
         </div>
       </header>
-
-      {/* Guest Notice Banner if shopping without account */}
-      {!isLoggedIn && cartItems.length > 0 && (
-        <div className="bg-orange-50 border-b border-orange-100 py-2.5 px-4 text-center">
-          <p className="text-xs sm:text-sm text-orange-800 font-medium flex items-center justify-center gap-2">
-            <LogIn className="w-4 h-4 text-orange-600" />
-            Shopping as guest.{" "}
-            <Link
-              href="/login?redirect=/cart"
-              className="underline font-bold text-orange-900 hover:text-orange-700"
-            >
-              Sign in
-            </Link>{" "}
-            to save your bag across devices.
-          </p>
-        </div>
-      )}
 
       <main className="mx-auto mt-6 max-w-7xl px-4 sm:mt-8 sm:px-6 lg:px-8">
         {cartItems.length === 0 ? (
