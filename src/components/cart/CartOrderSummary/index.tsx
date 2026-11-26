@@ -3,54 +3,54 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowRight,
-  BadgePercent,
-  Check,
-  ShieldCheck,
-  Tag,
-  Truck,
-  X,
-} from "lucide-react";
+import { Tag, ChevronRight, Check, X } from "lucide-react";
 
 interface CartOrderSummaryProps {
   subtotal: number;
+  totalMrp?: number;
   itemCount: number;
+  totalQuantity?: number;
 }
 
-const PROMO_CODES: Record<string, number> = {
-  SAVE10: 10,
-  WELCOME15: 15,
-  FLAT20: 20,
-};
+function formatInr(val: number) {
+  return Number(val || 0).toLocaleString("en-IN");
+}
 
 export default function CartOrderSummary({
   subtotal,
+  totalMrp,
   itemCount,
+  totalQuantity,
 }: CartOrderSummaryProps) {
+  const [showPromoInput, setShowPromoInput] = useState(false);
   const [promoInput, setPromoInput] = useState("");
   const [appliedCode, setAppliedCode] = useState<string | null>(null);
   const [promoError, setPromoError] = useState("");
 
-  const discountPercent = appliedCode ? PROMO_CODES[appliedCode] ?? 0 : 0;
-  const discountAmount = Math.round((subtotal * discountPercent) / 100);
-  const shipping = 0;
-  const total = Math.max(0, subtotal - discountAmount + shipping);
+  const qty = totalQuantity !== undefined ? totalQuantity : itemCount;
+  const mrpTotal = totalMrp && totalMrp > 0 ? totalMrp : subtotal;
+  const orderDiscount = Math.max(0, mrpTotal - subtotal);
+
+  // User requirement: Coupon discount is 0 for now
+  const couponDiscount = 0;
+
+  // User requirement: single item in cart -> shipping fee is ₹50; > 1 item -> FREE (₹0)
+  const shippingFee = qty === 1 ? 50 : 0;
+  const totalAmount = Math.max(0, subtotal + shippingFee - couponDiscount);
+
+  // Rewards calculation (e.g. ~2% points)
+  const rewardPoints = Math.max(5, Math.round(totalAmount * 0.02));
 
   const handleApplyPromo = () => {
     const code = promoInput.trim().toUpperCase();
     if (!code) {
-      setPromoError("Enter a promo code");
+      setPromoError("Enter a coupon code");
       return;
     }
-    if (PROMO_CODES[code]) {
-      setAppliedCode(code);
-      setPromoError("");
-      setPromoInput("");
-    } else {
-      setPromoError("Invalid promo code");
-      setAppliedCode(null);
-    }
+    // Set code applied (discount kept at 0 as per current setup)
+    setAppliedCode(code);
+    setPromoError("");
+    setPromoInput("");
   };
 
   const handleRemovePromo = () => {
@@ -59,173 +59,151 @@ export default function CartOrderSummary({
   };
 
   return (
-    <motion.aside
-      initial={{ opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.45, delay: 0.1 }}
-      className="lg:sticky lg:top-24 lg:self-start"
-    >
-      <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-lg shadow-gray-200/40">
-        <div className="border-b border-gray-100 px-5 py-4 sm:px-6 sm:py-5">
-          <h2 className="text-lg font-bold tracking-tight text-gray-900 sm:text-xl">
-            Order Summary
-          </h2>
-          <p className="mt-0.5 text-xs text-gray-500">
-            {itemCount} {itemCount === 1 ? "item" : "items"} in your bag
-          </p>
+    <aside className="lg:sticky lg:top-24 lg:self-start space-y-4">
+      {/* Loyalty / Rewards box */}
+      <div className="border border-gray-200 bg-white p-4 text-center">
+        <div className="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-full border border-amber-500/30 bg-amber-50 text-amber-700 font-serif font-bold text-sm">
+          A
         </div>
+        <p className="text-xs text-gray-700">
+          You might earn <span className="font-bold text-gray-900">₹{rewardPoints}</span> worth points on this purchase.
+        </p>
+      </div>
 
-        {/* Promo code */}
-        <div className="border-b border-gray-100 px-5 py-4 sm:px-6">
-          <div className="mb-2.5 flex items-center gap-2">
-            <Tag className="h-4 w-4 text-orange-600" />
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-700">
-              Apply Promo Code
+      {/* Offer codes box */}
+      <div className="border border-gray-200 bg-white">
+        <button
+          type="button"
+          onClick={() => setShowPromoInput(!showPromoInput)}
+          className="flex w-full items-center justify-between p-3.5 text-left transition hover:bg-gray-50"
+        >
+          <div className="flex items-center gap-2">
+            <Tag className="h-4 w-4 text-gray-500" />
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-800">
+              OFFER CODES
             </span>
           </div>
+          <ChevronRight
+            className={`h-4 w-4 text-gray-400 transition-transform duration-200 ${
+              showPromoInput ? "rotate-90" : ""
+            }`}
+          />
+        </button>
 
-          <AnimatePresence mode="wait">
-            {appliedCode ? (
-              <motion.div
-                key="applied"
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5"
-              >
-                <div className="flex items-center gap-2">
-                  <Check className="h-4 w-4 text-emerald-600" />
-                  <span className="text-sm font-semibold text-emerald-800">
-                    {appliedCode} applied
-                  </span>
-                  <span className="text-xs text-emerald-600">
-                    −{discountPercent}%
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRemovePromo}
-                  className="rounded-lg p-1 text-emerald-600 transition-colors hover:bg-emerald-100"
-                  aria-label="Remove promo"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="input"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  value={promoInput}
-                  onChange={(e) => {
-                    setPromoInput(e.target.value);
-                    setPromoError("");
-                  }}
-                  onKeyDown={(e) => e.key === "Enter" && handleApplyPromo()}
-                  placeholder="e.g. SAVE10"
-                  className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-gray-50/50 px-3 py-2.5 text-sm uppercase outline-none transition-all duration-200 placeholder:normal-case placeholder:text-gray-400 focus:border-orange-300 focus:bg-white focus:ring-2 focus:ring-orange-100"
-                />
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleApplyPromo}
-                  className="flex-shrink-0 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-900 transition-all duration-200 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700"
-                >
-                  Apply
-                </motion.button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {promoError && (
-            <p className="mt-2 text-xs text-rose-500">{promoError}</p>
-          )}
-          <p className="mt-2 text-[10px] text-gray-400">
-            Try SAVE10, WELCOME15, or FLAT20
-          </p>
-        </div>
-
-        {/* Price breakdown */}
-        <div className="space-y-3 px-5 py-4 sm:px-6">
-          <div className="flex justify-between text-sm">
-            <span className="text-gray-500">Subtotal</span>
-            <span className="font-semibold text-gray-900">
-              ₹{subtotal.toLocaleString("en-IN")}
-            </span>
-          </div>
-
-          <AnimatePresence>
-            {discountAmount > 0 && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                className="flex justify-between text-sm"
-              >
-                <span className="flex items-center gap-1 text-emerald-600">
-                  <BadgePercent className="h-3.5 w-3.5" />
-                  Discount
-                </span>
-                <span className="font-semibold text-emerald-600">
-                  −₹{discountAmount.toLocaleString("en-IN")}
-                </span>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div className="flex justify-between border-b border-gray-100 pb-3 text-sm">
-            <span className="flex items-center gap-1.5 text-gray-500">
-              Shipping
-              <Truck className="h-3.5 w-3.5" />
-            </span>
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
-              Free
-            </span>
-          </div>
-
-          <div className="flex items-end justify-between pt-1">
-            <span className="text-base font-bold text-gray-900">Total</span>
-            <span className="text-2xl font-bold tracking-tight text-gray-900 sm:text-[28px]">
-              ₹{total.toLocaleString("en-IN")}
-            </span>
-          </div>
-        </div>
-
-        {/* Actions — desktop */}
-        <div className="hidden space-y-2.5 border-t border-gray-100 px-5 py-4 sm:block sm:px-6 sm:py-5">
-          <motion.div whileTap={{ scale: 0.98 }}>
-            <Link
-              href="/checkout"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 py-3.5 text-sm font-bold text-white shadow-md shadow-gray-300/30 transition-all duration-300 hover:bg-orange-600 hover:shadow-lg hover:shadow-orange-200/40"
+        <AnimatePresence>
+          {showPromoInput && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="border-t border-gray-100 p-3.5 pt-2"
             >
-              Proceed to Checkout
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </motion.div>
-          <Link
-            href="/"
-            className="flex w-full items-center justify-center py-2.5 text-xs font-semibold text-gray-500 transition-colors duration-200 hover:text-gray-900"
-          >
-            Continue Shopping
-          </Link>
-        </div>
+              {appliedCode ? (
+                <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-800">
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    Code <strong>{appliedCode}</strong> applied
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRemovePromo}
+                    className="text-emerald-700 hover:text-emerald-900"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => {
+                      setPromoInput(e.target.value);
+                      setPromoError("");
+                    }}
+                    placeholder="Enter Coupon Code"
+                    className="flex-1 border border-gray-300 px-3 py-2 text-xs uppercase outline-none focus:border-gray-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyPromo}
+                    className="border border-gray-900 bg-gray-900 px-4 py-2 text-xs font-bold text-white uppercase hover:bg-gray-800"
+                  >
+                    Apply
+                  </button>
+                </div>
+              )}
+              {promoError && (
+                <p className="mt-1 text-[11px] text-rose-500">{promoError}</p>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
-        {/* Offer banner */}
-        <div className="mx-5 mb-5 rounded-xl border border-orange-100 bg-gradient-to-r from-orange-50 to-amber-50 px-4 py-3 sm:mx-6">
-          <p className="text-center text-xs text-orange-800">
-            <span className="font-bold">FREE SHIPPING</span> on all orders today
+      {/* Shipping Method box */}
+      <div>
+        <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-800">
+          SHIPPING METHOD
+        </h3>
+        <div className="border border-gray-200 bg-white p-3.5">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-semibold text-gray-900">Standard Delivery</span>
+            <span className="font-bold text-gray-900">
+              {shippingFee === 0 ? "FREE" : "₹50"}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-gray-500">
+            Estimated delivery in 3-5 business days
           </p>
-        </div>
-
-        <div className="flex items-center gap-2 border-t border-gray-100 px-5 py-3 text-[11px] text-gray-500 sm:px-6">
-          <ShieldCheck className="h-4 w-4 flex-shrink-0 text-emerald-500" />
-          <span>Secure checkout · 100% payment protection</span>
         </div>
       </div>
-    </motion.aside>
+
+      {/* Order Details box */}
+      <div className="border border-gray-200 bg-white p-4">
+        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-800">
+          ORDER DETAILS
+        </h3>
+        <div className="space-y-2.5 text-xs sm:text-sm">
+          <div className="flex justify-between text-gray-600">
+            <span>Total MRP</span>
+            <span className="font-semibold text-gray-900">₹{formatInr(mrpTotal)}</span>
+          </div>
+          <div className="flex justify-between text-gray-600">
+            <span>Order Discount</span>
+            <span className="font-semibold text-gray-900">
+              {orderDiscount > 0 ? `-₹${formatInr(orderDiscount)}` : "-₹0"}
+            </span>
+          </div>
+          <div className="flex justify-between text-gray-600">
+            <span>Coupon Discount</span>
+            <span className="font-semibold text-gray-900">-₹0</span>
+          </div>
+          <div className="flex justify-between text-gray-600">
+            <span>Shipping Fee</span>
+            <span className="font-semibold text-gray-900">
+              {shippingFee === 0 ? "₹0" : `₹${shippingFee}`}
+            </span>
+          </div>
+
+          <div className="border-t border-gray-200 pt-2.5 flex justify-between text-gray-900 font-semibold text-sm">
+            <span>Order Total</span>
+            <span>₹{formatInr(totalAmount)}</span>
+          </div>
+          <div className="flex justify-between text-gray-900 font-bold text-sm sm:text-base pt-0.5">
+            <span>Total Amount</span>
+            <span>₹{formatInr(totalAmount)}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Continue Checkout Button */}
+      <Link
+        href="/checkout"
+        className="flex w-full items-center justify-center bg-[#0066cc] py-3.5 text-center text-sm font-bold uppercase tracking-wider text-white shadow-xs transition hover:bg-[#0052a3]"
+      >
+        CONTINUE CHECKOUT
+      </Link>
+    </aside>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
+import React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { Minus, Plus, Star, Trash2 } from "lucide-react";
 import type { CartItem } from "@/lib/api";
 
 interface CartItemCardProps {
@@ -10,6 +11,10 @@ interface CartItemCardProps {
   index?: number;
   onRemove: (id: number) => void;
   onUpdateQuantity: (id: number, quantity: number) => void;
+}
+
+function formatInr(val: number) {
+  return Number(val || 0).toLocaleString("en-IN");
 }
 
 export default function CartItemCard({
@@ -21,19 +26,36 @@ export default function CartItemCard({
   const variant = item.variant;
   const product = item.product;
   const quantity = item.quantity ?? 1;
-  const price = variant?.price ?? product?.price ?? 0;
-  const lineTotal = Number(price) * quantity;
-  const rating = product?.rating ? Number(product.rating) : 0;
-  
+
+  // Prices
+  const price = Number(variant?.price ?? product?.price ?? 0);
+  const mrp = Number(variant?.mrp || product?.mrp || 0);
+  const lineTotal = price * quantity;
+  const hasDiscount = mrp > price;
+  const discountPct = hasDiscount ? Math.round(((mrp - price) / mrp) * 100) : 0;
+
+  // Image
   const image = variant?.image ?? product?.image;
 
-  const CATEGORY_MAP: Record<number, string> = {
-    1: "Men",
-    2: "Women",
-    3: "Kids",
-    4: "Footwear",
-    5: "Accessories",
-  };
+  // Stock status
+  const stock = variant?.stock ?? product?.stock ?? 10;
+  const isOutOfStock = stock <= 0;
+  const isLowStock = stock > 0 && stock <= 5;
+
+  // Selected attributes (Color & Size)
+  const color =
+    (variant as any)?.selectedColor ||
+    (product as any)?.selectedColor ||
+    (variant as any)?.color ||
+    (variant?.attributes as any)?.color;
+
+  const size =
+    (variant as any)?.selectedSize ||
+    (product as any)?.selectedSize ||
+    (variant as any)?.size ||
+    (variant?.attributes as any)?.size;
+
+  const productUrl = `/product/${product?.id || item.product_id}`;
 
   return (
     <motion.article
@@ -41,102 +63,141 @@ export default function CartItemCard({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -16, transition: { duration: 0.2 } }}
-      transition={{ duration: 0.35, delay: index * 0.04, ease: [0.25, 0.46, 0.45, 0.94] }}
-      whileHover={{ y: -2 }}
-      className="group relative flex gap-3.5 overflow-hidden rounded-2xl border border-gray-100/80 bg-white p-3 shadow-sm shadow-gray-100/60 transition-shadow duration-300 hover:border-gray-200 hover:shadow-md hover:shadow-gray-200/50 sm:gap-4 sm:p-3.5"
+      transition={{ duration: 0.3, delay: index * 0.04 }}
+      className="rounded-xl border border-gray-200 bg-white p-4 shadow-xs transition-shadow duration-200 hover:shadow-md mb-4"
     >
-      {/* Product image */}
-      <div className="relative h-[100px] w-[78px] flex-shrink-0 overflow-hidden rounded-xl bg-gray-50 sm:h-[112px] sm:w-[88px]">
-        {image ? (
-          <Image
-            src={image}
-            alt={product?.name || "Product"}
-            fill
-            className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-            sizes="(max-width: 640px) 78px, 88px"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-[10px] font-medium text-gray-400">
-            No image
-          </div>
-        )}
-      </div>
-
-      {/* Content */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            {product?.rating != null && (
-              <div className="mb-1 flex items-center gap-1">
-                <div className="flex text-amber-400">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`h-2.5 w-2.5 fill-current ${
-                        i < Math.floor(rating) ? "text-amber-400" : "text-gray-200"
-                      }`}
-                    />
-                  ))}
-                </div>
+      <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
+        {/* Left Section: Image + Info */}
+        <div className="flex items-start gap-4 min-w-0 flex-1">
+          {/* Selected Product Photo */}
+          <Link
+            href={productUrl}
+            className="relative h-[125px] w-[95px] shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-gray-50 block"
+          >
+            {image ? (
+              <Image
+                src={image}
+                alt={product?.name || "Product"}
+                fill
+                className="object-cover transition-transform duration-300 hover:scale-105"
+                sizes="95px"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-xs font-medium text-gray-400">
+                No image
               </div>
             )}
-            {(product?.categoryName || product?.category?.name || product?.categoryId) && (
-              <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-wider text-orange-600">
-                {product?.categoryName || product?.category?.name || (product?.categoryId ? CATEGORY_MAP[product.categoryId] : "")}
+          </Link>
+
+          {/* Details Block */}
+          <div className="min-w-0 flex-1">
+            {/* Product Title */}
+            <Link
+              href={productUrl}
+              className="line-clamp-2 text-sm font-semibold text-gray-900 hover:text-indigo-600 transition-colors"
+            >
+              {product?.name || "Product"}
+            </Link>
+
+            {/* Stock status (NO barcode) */}
+            <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold">
+              {isOutOfStock ? (
+                <span className="text-rose-600">Out of Stock</span>
+              ) : isLowStock ? (
+                <span className="text-amber-600">Only {stock} left in stock</span>
+              ) : (
+                <span className="text-emerald-600">In Stock</span>
+              )}
+            </div>
+
+            {/* Color & Size */}
+            <div className="mt-1 space-y-0.5 text-xs text-gray-500">
+              {Boolean(color) && (
+                <p>
+                  Color: <span className="font-medium text-gray-800">{color}</span>
+                </p>
+              )}
+              {Boolean(size) && (
+                <p>
+                  Size: <span className="font-medium text-gray-800">{size}</span>
+                </p>
+              )}
+            </div>
+
+            {/* Quantity Selector: Qty: [ - ] 1 [ + ] */}
+            <div className="mt-2.5 flex items-center gap-2">
+              <span className="text-xs font-medium text-gray-600">Qty:</span>
+              <div className="inline-flex items-center rounded border border-gray-300 bg-white">
+                <button
+                  type="button"
+                  onClick={() => onUpdateQuantity(item.id, Math.max(1, quantity - 1))}
+                  disabled={quantity <= 1}
+                  className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                  aria-label="Decrease quantity"
+                >
+                  −
+                </button>
+                <span className="w-6 text-center text-xs font-bold text-gray-900 border-x border-gray-200 py-0.5">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onUpdateQuantity(item.id, quantity + 1)}
+                  disabled={!isOutOfStock && stock > 0 && quantity >= stock}
+                  className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+                  aria-label="Increase quantity"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            {/* Green Discount Applied Text */}
+            {discountPct > 0 && (
+              <p className="mt-2 text-xs font-bold text-emerald-600">
+                Offers Applied: {discountPct}% off
               </p>
             )}
-            <h3 className="line-clamp-2 text-[13px] font-semibold leading-snug text-gray-900 transition-colors duration-200 group-hover:text-orange-600 sm:text-sm">
-              {product?.name}
-            </h3>
-            <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
-              <span className="text-sm font-bold text-gray-900 sm:text-[15px]">
-                ₹{Number(price).toLocaleString("en-IN")}
+
+            {/* Remove Button Only (No Wishlist) */}
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => onRemove(item.id)}
+                className="text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"
+              >
+                REMOVE
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Section: EACH ITEM & TOTAL Pricing Columns */}
+        <div className="flex items-start gap-6 sm:gap-10 shrink-0 self-end sm:self-start border-t sm:border-t-0 pt-2 sm:pt-0 w-full sm:w-auto justify-between sm:justify-end">
+          {/* EACH ITEM Column */}
+          <div className="text-left sm:text-right">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              EACH ITEM
+            </p>
+            <div className="mt-1 flex items-baseline gap-1.5 sm:justify-end">
+              {hasDiscount && (
+                <span className="text-xs text-gray-400 line-through">
+                  ₹{formatInr(mrp)}
+                </span>
+              )}
+              <span className="text-sm font-bold text-gray-900">
+                ₹{formatInr(price)}
               </span>
             </div>
           </div>
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.9 }}
-            onClick={() => onRemove(item.id)}
-            className="flex-shrink-0 rounded-lg p-2 text-gray-400 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500"
-            aria-label="Remove item"
-          >
-            <Trash2 className="h-4 w-4" />
-          </motion.button>
-        </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-3">
-          {/* Quantity selector */}
-          <div className="inline-flex items-center overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.92 }}
-              onClick={() => onUpdateQuantity(item.id, quantity - 1)}
-              disabled={quantity <= 1}
-              className="flex h-8 w-8 items-center justify-center text-gray-600 transition-colors duration-200 hover:bg-gray-50 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-gray-600 sm:h-9 sm:w-9"
-              aria-label="Decrease quantity"
-            >
-              <Minus className="h-3.5 w-3.5" strokeWidth={2.5} />
-            </motion.button>
-            <span className="min-w-[36px] border-x border-gray-200 bg-gray-50/80 px-2 text-center text-xs font-bold tabular-nums text-gray-900 sm:min-w-[40px] sm:text-sm">
-              {quantity}
-            </span>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.92 }}
-              onClick={() => onUpdateQuantity(item.id, quantity + 1)}
-              className="flex h-8 w-8 items-center justify-center text-gray-600 transition-colors duration-200 hover:bg-gray-50 hover:text-orange-600 sm:h-9 sm:w-9"
-              aria-label="Increase quantity"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-            </motion.button>
-          </div>
-          <div className="text-right">
-            <p className="text-[10px] font-medium uppercase tracking-wide text-gray-400">
-              Total
+          {/* TOTAL Column */}
+          <div className="text-right min-w-[70px]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              TOTAL
             </p>
-            <p className="text-sm font-bold text-gray-900 sm:text-base">
-              ₹{lineTotal.toLocaleString("en-IN")}
+            <p className="mt-1 text-sm font-extrabold text-gray-900">
+              ₹{formatInr(lineTotal)}
             </p>
           </div>
         </div>

@@ -113,6 +113,25 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
           ? activeVariant.mrp
           : (product.mrp ?? product.originalPrice ?? null));
 
+    const finalVariant = activeVariant
+      ? ({
+          ...activeVariant,
+          selectedSize: selectedSize || undefined,
+          selectedColor: selectedColor || undefined,
+          size: selectedSize || (activeVariant as any).size,
+          color: selectedColor || (activeVariant as any).color,
+        } as any)
+      : ({
+          id: product.id,
+          selectedSize: selectedSize || undefined,
+          selectedColor: selectedColor || undefined,
+          size: selectedSize || undefined,
+          color: selectedColor || undefined,
+          price: currentPrice,
+          mrp: currentFinalMrp,
+          stock: displayStock ?? 10,
+        } as any);
+
     try {
       const success = await optimisticAddToCart({
         productId: product.id,
@@ -126,9 +145,12 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
           image: currentImage,
           rating: Number(product.rating),
           categoryId: product.categoryId,
+          categoryName: displayCategoryName,
+          selectedSize: selectedSize || undefined,
+          selectedColor: selectedColor || undefined,
           isNew: product.isNew,
         } as any,
-        variant: activeVariant || undefined,
+        variant: finalVariant,
       });
 
       if (success) {

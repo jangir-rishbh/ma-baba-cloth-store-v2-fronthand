@@ -11,9 +11,10 @@ import {
   ArrowLeft,
   Sparkles,
   LogIn,
+  Heart,
+  ChevronRight,
 } from "lucide-react";
 import CartItemCard from "@/components/cart/CartItemCard";
-import CartDeliveryInfo from "@/components/cart/CartDeliveryInfo";
 import CartOrderSummary from "@/components/cart/CartOrderSummary";
 import { getStoredUser } from "@/lib/auth";
 import { useCart } from "@/components/providers/CartProvider";
@@ -56,10 +57,32 @@ export default function CartPage() {
     await updateQuantity(id, newQuantity);
   };
 
-  const subtotal = cartItems.reduce(
-    (acc, item) => acc + (item.product?.price || 0) * (item.quantity ?? 1),
+  const totalQuantity = cartItems.reduce(
+    (acc, item) => acc + (item.quantity ?? 1),
     0
   );
+
+  const subtotal = cartItems.reduce(
+    (acc, item) =>
+      acc +
+      Number(item.variant?.price ?? item.product?.price ?? 0) *
+        (item.quantity ?? 1),
+    0
+  );
+
+  const totalMrp = cartItems.reduce((acc, item) => {
+    const itemMrp = Number(
+      item.variant?.mrp ||
+        item.product?.mrp ||
+        item.variant?.price ||
+        item.product?.price ||
+        0
+    );
+    return acc + itemMrp * (item.quantity ?? 1);
+  }, 0);
+
+  const shippingFee = totalQuantity === 1 ? 50 : 0;
+  const totalAmount = Math.max(0, subtotal + shippingFee);
 
   const visibleItems = cartItems.slice(0, visibleCount);
 
@@ -136,12 +159,11 @@ export default function CartPage() {
             </Link>
             <div>
               <h1 className="text-lg font-bold tracking-tight text-gray-900 sm:text-xl">
-                Shopping Bag
+                My Shopping Bag ({totalQuantity} {totalQuantity === 1 ? "Item" : "Items"})
               </h1>
               <p className="text-xs font-medium text-gray-500 sm:text-sm">
-                {cartItems.length}{" "}
-                {cartItems.length === 1 ? "item" : "items"}
-                {cartItems.length > 0 && " · Free delivery"}
+                {totalQuantity} {totalQuantity === 1 ? "item" : "items"}
+                {shippingFee === 0 && totalQuantity > 1 && " · Free delivery"}
               </p>
             </div>
           </div>
@@ -160,7 +182,10 @@ export default function CartPage() {
           <p className="text-xs sm:text-sm text-orange-800 font-medium flex items-center justify-center gap-2">
             <LogIn className="w-4 h-4 text-orange-600" />
             Shopping as guest.{" "}
-            <Link href="/login?redirect=/cart" className="underline font-bold text-orange-900 hover:text-orange-700">
+            <Link
+              href="/login?redirect=/cart"
+              className="underline font-bold text-orange-900 hover:text-orange-700"
+            >
               Sign in
             </Link>{" "}
             to save your bag across devices.
@@ -224,58 +249,76 @@ export default function CartPage() {
             </div>
           </motion.div>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-            {/* Cart items column */}
-            <div className="flex flex-col gap-4 lg:col-span-8 lg:gap-5">
-              <AnimatePresence mode="popLayout">
-                <div className="flex flex-col gap-3">
-                  {visibleItems.map((item, index) => (
-                    <CartItemCard
-                      key={item.id}
-                      item={item}
-                      index={index}
-                      onRemove={handleRemove}
-                      onUpdateQuantity={handleUpdateQuantity}
-                    />
-                  ))}
-                </div>
-              </AnimatePresence>
+          <div>
+            <h1 className="mb-4 text-base font-bold text-gray-900 sm:text-lg">
+              My Shopping Bag ({totalQuantity} {totalQuantity === 1 ? "Item" : "Items"})
+            </h1>
 
-              {visibleCount < cartItems.length && (
-                <div className="py-6 text-center">
-                  <div className="mx-auto inline-block h-7 w-7 animate-spin rounded-full border-[3px] border-gray-100 border-t-orange-600" />
-                  <p className="mt-2 text-xs font-medium text-gray-400">
-                    Loading more items...
-                  </p>
-                </div>
-              )}
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
+              {/* Cart items column */}
+              <div className="flex flex-col gap-4 lg:col-span-8">
+                <AnimatePresence mode="popLayout">
+                  <div className="flex flex-col gap-3">
+                    {visibleItems.map((item, index) => (
+                      <CartItemCard
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        onRemove={handleRemove}
+                        onUpdateQuantity={handleUpdateQuantity}
+                      />
+                    ))}
+                  </div>
+                </AnimatePresence>
 
-              <CartDeliveryInfo />
+                {visibleCount < cartItems.length && (
+                  <div className="py-6 text-center">
+                    <div className="mx-auto inline-block h-7 w-7 animate-spin rounded-full border-[3px] border-gray-100 border-t-orange-600" />
+                    <p className="mt-2 text-xs font-medium text-gray-400">
+                      Loading more items...
+                    </p>
+                  </div>
+                )}
 
-              {/* Secure checkout — mobile/tablet inline */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.2 }}
-                className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 lg:hidden"
-              >
-                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-emerald-900">
-                    100% Secure Checkout
-                  </h4>
-                  <p className="text-xs text-emerald-700">
-                    Your transaction is encrypted and safe.
-                  </p>
-                </div>
-              </motion.div>
-            </div>
+                {/* Add More From Wishlist Card */}
+                <Link
+                  href="/wishlist"
+                  className="flex items-center justify-between border border-gray-200 bg-white p-4 transition-colors hover:bg-gray-50"
+                >
+                  <div className="flex items-center gap-3">
+                    <Heart className="h-5 w-5 text-gray-400" />
+                    <span className="text-sm font-semibold text-gray-800">
+                      Add More From Wishlist
+                    </span>
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-gray-400" />
+                </Link>
 
-            {/* Order summary sidebar */}
-            <div className="lg:col-span-4">
-              <CartOrderSummary subtotal={subtotal} itemCount={cartItems.length} />
+                {/* Secure checkout info */}
+                <div className="flex items-center gap-3 border border-emerald-100 bg-emerald-50/50 p-4">
+                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-emerald-900">
+                      100% Secure Checkout
+                    </h4>
+                    <p className="text-xs text-emerald-700">
+                      Your transaction is encrypted and safe.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Order summary sidebar */}
+              <div className="lg:col-span-4">
+                <CartOrderSummary
+                  subtotal={subtotal}
+                  totalMrp={totalMrp}
+                  itemCount={cartItems.length}
+                  totalQuantity={totalQuantity}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -297,13 +340,13 @@ export default function CartPage() {
                   Total
                 </p>
                 <p className="text-lg font-bold text-gray-900">
-                  ₹{subtotal.toLocaleString("en-IN")}
+                  ₹{totalAmount.toLocaleString("en-IN")}
                 </p>
               </div>
               <motion.div whileTap={{ scale: 0.97 }} className="flex-1 max-w-[200px]">
                 <Link
                   href="/checkout"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 py-3 text-sm font-bold text-white transition-colors duration-300 hover:bg-orange-600"
+                  className="flex w-full items-center justify-center gap-2 bg-[#0066cc] py-3 text-sm font-bold uppercase tracking-wider text-white transition-colors duration-300 hover:bg-[#0052a3]"
                 >
                   Checkout
                   <ArrowRight className="h-4 w-4" />
