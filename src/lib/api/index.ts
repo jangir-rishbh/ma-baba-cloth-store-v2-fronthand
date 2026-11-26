@@ -248,13 +248,24 @@ export async function addToCart(
   userId: number,
   quantity: number = 1,
   variantId: number,
-  product?: Pick<Product, "name" | "price" | "categoryId" | "image" | "rating" | "isNew"> & {
-    mrp?: number | null;
-  }
+  product?: any,
+  size?: string,
+  color?: string
 ) {
+  const chosenSize = size || product?.selectedSize || product?.size;
+  const chosenColor = color || product?.selectedColor || product?.color;
   return request<CartItem>("/cart", {
     method: "POST",
-    body: JSON.stringify({ userId, variantId, quantity, product }),
+    body: JSON.stringify({
+      userId,
+      variantId,
+      quantity,
+      product,
+      size: chosenSize,
+      color: chosenColor,
+      selectedSize: chosenSize,
+      selectedColor: chosenColor,
+    }),
   });
 }
 

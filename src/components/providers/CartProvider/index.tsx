@@ -33,6 +33,8 @@ type AddToCartParams = {
   quantity?: number;
   product?: Product;
   variant?: ProductVariant;
+  size?: string;
+  color?: string;
 };
 
 type CartContextType = {
@@ -121,13 +123,16 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
 
   // 2. Optimistic Add to Cart (Only for authenticated customer)
   const addToCart = useCallback(
-    async ({ productId, variantId, quantity = 1, product, variant }: AddToCartParams): Promise<boolean> => {
+    async ({ productId, variantId, quantity = 1, product, variant, size, color }: AddToCartParams): Promise<boolean> => {
       const user = getStoredUser();
 
       // If user is not logged in, disallow adding to cart
       if (!user) {
         return false;
       }
+
+      const chosenSize = size || (variant as any)?.selectedSize || (product as any)?.selectedSize || (variant as any)?.size;
+      const chosenColor = color || (variant as any)?.selectedColor || (product as any)?.selectedColor || (variant as any)?.color;
 
       // Step A: Immediate Optimistic Update in State & LocalStorage
       const { items: updatedLocal, addedItem } = addLocalCartItem({
@@ -138,12 +143,16 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         product,
         variant,
       });
+      (addedItem as any).size = chosenSize;
+      (addedItem as any).color = chosenColor;
+      (addedItem as any).selectedSize = chosenSize;
+      (addedItem as any).selectedColor = chosenColor;
       setCartItems(updatedLocal);
       notifyCartChange();
 
       // Step B: Background Server Synchronization
       try {
-        const res = await apiAddToCart(user.id, quantity, variantId, product);
+        const res = await apiAddToCart(user.id, quantity, variantId, product, chosenSize, chosenColor);
         if (res.success && res.data) {
           // Replace temp negative ID with the persistent server item
           const finalItems = updatedLocal.map((item) =>

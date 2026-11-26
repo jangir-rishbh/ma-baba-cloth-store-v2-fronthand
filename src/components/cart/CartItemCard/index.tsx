@@ -44,15 +44,25 @@ export default function CartItemCard({
 
   // Selected attributes (Color & Size)
   const color =
+    (item as any)?.color ||
+    (item as any)?.selected_color ||
+    (item as any)?.selectedColor ||
     (variant as any)?.selectedColor ||
     (product as any)?.selectedColor ||
     (variant as any)?.color ||
+    (variant?.attributes as any)?.Colour ||
+    (variant?.attributes as any)?.Color ||
+    (variant?.attributes as any)?.colour ||
     (variant?.attributes as any)?.color;
 
   const size =
+    (item as any)?.size ||
+    (item as any)?.selected_size ||
+    (item as any)?.selectedSize ||
     (variant as any)?.selectedSize ||
     (product as any)?.selectedSize ||
     (variant as any)?.size ||
+    (variant?.attributes as any)?.Size ||
     (variant?.attributes as any)?.size;
 
   const productUrl = `/product/${product?.id || item.product_id}`;

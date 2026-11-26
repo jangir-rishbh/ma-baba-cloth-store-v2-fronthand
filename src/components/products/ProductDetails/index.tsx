@@ -159,6 +159,8 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
           isNew: product.isNew,
         } as any,
         variant: finalVariant,
+        size: selectedSize || undefined,
+        color: selectedColor || undefined,
       });
 
       if (success) {
