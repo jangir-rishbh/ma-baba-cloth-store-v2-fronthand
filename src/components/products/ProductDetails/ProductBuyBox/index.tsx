@@ -82,6 +82,7 @@ export default function ProductBuyBox({
   displayStock,
 }: ProductBuyBoxProps) {
   const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
+  const [isShortDescExpanded, setIsShortDescExpanded] = useState(false);
 
   // Size-specific stock calculation
   const selectedSizeObj = useMemo(() => {
@@ -111,6 +112,20 @@ export default function ProductBuyBox({
     (product.categoryId && CATEGORY_MAP[product.categoryId]) ||
     'Men';
 
+  const rawShortDesc = (
+    product.shortDescription ||
+    product.descriptionDetails?.shortDescription ||
+    product.descriptionDetails?.short_description ||
+    ''
+  ).trim();
+
+  const SHORT_DESC_LIMIT = 75;
+  const isShortDescLong = rawShortDesc.length > SHORT_DESC_LIMIT;
+  const displayedShortDesc =
+    isShortDescLong && !isShortDescExpanded
+      ? rawShortDesc.slice(0, SHORT_DESC_LIMIT).trim() + '...'
+      : rawShortDesc;
+
   return (
     <div className="flex flex-col">
       <div className="border-b border-gray-200 pb-6">
@@ -124,9 +139,18 @@ export default function ProductBuyBox({
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-1 leading-snug">
               {product.name}
             </h1>
-            {Boolean(product.shortDescription || product.descriptionDetails?.shortDescription || product.descriptionDetails?.short_description) && (
+            {Boolean(rawShortDesc) && (
               <p className="text-sm text-gray-600 mb-2 leading-relaxed">
-                {product.shortDescription || product.descriptionDetails?.shortDescription || product.descriptionDetails?.short_description}
+                <span>{displayedShortDesc}</span>
+                {isShortDescLong && (
+                  <button
+                    type="button"
+                    onClick={() => setIsShortDescExpanded((v) => !v)}
+                    className="ml-1.5 inline-flex items-center text-xs font-bold text-pink-600 hover:text-pink-700 hover:underline cursor-pointer select-none transition-colors"
+                  >
+                    {isShortDescExpanded ? 'Show less' : 'Show more'}
+                  </button>
+                )}
               </p>
             )}
             <p className="text-sm sm:text-base text-gray-500 font-medium mb-3">
