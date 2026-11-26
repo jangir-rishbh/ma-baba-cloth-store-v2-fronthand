@@ -295,24 +295,14 @@ export default function OrderCard({ order, index }: { order: Order; index: numbe
                 Cancel Order
               </button>
             )}
-
-            {/* 3. Track Package Quick Button */}
-            {!isCancelled && (
-              <Link
-                href={`/orders/${order.id}/track`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition shadow-2xs active:scale-95"
-              >
-                <Truck className="h-3.5 w-3.5 text-orange-500" />
-                Track
-              </Link>
-            )}
           </div>
 
           <Link
             href={`/orders/${order.id}/track`}
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-4 py-2 text-[11px] font-bold text-white hover:bg-orange-600 transition shadow-2xs active:scale-95"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-[11px] font-bold text-white hover:bg-orange-600 transition shadow-2xs active:scale-95 ml-auto sm:ml-0"
           >
-            View Details
+            <Truck className="h-3.5 w-3.5 text-orange-400" />
+            Track Order
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         </div>
