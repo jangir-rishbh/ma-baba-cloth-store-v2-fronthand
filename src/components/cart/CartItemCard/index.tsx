@@ -37,10 +37,20 @@ export default function CartItemCard({
   // Image
   const image = variant?.image ?? product?.image;
 
-  // Stock status
-  const stock = variant?.stock ?? product?.stock ?? 10;
-  const isOutOfStock = stock <= 0;
-  const isLowStock = stock > 0 && stock <= 5;
+  // Stock status: check item.stock (size & color specific), then variant.stock, then product.stock
+  const stock =
+    (item as any)?.stock !== undefined
+      ? Number((item as any).stock)
+      : (variant as any)?.stock !== undefined
+      ? Number((variant as any).stock)
+      : Number(product?.stock ?? 10);
+
+  const isOutOfStock =
+    (item as any)?.is_out_of_stock === true ||
+    (variant as any)?.is_out_of_stock === true ||
+    stock <= 0;
+
+  const isLowStock = !isOutOfStock && stock > 0 && stock <= 5;
 
   // Selected attributes (Color & Size)
   const color =
@@ -141,7 +151,7 @@ export default function CartItemCard({
                 <button
                   type="button"
                   onClick={() => onUpdateQuantity(item.id, Math.max(1, quantity - 1))}
-                  disabled={quantity <= 1}
+                  disabled={isOutOfStock || quantity <= 1}
                   className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
                   aria-label="Decrease quantity"
                 >
@@ -153,7 +163,7 @@ export default function CartItemCard({
                 <button
                   type="button"
                   onClick={() => onUpdateQuantity(item.id, quantity + 1)}
-                  disabled={!isOutOfStock && stock > 0 && quantity >= stock}
+                  disabled={isOutOfStock || (stock > 0 && quantity >= stock)}
                   className="px-2 py-0.5 text-xs font-bold text-gray-600 hover:bg-gray-100 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
                   aria-label="Increase quantity"
                 >

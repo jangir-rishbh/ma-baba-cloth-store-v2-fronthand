@@ -10,6 +10,7 @@ interface CartOrderSummaryProps {
   totalMrp?: number;
   itemCount: number;
   totalQuantity?: number;
+  hasOutOfStockItems?: boolean;
 }
 
 function formatInr(val: number) {
@@ -21,6 +22,7 @@ export default function CartOrderSummary({
   totalMrp,
   itemCount,
   totalQuantity,
+  hasOutOfStockItems,
 }: CartOrderSummaryProps) {
   const [showPromoInput, setShowPromoInput] = useState(false);
   const [promoInput, setPromoInput] = useState("");
@@ -198,12 +200,28 @@ export default function CartOrderSummary({
       </div>
 
       {/* Continue Checkout Button */}
-      <Link
-        href="/checkout"
-        className="flex w-full items-center justify-center bg-[#0066cc] py-3.5 text-center text-sm font-bold uppercase tracking-wider text-white shadow-xs transition hover:bg-[#0052a3]"
-      >
-        CONTINUE CHECKOUT
-      </Link>
+      {hasOutOfStockItems && (
+        <p className="text-center text-xs font-semibold text-rose-600">
+          Please remove out of stock item(s) to continue checkout.
+        </p>
+      )}
+
+      {hasOutOfStockItems ? (
+        <button
+          type="button"
+          disabled
+          className="flex w-full items-center justify-center bg-gray-300 py-3.5 text-center text-sm font-bold uppercase tracking-wider text-gray-500 cursor-not-allowed shadow-xs"
+        >
+          CONTINUE CHECKOUT
+        </button>
+      ) : (
+        <Link
+          href="/checkout"
+          className="flex w-full items-center justify-center bg-[#0066cc] py-3.5 text-center text-sm font-bold uppercase tracking-wider text-white shadow-xs transition hover:bg-[#0052a3]"
+        >
+          CONTINUE CHECKOUT
+        </Link>
+      )}
     </aside>
   );
 }

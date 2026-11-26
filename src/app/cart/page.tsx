@@ -84,6 +84,16 @@ export default function CartPage() {
   const shippingFee = totalQuantity === 1 ? 50 : 0;
   const totalAmount = Math.max(0, subtotal + shippingFee);
 
+  const hasOutOfStockItems = cartItems.some((item) => {
+    const stock =
+      (item as any)?.stock !== undefined
+        ? Number((item as any).stock)
+        : (item.variant as any)?.stock !== undefined
+        ? Number((item.variant as any).stock)
+        : Number(item.product?.stock ?? 10);
+    return (item as any)?.is_out_of_stock === true || stock <= 0;
+  });
+
   const visibleItems = cartItems.slice(0, visibleCount);
 
   if (loading) {
@@ -300,6 +310,7 @@ export default function CartPage() {
                   totalMrp={totalMrp}
                   itemCount={cartItems.length}
                   totalQuantity={totalQuantity}
+                  hasOutOfStockItems={hasOutOfStockItems}
                 />
               </div>
             </div>
@@ -327,13 +338,23 @@ export default function CartPage() {
                 </p>
               </div>
               <motion.div whileTap={{ scale: 0.97 }} className="flex-1 max-w-[200px]">
-                <Link
-                  href="/checkout"
-                  className="flex w-full items-center justify-center gap-2 bg-[#0066cc] py-3 text-sm font-bold uppercase tracking-wider text-white transition-colors duration-300 hover:bg-[#0052a3]"
-                >
-                  Checkout
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                {hasOutOfStockItems ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex w-full items-center justify-center gap-2 bg-gray-300 py-3 text-sm font-bold uppercase tracking-wider text-gray-500 cursor-not-allowed"
+                  >
+                    Out of Stock
+                  </button>
+                ) : (
+                  <Link
+                    href="/checkout"
+                    className="flex w-full items-center justify-center gap-2 bg-[#0066cc] py-3 text-sm font-bold uppercase tracking-wider text-white transition-colors duration-300 hover:bg-[#0052a3]"
+                  >
+                    Checkout
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
               </motion.div>
             </div>
           </motion.div>
