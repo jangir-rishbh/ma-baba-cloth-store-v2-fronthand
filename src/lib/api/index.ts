@@ -45,6 +45,14 @@ export type CartItem = {
   product_id: number;
   variant_id: number;
   quantity?: number;
+  stock?: number;
+  is_out_of_stock?: boolean;
+  size?: string | null;
+  color?: string | null;
+  selected_size?: string | null;
+  selected_color?: string | null;
+  selectedSize?: string | null;
+  selectedColor?: string | null;
   created_at: string;
   product?: Product;
   variant?: ProductVariant;

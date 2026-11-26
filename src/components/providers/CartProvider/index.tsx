@@ -40,7 +40,7 @@ type AddToCartParams = {
 type CartContextType = {
   cartItems: CartItem[];
   refreshCart: () => Promise<void>;
-  isInCart: (variantId: number) => boolean;
+  isInCart: (variantId: number, size?: string) => boolean;
   loading: boolean;
   addToCart: (params: AddToCartParams) => Promise<boolean>;
   updateQuantity: (itemId: number, newQuantity: number) => Promise<boolean>;
@@ -142,6 +142,8 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         quantity,
         product,
         variant,
+        size: chosenSize,
+        color: chosenColor,
       });
       (addedItem as any).size = chosenSize;
       (addedItem as any).color = chosenColor;
@@ -156,7 +158,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         if (res.success && res.data) {
           // Replace temp negative ID with the persistent server item
           const finalItems = updatedLocal.map((item) =>
-            item.variant_id === variantId && item.id < 0 ? res.data! : item
+            item.id === addedItem.id ? res.data! : item
           );
           setCartItems(finalItems);
           saveLocalCart(finalItems);
@@ -272,10 +274,28 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   const isInCart = useCallback(
-    (id: number) => {
-      return cartItems.some(
-        (item) => item.variant_id === id || item.product_id === id || item.product?.id === id
-      );
+    (id: number, size?: string) => {
+      return cartItems.some((item) => {
+        const matchesId =
+          item.variant_id === id ||
+          item.product_id === id ||
+          item.product?.id === id;
+        if (!matchesId) return false;
+        if (size) {
+          const itemSize = (
+            item.size ||
+            (item.variant as any)?.selectedSize ||
+            (item.variant as any)?.size ||
+            (item.product as any)?.selectedSize ||
+            ""
+          )
+            .toString()
+            .trim()
+            .toLowerCase();
+          return itemSize === size.toString().trim().toLowerCase();
+        }
+        return true;
+      });
     },
     [cartItems]
   );

@@ -47,9 +47,33 @@ export function addLocalCartItem(params: {
   quantity: number;
   product?: Product;
   variant?: ProductVariant;
+  size?: string;
+  color?: string;
 }): { items: CartItem[]; addedItem: CartItem } {
   const current = getLocalCart();
-  const existingIndex = current.findIndex((item) => item.variant_id === params.variantId);
+  const paramSize = (
+    params.size ||
+    (params.variant as any)?.selectedSize ||
+    (params.product as any)?.selectedSize ||
+    ""
+  )
+    .toString()
+    .trim()
+    .toLowerCase();
+
+  const existingIndex = current.findIndex((item) => {
+    if (item.variant_id !== params.variantId) return false;
+    const itemSize = (
+      item.size ||
+      (item.variant as any)?.selectedSize ||
+      (item.product as any)?.selectedSize ||
+      ""
+    )
+      .toString()
+      .trim()
+      .toLowerCase();
+    return itemSize === paramSize;
+  });
 
   let addedItem: CartItem;
   let next: CartItem[];
@@ -72,7 +96,13 @@ export function addLocalCartItem(params: {
       created_at: new Date().toISOString(),
       product: params.product,
       variant: params.variant,
-    };
+      size: params.size,
+      color: params.color,
+      selected_size: params.size,
+      selected_color: params.color,
+      selectedSize: params.size,
+      selectedColor: params.color,
+    } as any;
     next = [addedItem, ...current];
   }
 
