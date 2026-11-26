@@ -309,7 +309,7 @@ export default function OrderCard({ order, index }: { order: Order; index: numbe
           </div>
 
           <Link
-            href={`/orders/${order.id}`}
+            href={`/orders/${order.id}/track`}
             className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-4 py-2 text-[11px] font-bold text-white hover:bg-orange-600 transition shadow-2xs active:scale-95"
           >
             View Details
