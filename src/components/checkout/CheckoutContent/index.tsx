@@ -330,6 +330,7 @@ export default function CheckoutContent() {
       selectedSize: item.selectedSize,
       selectedColor: item.selectedColor,
       quantity: item.quantity,
+      cartItemId: item.cartItemId,
     })), [checkoutItems]);
 
   // Handler when user saves address from Modal/Form

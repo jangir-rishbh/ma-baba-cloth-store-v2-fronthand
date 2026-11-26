@@ -10,6 +10,7 @@ export type OrderProduct = {
   image?: string | null;
   selectedSize?: string | null;
   selectedColor?: string | null;
+  cartItemId?: number;
 };
 
 export type OrderAddress = {
