@@ -272,8 +272,10 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   const isInCart = useCallback(
-    (variantId: number) => {
-      return cartItems.some((item) => item.variant_id === variantId);
+    (id: number) => {
+      return cartItems.some(
+        (item) => item.variant_id === id || item.product_id === id || item.product?.id === id
+      );
     },
     [cartItems]
   );
