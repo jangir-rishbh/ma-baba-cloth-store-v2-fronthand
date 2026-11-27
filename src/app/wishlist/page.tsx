@@ -81,12 +81,17 @@ export default function WishlistPage() {
     if (!rawProd?.name || !rawProd.image) return;
 
     setAddingId(item.id);
+    const chosenColor = item.color || (item.product as any)?.color || (item.product_data as any)?.color;
     try {
       await addToCart({
         productId: item.product_id,
         variantId: item.variant_id || item.product_id,
+        color: chosenColor || undefined,
         quantity: 1,
-        product: rawProd as Product,
+        product: {
+          ...(rawProd as Product),
+          color: chosenColor || undefined,
+        },
       });
       notifyCartChange();
     } catch (error) {

@@ -20,6 +20,8 @@ type ProductGalleryProps = {
     price: number;
     image: string;
     rating: number;
+    color?: string;
+    variant_id?: number;
   };
 };
 
@@ -40,7 +42,7 @@ export default function ProductGallery({
   const router = useRouter();
   const { showToast } = useToast();
   const { isInWishlist, toggleWishlist } = useWishlist();
-  const alreadyInWishlist = isInWishlist(productId);
+  const alreadyInWishlist = isInWishlist(productId, wishlistSnapshot?.color);
 
   const safeIndex = images.length
     ? Math.min(currentImageIndex, images.length - 1)
@@ -87,8 +89,22 @@ export default function ProductGallery({
 
     setWishlistLoading(true);
     try {
-      const added = await toggleWishlist(productId, wishlistSnapshot);
-      showToast(added ? 'Added to wishlist' : 'Removed from wishlist', 'success');
+      const added = await toggleWishlist(
+        productId,
+        wishlistSnapshot,
+        wishlistSnapshot?.color,
+        wishlistSnapshot?.variant_id
+      );
+      showToast(
+        added
+          ? wishlistSnapshot?.color
+            ? `Added (${wishlistSnapshot.color}) to wishlist`
+            : 'Added to wishlist'
+          : wishlistSnapshot?.color
+          ? `Removed (${wishlistSnapshot.color}) from wishlist`
+          : 'Removed from wishlist',
+        'success'
+      );
     } catch (error) {
       console.error('Wishlist error:', error);
       showToast('Action failed', 'error');

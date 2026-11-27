@@ -299,11 +299,25 @@ export async function getWishlist(userId: number) {
 export async function addToWishlist(
   userId: number,
   productId: number,
-  product?: Record<string, unknown>
+  product?: Record<string, unknown>,
+  variantId?: number,
+  color?: string
 ) {
+  const chosenColor = color || (product as any)?.color || (product as any)?.selectedColor || (product as any)?.selected_color;
+  const chosenVariantId = variantId || (product as any)?.variantId || (product as any)?.variant_id;
   return request<CartItem>("/wishlist", {
     method: "POST",
-    body: JSON.stringify({ userId, productId, product }),
+    body: JSON.stringify({
+      userId,
+      productId,
+      variantId: chosenVariantId,
+      color: chosenColor,
+      product: {
+        ...(product || {}),
+        color: chosenColor,
+        variant_id: chosenVariantId,
+      },
+    }),
   });
 }
 

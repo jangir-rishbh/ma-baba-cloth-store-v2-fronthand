@@ -320,6 +320,8 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
               price,
               image: currentImage || product.image || '',
               rating: Number(product.rating),
+              color: selectedColor || '',
+              variant_id: activeVariant?.id,
             }}
           />
 

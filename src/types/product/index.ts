@@ -46,6 +46,10 @@ export interface Product {
   variants?: ProductVariant[];
   createdAt?: string;
 
+  color?: string | null;
+  selectedColor?: string | null;
+  colorFamily?: string | null;
+
   slug?: string | null;
   brand?: string | null;
   status?: string | null;

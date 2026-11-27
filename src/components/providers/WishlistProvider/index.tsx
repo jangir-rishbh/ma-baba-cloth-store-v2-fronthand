@@ -25,9 +25,14 @@ import {
 type WishlistContextType = {
   wishlistItems: CartItem[];
   refreshWishlist: () => Promise<void>;
-  isInWishlist: (productId: number) => boolean;
-  toggleWishlist: (productId: number, product?: Product | Record<string, unknown>) => Promise<boolean>;
-  removeFromWishlist: (productIdOrId: number) => Promise<boolean>;
+  isInWishlist: (productId: number, color?: string) => boolean;
+  toggleWishlist: (
+    productId: number,
+    product?: Product | Record<string, unknown>,
+    color?: string,
+    variantId?: number
+  ) => Promise<boolean>;
+  removeFromWishlist: (productIdOrId: number, color?: string) => Promise<boolean>;
   loading: boolean;
 };
 
@@ -108,25 +113,62 @@ export const WishlistProvider = ({ children }: { children: React.ReactNode }) =>
   }, [refreshWishlist]);
 
   const isInWishlist = useCallback(
-    (productId: number) => {
+    (productId: number, color?: string) => {
+      if (color) {
+        return wishlistItems.some((item) => {
+          if (item.product_id !== productId) return false;
+          const itemColor =
+            item.color ||
+            (item.product as any)?.color ||
+            (item.product as any)?.selectedColor ||
+            (item.product_data as any)?.color;
+          return itemColor && itemColor.toLowerCase() === color.toLowerCase();
+        });
+      }
       return wishlistItems.some((item) => item.product_id === productId);
     },
     [wishlistItems]
   );
 
   const toggleWishlist = useCallback(
-    async (productId: number, product?: Product | Record<string, unknown>): Promise<boolean> => {
-      const exists = wishlistItems.some((item) => item.product_id === productId);
+    async (
+      productId: number,
+      product?: Product | Record<string, unknown>,
+      color?: string,
+      variantId?: number
+    ): Promise<boolean> => {
+      const chosenColor =
+        color ||
+        (product as any)?.color ||
+        (product as any)?.selectedColor ||
+        (product as any)?.selected_color;
+      const chosenVariantId =
+        variantId ||
+        (product as any)?.variantId ||
+        (product as any)?.variant_id;
+
+      const existingItem = wishlistItems.find((item) => {
+        if (item.product_id !== productId) return false;
+        if (chosenColor) {
+          const itemColor =
+            item.color ||
+            (item.product as any)?.color ||
+            (item.product as any)?.selectedColor ||
+            (item.product_data as any)?.color;
+          return itemColor && itemColor.toLowerCase() === chosenColor.toLowerCase();
+        }
+        return true;
+      });
+
       const user = getStoredUser();
 
-      if (exists) {
+      if (existingItem) {
         // Optimistic remove
-        const existingItem = wishlistItems.find((item) => item.product_id === productId);
-        const updated = removeLocalWishlistItem(productId);
+        const updated = removeLocalWishlistItem(existingItem.id);
         setWishlistItems(updated);
         notifyWishlistChange();
 
-        if (user && existingItem && existingItem.id > 0) {
+        if (user && existingItem.id > 0) {
           try {
             await apiRemoveFromWishlist(existingItem.id);
           } catch (err) {
@@ -139,6 +181,8 @@ export const WishlistProvider = ({ children }: { children: React.ReactNode }) =>
         const { items: updated, addedItem } = addLocalWishlistItem({
           userId: user?.id,
           productId,
+          variantId: chosenVariantId,
+          color: chosenColor,
           product,
         });
         setWishlistItems(updated);
@@ -146,10 +190,20 @@ export const WishlistProvider = ({ children }: { children: React.ReactNode }) =>
 
         if (user) {
           try {
-            const res = await apiAddToWishlist(user.id, productId, product as unknown as Record<string, unknown>);
+            const res = await apiAddToWishlist(
+              user.id,
+              productId,
+              product as unknown as Record<string, unknown>,
+              chosenVariantId,
+              chosenColor
+            );
             if (res.success && res.data) {
               const finalItems = updated.map((item) =>
-                item.product_id === productId && item.id < 0 ? res.data! : item
+                item.product_id === productId &&
+                item.id < 0 &&
+                (!chosenColor || item.color === chosenColor)
+                  ? res.data!
+                  : item
               );
               setWishlistItems(finalItems);
               saveLocalWishlist(finalItems);
@@ -169,11 +223,25 @@ export const WishlistProvider = ({ children }: { children: React.ReactNode }) =>
   );
 
   const removeFromWishlist = useCallback(
-    async (productIdOrId: number): Promise<boolean> => {
-      const existing = wishlistItems.find(
-        (i) => i.id === productIdOrId || i.product_id === productIdOrId
+    async (productIdOrId: number, color?: string): Promise<boolean> => {
+      const existing = wishlistItems.find((i) => {
+        if (i.id === productIdOrId) return true;
+        if (i.product_id === productIdOrId) {
+          if (color) {
+            const itemColor =
+              i.color ||
+              (i.product as any)?.color ||
+              (i.product_data as any)?.color;
+            return itemColor && itemColor.toLowerCase() === color.toLowerCase();
+          }
+          return true;
+        }
+        return false;
+      });
+      const updated = removeLocalWishlistItem(
+        existing ? existing.id : productIdOrId,
+        color
       );
-      const updated = removeLocalWishlistItem(productIdOrId);
       setWishlistItems(updated);
       notifyWishlistChange();
 

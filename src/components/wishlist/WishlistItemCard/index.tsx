@@ -16,12 +16,27 @@ interface WishlistItemCardProps {
 }
 
 function getProduct(item: CartItem): Product | null {
-  if (item.product?.name && item.product?.image) {
-    return item.product;
+  const d = item.product_data && typeof item.product_data === "object" ? (item.product_data as Record<string, unknown>) : null;
+  const p = item.product;
+
+  const resolvedColor =
+    item.color ||
+    (p as any)?.color ||
+    (p as any)?.selectedColor ||
+    (d as any)?.color ||
+    (d as any)?.selectedColor ||
+    "";
+
+  if (p?.name) {
+    return {
+      ...p,
+      image: p.image || String(d?.image ?? ""),
+      color: resolvedColor || p.color,
+      selectedColor: resolvedColor || (p as any)?.selectedColor,
+    };
   }
 
-  const d = item.product_data;
-  if (!d || typeof d !== "object") return item.product ?? null;
+  if (!d) return null;
 
   return {
     id: item.product_id,
@@ -31,8 +46,10 @@ function getProduct(item: CartItem): Product | null {
     categoryId: Number(d.categoryId ?? 0),
     image: String(d.image ?? ""),
     rating: Number(d.rating ?? 0),
-    isNew: Boolean(d.isNew ?? d.is_new),
-    isVariableProduct: Boolean(d.isVariableProduct ?? d.is_variable_product),
+    isNew: Boolean(d.isNew ?? (d as any).is_new),
+    isVariableProduct: Boolean(d.isVariableProduct ?? (d as any).is_variable_product),
+    color: resolvedColor || null,
+    selectedColor: resolvedColor || null,
   };
 }
 
@@ -46,7 +63,13 @@ export default function WishlistItemCard({
   const { isInCart } = useCart();
   const product = getProduct(item);
   const rating = product?.rating ? Number(product.rating) : 0;
-  const alreadyInCart = isInCart(item.variant_id ?? item.product_id);
+  const displayColor =
+    item.color ||
+    product?.color ||
+    (product as any)?.selectedColor ||
+    (item.product_data as any)?.color ||
+    "";
+  const alreadyInCart = isInCart(item.variant_id ?? item.product_id, undefined, displayColor || undefined);
 
   const CATEGORY_MAP: Record<number, string> = {
     1: "Men",
@@ -103,6 +126,25 @@ export default function WishlistItemCard({
             >
               {product?.name ?? "Product"}
             </Link>
+            {displayColor && (
+              <div className="mt-1 flex items-center gap-1.5">
+                <span className="text-[11px] font-medium text-gray-500">Colour:</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-bold text-gray-800">
+                  <span
+                    className="h-2 w-2 rounded-full border border-black/10 shrink-0"
+                    style={{
+                      backgroundColor:
+                        displayColor.toLowerCase() === "white"
+                          ? "#ffffff"
+                          : displayColor.toLowerCase() === "black"
+                          ? "#111827"
+                          : displayColor.toLowerCase(),
+                    }}
+                  />
+                  <span>{displayColor}</span>
+                </span>
+              </div>
+            )}
             <div className="mt-1 flex items-center gap-2">
               <span className="text-sm font-black text-gray-900">₹{product?.price ?? "—"}</span>
             </div>

@@ -31,7 +31,8 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const cardImage = resolveVariantImage(defaultVariant, product.image || "");
   const cardPrice = defaultVariant?.price ?? product.price ?? 0;
 
-  const alreadyInWishlist = isInWishlist(product.id);
+  const cardColor = (defaultVariant as any)?.color || product.color || product.colorFamily || "";
+  const alreadyInWishlist = isInWishlist(product.id, cardColor || undefined);
 
   const handleWishlistToggle = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -39,12 +40,19 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
 
     setWishlistLoading(true);
     try {
-      const added = await toggleWishlist(product.id, {
-        name: product.name,
-        price: cardPrice,
-        image: cardImage,
-        rating: Number(product.rating),
-      });
+      const added = await toggleWishlist(
+        product.id,
+        {
+          name: product.name,
+          price: cardPrice,
+          image: cardImage,
+          rating: Number(product.rating),
+          color: cardColor || undefined,
+          variant_id: defaultVariant?.id,
+        },
+        cardColor || undefined,
+        defaultVariant?.id
+      );
       showToast(added ? 'Added to wishlist' : 'Removed from wishlist', 'success');
     } catch (error) {
       console.error('Wishlist error:', error);
