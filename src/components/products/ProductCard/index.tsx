@@ -38,6 +38,14 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
     e.stopPropagation();
     e.preventDefault();
 
+    const user = getStoredUser();
+    if (!user) {
+      showToast('Pehle login karein / Please login to add items to wishlist', 'error');
+      const redirectUrl = typeof window !== 'undefined' ? window.location.pathname : '';
+      router.push(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
+      return;
+    }
+
     setWishlistLoading(true);
     try {
       const added = await toggleWishlist(

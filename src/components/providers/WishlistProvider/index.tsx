@@ -51,36 +51,15 @@ export const WishlistProvider = ({ children }: { children: React.ReactNode }) =>
   const [wishlistItems, setWishlistItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Merge guest wishlist into user account
-  const mergeGuestWishlist = useCallback(async (userId: number, localItems: CartItem[]) => {
-    const guestItems = localItems.filter((i) => i.id < 0);
-    if (guestItems.length === 0) return;
-
-    for (const item of guestItems) {
-      try {
-        await apiAddToWishlist(userId, item.product_id, item.product as unknown as Record<string, unknown>);
-      } catch (err) {
-        console.warn("[WishlistSync] Failed to merge guest wishlist item:", item.product_id, err);
-      }
-    }
-  }, []);
-
   const refreshWishlist = useCallback(async () => {
     const user = getStoredUser();
     if (!user) {
-      const local = getLocalWishlist();
-      setWishlistItems(local);
+      setWishlistItems([]);
       setLoading(false);
       return;
     }
 
     try {
-      const local = getLocalWishlist();
-      const hasGuest = local.some((i) => i.id < 0);
-      if (hasGuest) {
-        await mergeGuestWishlist(user.id, local);
-      }
-
       const res = await apiGetWishlist(user.id);
       if (res.success && res.data) {
         setWishlistItems(res.data);
@@ -88,14 +67,10 @@ export const WishlistProvider = ({ children }: { children: React.ReactNode }) =>
       }
     } catch (error) {
       console.error("[Wishlist] Failed to fetch server wishlist:", error);
-      const local = getLocalWishlist();
-      if (local.length > 0) {
-        setWishlistItems(local);
-      }
     } finally {
       setLoading(false);
     }
-  }, [mergeGuestWishlist]);
+  }, []);
 
   useEffect(() => {
     refreshWishlist();
@@ -161,6 +136,9 @@ export const WishlistProvider = ({ children }: { children: React.ReactNode }) =>
       });
 
       const user = getStoredUser();
+      if (!user) {
+        return false;
+      }
 
       if (existingItem) {
         // Optimistic remove

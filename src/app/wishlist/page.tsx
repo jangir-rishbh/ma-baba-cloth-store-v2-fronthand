@@ -112,7 +112,7 @@ export default function WishlistPage() {
     );
   }
 
-  if (!isLoggedIn && wishlistItems.length === 0) {
+  if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-[#fcfcfc] px-4 py-16 flex items-center justify-center">
         <div className="max-w-md w-full text-center">
