@@ -80,7 +80,7 @@ export default function HeroBanner() {
             {/* Card 1: Men's Burgundy Suit (Left tilt) */}
             <div className="absolute -left-2 sm:left-0 top-6 w-[56%] aspect-[3/4] rounded-2xl overflow-hidden shadow-2xl border-2 border-white/15 -rotate-6 transition-transform duration-500 hover:rotate-0 hover:z-20 hover:scale-105 bg-gray-900 group">
               <Image
-                src="https://teylhzljunyagwlagrrh.supabase.co/storage/v1/object/public/Products/1783435889508-400945533.jpeg"
+                src="https://res.cloudinary.com/pngsnsex/image/upload/v1795869408/ma-baba-cloth-store/Products/1783435889508-400945533_ri2fak.jpg"
                 alt="Men's Burgundy Wine Notch Lapel Suit"
                 fill
                 sizes="(max-width: 768px) 160px, 220px"
