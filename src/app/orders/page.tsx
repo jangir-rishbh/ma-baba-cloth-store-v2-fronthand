@@ -11,6 +11,29 @@ import type { Order } from "@/types/order";
 import OrdersSkeleton from "@/components/orders/OrdersSkeleton";
 import OrderCard from "@/components/orders/OrderCard";
 
+const getCachedOrders = (userId: number): Order[] => {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(`mababa_orders_cache_${userId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.warn("Failed to parse cached orders:", e);
+  }
+  return [];
+};
+
+const saveCachedOrders = (userId: number, orders: Order[]) => {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(`mababa_orders_cache_${userId}`, JSON.stringify(orders));
+  } catch (e) {
+    console.warn("Failed to save cached orders:", e);
+  }
+};
+
 export default function OrdersPage() {
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -24,9 +47,25 @@ export default function OrdersPage() {
       return;
     }
 
+    // 1. Instant 0ms Render from Local SWR Cache
+    const cached = getCachedOrders(user.id);
+    if (cached.length > 0) {
+      setOrders(cached);
+      setLoading(false);
+    }
+
+    // 2. Background Revalidation (Silent Instant Fetch)
     getMyOrders(user.id)
-      .then(setOrders)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load orders"))
+      .then((fresh) => {
+        setOrders(fresh);
+        saveCachedOrders(user.id, fresh);
+        setError("");
+      })
+      .catch((err) => {
+        if (cached.length === 0) {
+          setError(err instanceof Error ? err.message : "Failed to load orders");
+        }
+      })
       .finally(() => setLoading(false));
   }, [router]);
 

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { fetchOrderDetails } from "@/lib/orders";
+import { getStoredUser } from "@/lib/auth";
 import type { Order } from "@/types/order";
 import CustomerOrderActionsModal from "@/components/orders/CustomerOrderActions";
 import CustomerInvoiceModal from "@/components/orders/CustomerInvoiceModal";
@@ -161,9 +162,49 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
   const { showToast } = useToast();
 
   useEffect(() => {
+    // 1. Instant 0ms populate from local orders cache if user has it
+    const user = getStoredUser();
+    let hasCached = false;
+    if (user) {
+      try {
+        const raw = localStorage.getItem(`mababa_orders_cache_${user.id}`);
+        if (raw) {
+          const list: Order[] = JSON.parse(raw);
+          const found = list.find((o) => String(o.id) === String(id));
+          if (found) {
+            setOrder(found);
+            setLoading(false);
+            hasCached = true;
+          }
+        }
+      } catch (e) {
+        console.warn("Failed to read cached order:", e);
+      }
+    }
+
+    // 2. Fetch fresh details in background / revalidate
     fetchOrderDetails(id)
-      .then((data) => setOrder(data))
-      .catch((err) => showToast(err.message, "error"))
+      .then((data) => {
+        setOrder(data);
+        // Also update local cache item if changed
+        if (user) {
+          try {
+            const raw = localStorage.getItem(`mababa_orders_cache_${user.id}`);
+            if (raw) {
+              const list: Order[] = JSON.parse(raw);
+              const updated = list.map((o) => (String(o.id) === String(id) ? data : o));
+              localStorage.setItem(`mababa_orders_cache_${user.id}`, JSON.stringify(updated));
+            }
+          } catch (e) {
+            // ignore
+          }
+        }
+      })
+      .catch((err) => {
+        if (!hasCached) {
+          showToast(err.message, "error");
+        }
+      })
       .finally(() => setLoading(false));
   }, [id, showToast]);
 
