@@ -1,13 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, Star } from 'lucide-react';
 import { Product } from '@/types/product';
 import { getDefaultCardVariant, resolveVariantImage } from '@/lib/variations';
-import { addToWishlist, removeFromWishlist } from '@/lib/api';
-import { getStoredUser, notifyWishlistChange } from '@/lib/auth';
+import { getStoredUser } from '@/lib/auth';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useRouter } from 'next/navigation';
 import { useWishlist } from '@/components/providers/WishlistProvider';
@@ -16,6 +15,42 @@ interface ProductCardProps {
   product: Product;
   priority?: boolean;
 }
+
+const COLOUR_HEX_MAP: Record<string, string> = {
+  black: "#111827",
+  white: "#ffffff",
+  blue: "#2563eb",
+  "navy blue": "#1e3a8a",
+  navy: "#1e3a8a",
+  grey: "#6b7280",
+  gray: "#6b7280",
+  red: "#dc2626",
+  maroon: "#800000",
+  green: "#16a34a",
+  "olive green": "#556b2f",
+  olive: "#556b2f",
+  yellow: "#eab308",
+  pink: "#ec4899",
+  "sky blue": "#38bdf8",
+  lavender: "#a855f7",
+  beige: "#d4b996",
+  cream: "#fef3c7",
+  burgundy: "#800020",
+  charcoal: "#374151",
+};
+
+function getHexForColour(name: string): string {
+  const lower = (name || "").toLowerCase().trim();
+  return COLOUR_HEX_MAP[lower] || lower;
+}
+
+const CATEGORY_MAP: Record<number, string> = {
+  1: "Men",
+  2: "Women",
+  3: "Kids",
+  4: "Footwear",
+  5: "Accessories",
+};
 
 const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
@@ -33,6 +68,26 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
 
   const cardColor = (defaultVariant as any)?.color || product.color || product.colorFamily || "";
   const alreadyInWishlist = isInWishlist(product.id, cardColor || undefined);
+
+  // Available colours for colourway swatch dots
+  const availableColours = useMemo(() => {
+    const set = new Set<string>();
+    if (product.variants && product.variants.length > 0) {
+      for (const v of product.variants) {
+        const c = (v as any).color || (v as any).colour;
+        if (c && typeof c === 'string' && c.trim()) set.add(c.trim());
+      }
+    }
+    if (set.size === 0 && product.color) set.add(product.color.trim());
+    if (set.size === 0 && product.colorFamily) set.add(product.colorFamily.trim());
+    return Array.from(set);
+  }, [product]);
+
+  // Smart dynamic badge metrics
+  const mrp = (product.originalPrice ?? product.mrp) != null ? Number(product.originalPrice ?? product.mrp) : null;
+  const discountPercent = mrp && mrp > cardPrice ? Math.round(((mrp - cardPrice) / mrp) * 100) : 0;
+  const isLowStock = product.stock > 0 && product.stock <= 3;
+  const isBestSeller = Number(product.rating) >= 4.5;
 
   const handleWishlistToggle = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -70,17 +125,15 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
     }
   };
 
-  const CATEGORY_MAP: Record<number, string> = {
-    1: "Men",
-    2: "Women",
-    3: "Kids",
-    4: "Footwear",
-    5: "Accessories",
-  };
+  const categoryLabel =
+    product.categoryName ||
+    product.category?.name ||
+    (product.categoryId ? (CATEGORY_MAP[product.categoryId] || 'Collection') : 'Collection');
 
   return (
-    <div className="group bg-white rounded-xl overflow-hidden border border-gray-100 hover:shadow-xl transition-all duration-500 flex flex-col h-full">
-      <div className="relative aspect-[3/4] overflow-hidden bg-gray-100">
+    <div className="group bg-white rounded-2xl overflow-hidden border border-gray-100/80 hover:border-gray-200 hover:shadow-xl transition-all duration-300 flex flex-col h-full">
+      {/* 3:4 Fashion Image Box */}
+      <div className="relative aspect-[3/4] overflow-hidden bg-stone-100">
         <Link href={`/product/${product.id}`} className="absolute inset-0 z-0">
           {cardImage && !imageError ? (
             <Image
@@ -91,83 +144,104 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
               priority={priority}
               loading={priority ? undefined : "lazy"}
               onError={() => setImageError(true)}
-              className="object-cover group-hover:scale-110 transition-transform duration-700"
+              className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center bg-slate-100 text-6xl font-bold text-violet-400 group-hover:scale-110 transition-transform duration-700">
-              {product.name.charAt(0)}
+            <div className="flex h-full w-full items-center justify-center bg-stone-100 text-stone-300">
+              <span className="text-sm font-semibold tracking-wider uppercase text-stone-400">Ma Baba Store</span>
             </div>
           )}
         </Link>
 
-        <div className="absolute top-3 left-3 flex flex-col gap-2 pointer-events-none">
-          {product.isNew && (
-            <span className="bg-black text-white text-[10px] font-bold px-2 py-1 uppercase tracking-wider rounded-sm">
-              New
+        {/* Dynamic Priority Smart Badges */}
+        <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10 pointer-events-none">
+          {discountPercent >= 15 ? (
+            <span className="bg-rose-600/95 backdrop-blur-xs text-white text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm">
+              {discountPercent}% OFF
             </span>
-          )}
+          ) : isBestSeller ? (
+            <span className="bg-amber-500/95 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm flex items-center gap-1">
+              <Star className="w-2.5 h-2.5 fill-current" />
+              Best Seller
+            </span>
+          ) : isLowStock ? (
+            <span className="bg-red-600/95 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm">
+              Only {product.stock} Left
+            </span>
+          ) : product.isNew ? (
+            <span className="bg-gray-900/90 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm">
+              New Arrival
+            </span>
+          ) : null}
         </div>
 
+        {/* Wishlist Button (Sleek floating glassmorphism) */}
         <button
           onClick={handleWishlistToggle}
           disabled={wishlistLoading}
           aria-label={alreadyInWishlist ? "Remove from wishlist" : "Add to wishlist"}
-          className={`absolute top-3 right-3 p-2 rounded-full transition-all duration-300 shadow-sm z-10 ${
+          className={`absolute top-2.5 right-2.5 p-2 rounded-full transition-all duration-300 shadow-sm z-10 ${
             alreadyInWishlist
-              ? 'bg-red-500 text-white opacity-100'
-              : 'bg-white/80 backdrop-blur-sm text-gray-900 opacity-0 group-hover:opacity-100 hover:bg-white hover:text-red-500'
+              ? 'bg-rose-500 text-white opacity-100 scale-100'
+              : 'bg-white/80 backdrop-blur-md text-gray-700 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-white hover:text-rose-500 hover:scale-110'
           }`}
         >
           <Heart className={`w-4 h-4 ${alreadyInWishlist ? 'fill-current' : ''}`} />
         </button>
       </div>
 
-      <div className="p-4 flex flex-col flex-grow">
-        <div className="flex items-center gap-1 mb-1">
-          <div className="flex text-yellow-400">
-            {[...Array(5)].map((_, i) => (
-              <Star
-                key={i}
-                className={`w-3 h-3 fill-current ${i < Math.floor(Number(product.rating)) ? 'text-yellow-400' : 'text-gray-200'}`}
+      {/* Card Details Body */}
+      <div className="p-3.5 sm:p-4 flex flex-col flex-grow">
+        {/* Colourways Swatches Preview */}
+        {availableColours.length > 1 && (
+          <div className="flex items-center gap-1.5 mb-1.5">
+            {availableColours.slice(0, 4).map((col, idx) => (
+              <span
+                key={idx}
+                title={col}
+                className="h-2 w-2 rounded-full border border-black/15 shrink-0"
+                style={{ backgroundColor: getHexForColour(col) }}
               />
             ))}
+            {availableColours.length > 4 && (
+              <span className="text-[10px] font-bold text-gray-400">
+                +{availableColours.length - 4}
+              </span>
+            )}
           </div>
-        </div>
+        )}
 
-        <p className="text-[11px] text-orange-600 font-bold uppercase tracking-widest mb-1">
-          {product.categoryName || product.category?.name || (product.categoryId ? (CATEGORY_MAP[product.categoryId] || 'Collection') : 'Collection')}
+        {/* Category Subtitle */}
+        <p className="text-[10px] sm:text-[11px] text-orange-600 font-extrabold uppercase tracking-wider mb-1 truncate">
+          {categoryLabel}
         </p>
 
+        {/* Title */}
         <Link href={`/product/${product.id}`}>
-          <h3 className="text-sm font-bold text-gray-900 mb-1 line-clamp-1 group-hover:text-orange-600 transition-colors">
+          <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-1.5 line-clamp-1 group-hover:text-orange-600 transition-colors">
             {product.name}
           </h3>
         </Link>
 
-        <div className="mt-auto flex items-center gap-2">
-          <span className="text-base font-black text-gray-900">₹{cardPrice}</span>
-          {(product.originalPrice ?? product.mrp) != null &&
-            (product.originalPrice ?? product.mrp)! > cardPrice && (
+        {/* Pricing Row */}
+        <div className="mt-auto pt-1 flex items-baseline gap-2">
+          <span className="text-sm sm:text-base font-black text-gray-900">
+            ₹{cardPrice.toLocaleString('en-IN')}
+          </span>
+          {mrp && mrp > cardPrice && (
+            <>
               <span className="text-xs text-gray-400 line-through">
-                ₹{product.originalPrice ?? product.mrp}
+                ₹{mrp.toLocaleString('en-IN')}
               </span>
-            )}
+              <span className="text-[11px] font-bold text-emerald-600">
+                ({discountPercent}% off)
+              </span>
+            </>
+          )}
         </div>
-
-        {product.stock > 0 ? (
-          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            In Stock
-          </span>
-        ) : (
-          <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-rose-600">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-            Out of Stock
-          </span>
-        )}
       </div>
     </div>
   );
 };
 
-export default ProductCard;
+export default React.memo(ProductCard);

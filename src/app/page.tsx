@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import ProductCard from "@/components/products/ProductCard";
+import HeroBanner from "@/components/home/HeroBanner";
 import { fetchPaginatedProductsServer } from "@/lib/products";
-import { Sparkles, ArrowRight, ShieldCheck, Truck, RotateCcw, HeartHandshake } from "lucide-react";
+import type { Product } from "@/types/product";
+import { ArrowRight, ShieldCheck, Truck, RotateCcw, HeartHandshake, Compass } from "lucide-react";
 
 export const revalidate = 30; // 30 seconds ISR edge cache for fast live catalog updates
 
@@ -22,136 +24,138 @@ export const metadata: Metadata = {
   },
 };
 
+// Filter out broken placeholder / test dummy items
+function isDisplayableProduct(p: Product): boolean {
+  const name = (p.name || "").toLowerCase().trim();
+  if (
+    name === "test product" ||
+    name.startsWith("test ") ||
+    name === "t shirt" ||
+    name === "abhi jangir" ||
+    name === "wallet"
+  ) {
+    return false;
+  }
+  const img = (p.image || "").trim();
+  return Boolean(img && img.startsWith("http") && !img.includes("example.com"));
+}
+
 export default async function Home() {
   const categories = [
-    { id: 1, name: "Men", slug: "men", description: "Discover everyday classics, tailored shirts, and traditional kurtas." },
-    { id: 2, name: "Women", slug: "women", description: "Explore elegant ethnic sarees, kurties, and modern silhouettes." },
-    { id: 3, name: "Kids", slug: "kids", description: "Vibrant, durable, and comfortable apparel for boys and girls." },
-    { id: 4, name: "Footwear", slug: "footwear", description: "Handcrafted traditional juttis and modern footwear." },
-    { id: 5, name: "Accessories", slug: "accessories", description: "Complete your festive look with curated stoles and accessories." },
+    { id: 1, name: "Men", slug: "men", description: "Discover royal sherwanis, tailored suits, formal shirts, and kurtas." },
+    { id: 2, name: "Women", slug: "women", description: "Explore elegant festive lehengas, silk sarees, and anarkali suits." },
+    { id: 3, name: "Kids", slug: "kids", description: "Vibrant indo-western kurtas, festive frocks, and comfortable sets." },
+    { id: 4, name: "Footwear", slug: "footwear", description: "Handcrafted traditional mojris, juttis, and contemporary footwear." },
+    { id: 5, name: "Accessories", slug: "accessories", description: "Complete your festive look with curated dupattas and stoles." },
   ];
 
-  // Fetch up to 8 products per category concurrently for balanced 2-row preview (4 cards/row)
+  // Fetch up to 12 products per category so filtering leaves a rich 4-8 card grid
   const categorySections = await Promise.all(
     categories.map(async (category) => {
       const { products, pagination } = await fetchPaginatedProductsServer({
         categoryId: category.id,
-        limit: 8,
+        limit: 12,
       });
-      return { category, products, total: pagination?.total ?? products.length };
+      const validProducts = products.filter(isDisplayableProduct);
+      return {
+        category,
+        products: validProducts.slice(0, 8),
+        total: pagination?.total ?? validProducts.length,
+      };
     })
   );
 
   return (
-    <div className="py-8 md:py-12 px-4 md:px-8 bg-gray-50 min-h-screen">
-      <div className="max-w-7xl mx-auto space-y-16">
-        {/* Hero Banner */}
-        <section className="relative overflow-hidden rounded-3xl bg-linear-to-r from-orange-600 via-amber-600 to-rose-600 text-white p-8 sm:p-12 md:p-16 shadow-xl">
-          <div className="relative z-10 max-w-2xl space-y-5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/20 backdrop-blur-md rounded-full text-xs font-bold tracking-widest uppercase">
-              <Sparkles className="w-3.5 h-3.5 text-amber-200" />
-              <span>Premium Everyday & Festive Apparel</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
-              Crafted With <span className="underline decoration-amber-300 underline-offset-8">Comfort</span> &amp; Elegance
-            </h1>
-            <p className="text-white/90 text-sm sm:text-base leading-relaxed font-medium">
-              Welcome to <strong className="text-white">Ma Baba Cloth Store</strong>. Shop handcrafted textiles, traditional ethnic wear, and modern collections for the whole family.
-            </p>
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <Link
-                href="/category/men"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white text-orange-700 font-bold rounded-xl hover:bg-orange-50 transition-all shadow-md hover:shadow-lg text-sm"
-              >
-                <span>Shop Men</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/category/women"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-orange-700/50 hover:bg-orange-700/70 text-white font-bold rounded-xl transition-all border border-white/30 text-sm"
-              >
-                <span>Shop Women</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/category/kids"
-                className="inline-flex items-center gap-2 px-6 py-3 bg-black/25 hover:bg-black/40 text-white font-bold rounded-xl transition-all border border-white/20 text-sm"
-              >
-                <span>Shop Kids</span>
-              </Link>
-            </div>
+    <div className="py-6 sm:py-8 md:py-10 px-4 sm:px-6 md:px-8 bg-stone-50/70 min-h-screen">
+      <div className="max-w-7xl mx-auto space-y-10 sm:space-y-12 md:space-y-14">
+        {/* Quick Category Department Navigation Strip */}
+        <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-stone-900 text-white text-xs font-bold shrink-0 shadow-sm">
+            <Compass className="w-3.5 h-3.5 text-amber-400" />
+            <span>Departments:</span>
           </div>
+          {categories.map((cat) => (
+            <Link
+              key={cat.id}
+              href={`/category/${cat.slug}`}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-stone-200 hover:border-orange-500 hover:text-orange-600 hover:bg-orange-50/40 text-xs sm:text-sm font-bold text-stone-700 transition-all shadow-2xs shrink-0"
+            >
+              <span>{cat.name}</span>
+              <span className="text-[10px] text-stone-400 font-semibold uppercase tracking-wider">&rarr;</span>
+            </Link>
+          ))}
+        </div>
 
-          {/* Decorative Background Accents */}
-          <div className="absolute -right-20 -bottom-20 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute right-40 -top-20 w-64 h-64 bg-amber-400/20 rounded-full blur-2xl pointer-events-none" />
-        </section>
+        {/* 1. Premium Editorial Fashion Hero Banner */}
+        <HeroBanner />
 
-        {/* Feature Highlights Bar */}
-        <section className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-white rounded-2xl p-6 shadow-xs border border-gray-100">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+        {/* 2. Feature Value & Trust Highlights Bar */}
+        <section className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 bg-white rounded-2xl p-5 sm:p-6 shadow-xs border border-stone-200/70">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 border border-orange-100">
               <Truck className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-gray-900 text-xs sm:text-sm">Free Express Delivery</p>
-              <p className="text-[11px] text-gray-500">On all prepaid orders</p>
+              <p className="font-extrabold text-stone-900 text-xs sm:text-sm">Free Express Delivery</p>
+              <p className="text-[11px] text-stone-500">On all prepaid orders</p>
             </div>
           </div>
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
               <RotateCcw className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-gray-900 text-xs sm:text-sm">7-Day Easy Returns</p>
-              <p className="text-[11px] text-gray-500">Hassle-free doorstep pickup</p>
+              <p className="font-extrabold text-stone-900 text-xs sm:text-sm">7-Day Easy Returns</p>
+              <p className="text-[11px] text-stone-500">Hassle-free doorstep pickup</p>
             </div>
           </div>
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-gray-900 text-xs sm:text-sm">100% Genuine Apparel</p>
-              <p className="text-[11px] text-gray-500">Directly from verified looms</p>
+              <p className="font-extrabold text-stone-900 text-xs sm:text-sm">100% Genuine Apparel</p>
+              <p className="text-[11px] text-stone-500">Directly from verified looms</p>
             </div>
           </div>
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100">
               <HeartHandshake className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-gray-900 text-xs sm:text-sm">Trusted Since 1998</p>
-              <p className="text-[11px] text-gray-500">Over 50,000+ satisfied families</p>
+              <p className="font-extrabold text-stone-900 text-xs sm:text-sm">Trusted Since 1998</p>
+              <p className="text-[11px] text-stone-500">Over 50,000+ satisfied families</p>
             </div>
           </div>
         </section>
 
-        {/* Dynamic Category Product Sections */}
+        {/* 3. Dynamic Category Product Showcases */}
         {categorySections.map(({ category, products, total }, sectionIndex) => {
           if (!products || products.length === 0) return null;
 
           return (
-            <section key={category.id} className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-gray-200 pb-4">
+            <section key={category.id} className="space-y-5">
+              {/* Section Header */}
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-stone-200/80 pb-3.5">
                 <div>
-                  <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight uppercase">
+                  <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-stone-900 tracking-tight uppercase">
                     {category.name}&apos;s <span className="text-orange-600">Collection</span>
                   </h2>
-                  <p className="text-gray-500 text-xs sm:text-sm mt-1 font-medium">
+                  <p className="text-stone-500 text-xs sm:text-sm mt-0.5 font-medium">
                     {category.description}
                   </p>
                 </div>
                 <Link
                   href={`/category/${category.slug}`}
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-gray-900 hover:text-orange-600 transition-colors uppercase tracking-wider group shrink-0"
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-stone-900 hover:text-orange-600 transition-colors uppercase tracking-wider group shrink-0"
                 >
-                  <span>View All {total > products.length ? `(${total})` : `(${products.length})`}</span>
+                  <span>Explore All {total > products.length ? `(${total})` : `(${products.length})`}</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+              {/* Product Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-5 md:gap-6">
                 {products.map((product, cardIndex) => (
                   <ProductCard
                     key={product.id}
