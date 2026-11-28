@@ -167,3 +167,9 @@ textarea::placeholder {
 .react-tel-input .country-list::-webkit-scrollbar-track {
   background: #f3f4f6 !important;
 }
+
+/* Ultra-fast 60fps/120fps smooth scrolling with content-visibility */
+.scroll-section-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 450px;
+}

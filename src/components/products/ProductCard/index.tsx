@@ -56,6 +56,7 @@ const CATEGORY_MAP: Record<number, string> = {
 const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const router = useRouter();
   const { showToast } = useToast();
   const { isInWishlist, toggleWishlist } = useWishlist();
@@ -159,16 +160,26 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
       <div className="relative aspect-[3/4] overflow-hidden bg-stone-100">
         <Link href={productUrl} prefetch={true} className="absolute inset-0 z-0">
           {cardImage && !imageError ? (
-            <Image
-              src={cardImage}
-              alt={product.name}
-              fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              priority={priority}
-              loading={priority ? undefined : "lazy"}
-              onError={() => setImageError(true)}
-              className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-            />
+            <>
+              {/* Luxury Shimmer Skeleton */}
+              {!imageLoaded && (
+                <div className="absolute inset-0 bg-gradient-to-r from-stone-100 via-stone-200/50 to-stone-100 animate-pulse" />
+              )}
+              <Image
+                src={cardImage}
+                alt={product.name}
+                fill
+                quality={75}
+                sizes="(max-width: 640px) 48vw, (max-width: 1024px) 31vw, 260px"
+                priority={priority}
+                loading={priority ? undefined : "lazy"}
+                onLoad={() => setImageLoaded(true)}
+                onError={() => setImageError(true)}
+                className={`object-cover group-hover:scale-105 transition-all duration-500 ease-out ${
+                  imageLoaded ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            </>
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-stone-100 text-stone-300">
               <span className="text-sm font-semibold tracking-wider uppercase text-stone-400">Ma Baba Store</span>
