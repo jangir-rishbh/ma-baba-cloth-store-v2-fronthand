@@ -74,25 +74,25 @@ const Header = () => {
       console.error("Logout failed:", err);
     } finally {
       clearAuth();
-      router.push("/category/men");
+      router.push("/");
     }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
-    router.push(`/category/men?q=${encodeURIComponent(searchQuery.trim())}`);
+    router.push(`/category/men?search=${encodeURIComponent(searchQuery.trim())}`);
     setShowMobileSearch(false);
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-100 transition-all duration-200">
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-100/90 transition-all duration-200">
       {/* ── Main Top Bar ────────────────────────────────────────── */}
-      <div className="container mx-auto px-4 sm:px-6 h-16 sm:h-[68px] flex items-center justify-between gap-4 sm:gap-8">
+      <div className="container mx-auto px-4 sm:px-6 h-16 sm:h-[66px] flex items-center justify-between gap-4 sm:gap-8">
         
         {/* Brand Logo & Name */}
         <div className="flex-shrink-0">
-          <Link href="/category/men" className="flex items-center gap-3 group cursor-pointer select-none">
+          <Link href="/" className="flex items-center gap-3 group cursor-pointer select-none">
             <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-xl overflow-hidden border border-gray-200/80 bg-white shadow-xs group-hover:border-gray-400 group-hover:shadow-sm transition-all duration-200">
               <Image
                 src="/logo.png"
@@ -104,10 +104,10 @@ const Header = () => {
               />
             </div>
             <div className="flex flex-col justify-center">
-              <span className="text-base sm:text-xl font-bold tracking-tight text-gray-900 group-hover:text-black transition-colors leading-tight">
+              <span className="text-base sm:text-lg font-bold tracking-tight text-gray-900 group-hover:text-black transition-colors leading-tight">
                 Ma Baba <span className="font-semibold text-gray-700">Cloth Store</span>
               </span>
-              <span className="hidden sm:block text-[9px] font-semibold uppercase tracking-[0.2em] text-gray-400 mt-0.5">
+              <span className="hidden sm:block text-[9px] font-semibold uppercase tracking-[0.22em] text-gray-400 mt-0.5">
                 Premium Apparel & Sarees
               </span>
             </div>
@@ -124,8 +124,8 @@ const Header = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search clothing, sarees, accessories..."
-              className="block w-full pl-10 pr-9 py-2 sm:py-2.5 bg-gray-50/90 hover:bg-gray-100/80 border border-gray-200/80 rounded-full text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-900 focus:ring-1 focus:ring-gray-900/10 transition-all duration-200"
+              placeholder="Search apparel, sarees, suits, accessories..."
+              className="block w-full pl-10 pr-9 py-2 sm:py-2.5 bg-gray-50/80 hover:bg-gray-100/70 border border-gray-200/80 rounded-full text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-900 focus:ring-1 focus:ring-gray-900/10 transition-all duration-200"
             />
             {searchQuery && (
               <button

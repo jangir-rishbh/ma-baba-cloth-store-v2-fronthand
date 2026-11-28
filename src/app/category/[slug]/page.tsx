@@ -12,6 +12,8 @@ const CATEGORY_SLUGS: Record<string, { id: number; name: string }> = {
   footwear: { id: 4, name: "Footwear" },
   shoes: { id: 4, name: "Footwear" },
   accessories: { id: 5, name: "Accessories" },
+  "new-arrivals": { id: 0, name: "New Arrivals" },
+  sale: { id: 0, name: "Sale" },
 };
 
 export async function generateMetadata({
@@ -76,7 +78,7 @@ export default async function CategoryPage({
 
   // Fetch initial batch of 12 items server-side for instant initial render & SEO
   const { products, pagination } = await fetchPaginatedProductsServer({
-    categoryId: category.id,
+    categoryId: category.id > 0 ? category.id : undefined,
     page: 1,
     limit: 12,
   });
@@ -96,7 +98,7 @@ export default async function CategoryPage({
         <InfiniteProductGrid
           initialProducts={products}
           initialPagination={pagination}
-          categoryId={category.id}
+          categoryId={category.id > 0 ? category.id : undefined}
           gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
         />
       </div>
