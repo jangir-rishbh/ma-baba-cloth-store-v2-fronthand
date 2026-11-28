@@ -133,11 +133,31 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
 
   const productUrl = getProductUrl(product);
 
+  const handleMouseEnter = () => {
+    if (typeof window === 'undefined') return;
+    if (cardImage) {
+      const img = new window.Image();
+      img.src = cardImage;
+    }
+    if (product.variants && product.variants.length > 0) {
+      product.variants.slice(0, 3).forEach((v) => {
+        const vImg = v.images?.[0] || v.image;
+        if (vImg) {
+          const img = new window.Image();
+          img.src = vImg;
+        }
+      });
+    }
+  };
+
   return (
-    <div className="group bg-white rounded-2xl overflow-hidden border border-gray-100/80 hover:border-gray-200 hover:shadow-xl transition-all duration-300 flex flex-col h-full">
+    <div
+      onMouseEnter={handleMouseEnter}
+      className="group bg-white rounded-2xl overflow-hidden border border-gray-100/80 hover:border-gray-200 hover:shadow-xl transition-all duration-300 flex flex-col h-full"
+    >
       {/* 3:4 Fashion Image Box */}
       <div className="relative aspect-[3/4] overflow-hidden bg-stone-100">
-        <Link href={productUrl} className="absolute inset-0 z-0">
+        <Link href={productUrl} prefetch={true} className="absolute inset-0 z-0">
           {cardImage && !imageError ? (
             <Image
               src={cardImage}
@@ -220,7 +240,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
         </p>
 
         {/* Title */}
-        <Link href={productUrl}>
+        <Link href={productUrl} prefetch={true}>
           <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-1.5 line-clamp-1 group-hover:text-orange-600 transition-colors">
             {product.name}
           </h3>

@@ -25,14 +25,13 @@ const CategoryBar = () => {
                 <Link
                   href={href}
                   className={`text-[12px] sm:text-[13px] tracking-[0.08em] uppercase transition-colors duration-200 cursor-pointer whitespace-nowrap block py-0.5
-                    ${
-                      isActive
-                        ? isSale
-                          ? 'text-rose-600 font-bold'
-                          : 'text-gray-950 font-semibold'
-                        : isSale
-                          ? 'text-rose-500 hover:text-rose-700 font-semibold'
-                          : 'text-gray-600 hover:text-gray-950 font-medium'
+                    ${isActive
+                      ? isSale
+                        ? 'text-rose-600 font-bold'
+                        : 'text-gray-950 font-semibold'
+                      : isSale
+                        ? 'text-rose-500 hover:text-rose-700 font-semibold'
+                        : 'text-gray-600 hover:text-gray-950 font-medium'
                     }`}
                 >
                   {category}
@@ -40,14 +39,13 @@ const CategoryBar = () => {
                   {/* Clean minimal indicator */}
                   <span
                     className={`absolute -bottom-2.5 sm:-bottom-3 left-0 right-0 h-[2px] rounded-full transition-all duration-200
-                      ${
-                        isActive
-                          ? isSale
-                            ? 'bg-rose-600 opacity-100'
-                            : 'bg-gray-950 opacity-100'
-                          : isSale
-                            ? 'bg-rose-600 opacity-0 group-hover:opacity-100'
-                            : 'bg-gray-950 opacity-0 group-hover:opacity-100'
+                      ${isActive
+                        ? isSale
+                          ? 'bg-rose-600 opacity-100'
+                          : 'bg-gray-950 opacity-100'
+                        : isSale
+                          ? 'bg-rose-600 opacity-0 group-hover:opacity-100'
+                          : 'bg-gray-950 opacity-0 group-hover:opacity-100'
                       }`}
                   />
                 </Link>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Image from 'next/image';
 import { Heart, X, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 import { addToWishlist, removeFromWishlist } from '@/lib/api';
 import { getStoredUser, notifyWishlistChange } from '@/lib/auth';
@@ -36,8 +37,6 @@ export default function ProductGallery({
 }: ProductGalleryProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
-  const [imageVisible, setImageVisible] = useState(true);
-  const [displaySrc, setDisplaySrc] = useState(images[currentImageIndex] || '');
 
   const router = useRouter();
   const { showToast } = useToast();
@@ -45,18 +44,20 @@ export default function ProductGallery({
   const alreadyInWishlist = isInWishlist(productId, wishlistSnapshot?.color);
 
   const safeIndex = images.length
-    ? Math.min(currentImageIndex, images.length - 1)
+    ? Math.min(Math.max(0, currentImageIndex), images.length - 1)
     : 0;
   const mainSrc = images[safeIndex] || '';
 
+  // Preload all gallery images silently into memory
   useEffect(() => {
-    setImageVisible(false);
-    const t = window.setTimeout(() => {
-      setDisplaySrc(mainSrc);
-      setImageVisible(true);
-    }, 120);
-    return () => window.clearTimeout(t);
-  }, [mainSrc]);
+    if (typeof window === 'undefined') return;
+    images.forEach((src) => {
+      if (src) {
+        const img = new window.Image();
+        img.src = src;
+      }
+    });
+  }, [images]);
 
   const goPrev = useCallback(() => {
     if (images.length < 2) return;
@@ -128,14 +129,20 @@ export default function ProductGallery({
           key={`${imgUrl}-${idx}`}
           type="button"
           onClick={() => onSelectImage(idx)}
-          className={`shrink-0 overflow-hidden rounded-md border-2 transition-all duration-200 ${
+          onMouseEnter={() => onSelectImage(idx)}
+          className={`relative shrink-0 overflow-hidden rounded-md border-2 transition-all duration-150 ${
             safeIndex === idx
-              ? 'border-pink-600 ring-1 ring-pink-600/30'
+              ? 'border-gray-900 ring-2 ring-gray-900/20'
               : 'border-gray-200 hover:border-gray-400'
-          } w-16 h-20 sm:w-[72px] sm:h-[90px]`}
+          } w-16 h-20 sm:w-[72px] sm:h-[90px] bg-stone-100`}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imgUrl} alt="" className="h-full w-full object-cover" />
+          <Image
+            src={imgUrl}
+            alt=""
+            fill
+            sizes="80px"
+            className="object-cover"
+          />
         </button>
       ))}
     </>
@@ -153,15 +160,16 @@ export default function ProductGallery({
           )}
 
           <div className="relative flex-1 aspect-[4/5] bg-gray-100 rounded-xl overflow-hidden group border border-gray-100">
-            {displaySrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={displaySrc}
+            {mainSrc ? (
+              <Image
+                src={mainSrc}
                 alt={productName}
-                onClick={() => displaySrc && setLightboxOpen(true)}
-                className={`w-full h-full object-cover cursor-zoom-in transition-all duration-300 group-hover:scale-[1.02] ${
-                  imageVisible ? 'opacity-100' : 'opacity-0'
-                }`}
+                fill
+                priority
+                fetchPriority="high"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                onClick={() => setLightboxOpen(true)}
+                className="object-cover cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]"
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-6xl font-bold text-gray-300">
@@ -176,27 +184,37 @@ export default function ProductGallery({
               aria-label={alreadyInWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
               className={`absolute top-3 right-3 p-2.5 rounded-full shadow-sm transition-all z-10 ${
                 alreadyInWishlist
-                  ? 'bg-pink-600 text-white'
-                  : 'bg-white/90 backdrop-blur-sm text-gray-700 hover:bg-white hover:text-pink-600'
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-white/90 backdrop-blur-sm text-gray-700 hover:bg-white hover:text-rose-600'
               }`}
             >
-              <Heart size={20} className={alreadyInWishlist ? 'fill-current' : ''} />
+              <Heart
+                size={20}
+                className={alreadyInWishlist ? 'fill-current text-white' : ''}
+              />
             </button>
 
             {isNew && (
-              <span className="absolute top-3 left-3 bg-black text-white px-3 py-1 text-xs font-bold uppercase tracking-wider rounded">
-                New Arrival
+              <span className="absolute top-3 left-3 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-white bg-black/80 rounded-sm">
+                New
               </span>
             )}
 
-            {displaySrc && (
+            {images.length > 1 && (
+              <div className="absolute bottom-3 right-3 px-2 py-1 bg-black/60 backdrop-blur-sm text-white text-xs font-medium rounded-md pointer-events-none">
+                {safeIndex + 1} / {images.length}
+              </div>
+            )}
+
+            {/* Subtle Zoom Hint */}
+            {mainSrc && (
               <button
                 type="button"
                 onClick={() => setLightboxOpen(true)}
-                className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                className="absolute bottom-3 left-3 p-2 rounded-full bg-white/80 hover:bg-white text-gray-700 shadow-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                aria-label="Zoom image"
               >
-                <ZoomIn size={14} />
-                Zoom
+                <ZoomIn size={16} />
               </button>
             )}
           </div>
@@ -208,7 +226,7 @@ export default function ProductGallery({
         )}
       </div>
 
-      {lightboxOpen && displaySrc && (
+      {lightboxOpen && mainSrc && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-4"
           role="dialog"
@@ -252,13 +270,15 @@ export default function ProductGallery({
             </>
           )}
 
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={mainSrc}
-            alt={productName}
-            className="max-h-[90vh] max-w-[95vw] object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
+          <div className="relative max-h-[90vh] max-w-[95vw] w-[800px] h-[90vh]" onClick={(e) => e.stopPropagation()}>
+            <Image
+              src={mainSrc}
+              alt={productName}
+              fill
+              sizes="95vw"
+              className="object-contain"
+            />
+          </div>
 
           {images.length > 1 && (
             <p className="absolute bottom-4 left-1/2 -translate-x-1/2 text-sm text-white/80 font-medium">

@@ -6,7 +6,7 @@ import { fetchPaginatedProductsServer } from "@/lib/products";
 import type { Product } from "@/types/product";
 import { ArrowRight, ShieldCheck, Truck, RotateCcw, HeartHandshake, Compass } from "lucide-react";
 
-export const revalidate = 30; // 30 seconds ISR edge cache for fast live catalog updates
+export const revalidate = 300; // 5-minute ISR edge cache for ultra-fast instant page delivery
 
 export const metadata: Metadata = {
   title: "Ma Baba Cloth Store | Premium Clothing & Ethnic Apparel",
