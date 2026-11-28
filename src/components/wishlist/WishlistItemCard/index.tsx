@@ -7,6 +7,7 @@ import { ShoppingBag, Star, Trash2 } from "lucide-react";
 import type { CartItem } from "@/lib/api";
 import type { Product } from "@/types/product";
 import { useCart } from "@/components/providers/CartProvider";
+import { getProductUrl } from "@/lib/productUrl";
 
 interface WishlistItemCardProps {
   item: CartItem;
@@ -79,10 +80,12 @@ export default function WishlistItemCard({
     5: "Accessories",
   };
 
+  const productUrl = getProductUrl(product || (item.product_data as any) || { id: item.product_id });
+
   return (
     <div className="group flex gap-3 rounded-xl border border-gray-100 bg-white p-3 transition-all duration-300 hover:shadow-md sm:gap-4 sm:p-4">
       <Link
-        href={`/product/${item.product_id}`}
+        href={productUrl}
         className="relative h-[88px] w-[66px] flex-shrink-0 overflow-hidden rounded-lg bg-gray-100 sm:h-[100px] sm:w-[75px]"
       >
         {product?.image ? (
@@ -121,7 +124,7 @@ export default function WishlistItemCard({
               {product?.categoryName || product?.category?.name || (product?.categoryId ? CATEGORY_MAP[product.categoryId] : "")}
             </p>
             <Link
-              href={`/product/${item.product_id}`}
+              href={productUrl}
               className="line-clamp-2 text-sm font-bold text-gray-900 transition-colors hover:text-orange-600"
             >
               {product?.name ?? "Product"}

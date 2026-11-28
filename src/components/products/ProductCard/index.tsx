@@ -10,6 +10,7 @@ import { getStoredUser } from '@/lib/auth';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useRouter } from 'next/navigation';
 import { useWishlist } from '@/components/providers/WishlistProvider';
+import { getProductUrl } from '@/lib/productUrl';
 
 interface ProductCardProps {
   product: Product;
@@ -130,11 +131,13 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
     product.category?.name ||
     (product.categoryId ? (CATEGORY_MAP[product.categoryId] || 'Collection') : 'Collection');
 
+  const productUrl = getProductUrl(product);
+
   return (
     <div className="group bg-white rounded-2xl overflow-hidden border border-gray-100/80 hover:border-gray-200 hover:shadow-xl transition-all duration-300 flex flex-col h-full">
       {/* 3:4 Fashion Image Box */}
       <div className="relative aspect-[3/4] overflow-hidden bg-stone-100">
-        <Link href={`/product/${product.id}`} className="absolute inset-0 z-0">
+        <Link href={productUrl} className="absolute inset-0 z-0">
           {cardImage && !imageError ? (
             <Image
               src={cardImage}
@@ -217,7 +220,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
         </p>
 
         {/* Title */}
-        <Link href={`/product/${product.id}`}>
+        <Link href={productUrl}>
           <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-1.5 line-clamp-1 group-hover:text-orange-600 transition-colors">
             {product.name}
           </h3>

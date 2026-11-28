@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import type { CartItem } from "@/lib/api";
+import { getProductUrl } from "@/lib/productUrl";
 
 interface CartItemCardProps {
   item: CartItem;
@@ -79,7 +80,7 @@ export default function CartItemCard({
     (variant?.attributes as any)?.Size ||
     (variant?.attributes as any)?.size;
 
-  const productUrl = `/product/${product?.id || item.product_id}`;
+  const productUrl = getProductUrl(product || (item as any)?.product_data || { id: item.product_id });
 
   return (
     <motion.article

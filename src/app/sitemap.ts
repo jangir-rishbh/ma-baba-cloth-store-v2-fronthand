@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { fetchProductsServer } from "@/lib/products";
+import { getProductUrl } from "@/lib/productUrl";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://www.mababa.store";
@@ -70,7 +71,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const products = await fetchProductsServer({ limit: 500 });
     const productRoutes: MetadataRoute.Sitemap = (products || []).map((product) => ({
-      url: `${baseUrl}/product/${product.id}`,
+      url: `${baseUrl}${getProductUrl(product)}`,
       lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 0.8,

@@ -152,3 +152,20 @@ export async function fetchProductByIdServer(id: number): Promise<Product | null
 
   return null;
 }
+
+/**
+ * Server Components — fetch single product details by slug
+ */
+export async function fetchProductBySlugServer(slug: string): Promise<Product | null> {
+  try {
+    const res = await fetch(serverApiUrl(`/products/${encodeURIComponent(slug)}`), {
+      next: { revalidate: 3600, tags: [`product-slug-${slug}`] },
+    });
+    const body = await parseResponse<Product>(res);
+    if (body.success && body.data) return body.data;
+  } catch (err) {
+    console.error("fetchProductBySlugServer error:", err);
+  }
+
+  return null;
+}

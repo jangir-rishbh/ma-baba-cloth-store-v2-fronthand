@@ -51,6 +51,8 @@ export interface Product {
   colorFamily?: string | null;
 
   slug?: string | null;
+  url?: string | null;
+  canonicalUrl?: string | null;
   brand?: string | null;
   status?: string | null;
   videoUrl?: string | null;

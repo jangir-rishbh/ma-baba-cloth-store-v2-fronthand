@@ -1,7 +1,8 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import ProductDetails from "@/components/products/ProductDetails";
 import { fetchProductByIdServer } from "@/lib/products";
+import { getProductUrl } from "@/lib/productUrl";
 
 export const revalidate = 3600; // 1-hour ISR edge cache
 
@@ -26,37 +27,13 @@ export async function generateMetadata({
     };
   }
 
-  const title = product.name;
-  const description =
-    product.description ||
-    `Buy ${product.name} online at the best price from Ma Baba Cloth Store. Authentic fabrics & fast delivery.`;
-  const canonicalUrl = `https://www.mababa.store/product/${product.id}`;
-  const imageUrl = product.image || "/logo.png";
+  const canonicalUrl = `https://www.mababa.store${getProductUrl(product)}`;
 
   return {
-    title,
-    description,
+    title: `${product.name} | Ma Baba Cloth Store`,
+    description: product.description || `Buy ${product.name} online at Ma Baba Cloth Store.`,
     alternates: {
       canonical: canonicalUrl,
-    },
-    openGraph: {
-      title: `${product.name} | Ma Baba Cloth Store`,
-      description,
-      url: canonicalUrl,
-      siteName: "Ma Baba Cloth Store",
-      type: "website",
-      images: [
-        {
-          url: imageUrl,
-          alt: product.name,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${product.name} | Ma Baba Cloth Store`,
-      description,
-      images: [imageUrl],
     },
   };
 }
@@ -73,47 +50,17 @@ export default async function ProductPage({
     notFound();
   }
 
-  // Fast single product fetch (no blocking waterfall!)
   const product = await fetchProductByIdServer(productId);
 
   if (!product) {
     notFound();
   }
 
-  const productJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    image: product.image || "https://www.mababa.store/logo.png",
-    description: product.description || product.name,
-    sku: (product as any).sku || `MB-PROD-${product.id}`,
-    brand: {
-      "@type": "Brand",
-      name: "Ma Baba Cloth Store",
-    },
-    offers: {
-      "@type": "Offer",
-      url: `https://www.mababa.store/product/${product.id}`,
-      priceCurrency: "INR",
-      price: product.price,
-      availability:
-        (product.stock ?? 1) > 0
-          ? "https://schema.org/InStock"
-          : "https://schema.org/OutOfStock",
-      seller: {
-        "@type": "Organization",
-        name: "Ma Baba Cloth Store",
-      },
-    },
-  };
+  // 301 Permanent SEO Redirect to category-based canonical URL
+  const canonicalPath = getProductUrl(product);
+  if (canonicalPath && canonicalPath !== `/product/${productId}`) {
+    redirect(canonicalPath);
+  }
 
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
-      />
-      <ProductDetails product={product} />
-    </>
-  );
+  return <ProductDetails product={product} />;
 }
