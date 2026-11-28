@@ -168,8 +168,16 @@ textarea::placeholder {
   background: #f3f4f6 !important;
 }
 
-/* Ultra-fast 60fps/120fps smooth scrolling with content-visibility */
-.scroll-section-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: 0 450px;
+/* Ultra-smooth 60fps/120fps mobile hardware-accelerated scrolling */
+html {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+.mobile-gpu-accelerate {
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  will-change: auto;
 }

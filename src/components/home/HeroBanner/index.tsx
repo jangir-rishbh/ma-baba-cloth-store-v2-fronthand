@@ -7,16 +7,16 @@ import { Sparkles, ArrowRight, ShieldCheck, Flame, Award } from "lucide-react";
 
 export default function HeroBanner() {
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-gray-900 to-stone-950 text-white shadow-2xl border border-white/10">
-      {/* Ambient luxury light aura */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-amber-500/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-rose-500/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-1/2 left-1/3 w-80 h-80 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-gray-900 to-stone-950 text-white shadow-2xl border border-white/10 transform-gpu">
+      {/* Ambient luxury light aura (rendered only on desktop to eliminate mobile GPU fillrate bottlenecks) */}
+      <div className="hidden md:block absolute -top-32 -left-32 w-96 h-96 bg-amber-500/15 rounded-full blur-2xl pointer-events-none" />
+      <div className="hidden md:block absolute -bottom-32 -right-32 w-96 h-96 bg-rose-500/15 rounded-full blur-2xl pointer-events-none" />
+      <div className="hidden md:block absolute top-1/2 left-1/3 w-80 h-80 bg-orange-500/10 rounded-full blur-2xl pointer-events-none" />
 
       <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center p-6 sm:p-10 md:p-12 lg:p-14">
         {/* Left Column: Brand Story & Call to Actions */}
         <div className="lg:col-span-7 space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-xs font-bold tracking-widest uppercase text-amber-300">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-bold tracking-widest uppercase text-amber-300">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             <span>Festive &amp; Luxury Apparel 2026</span>
           </div>
@@ -44,7 +44,7 @@ export default function HeroBanner() {
             </Link>
             <Link
               href="/category/women"
-              className="inline-flex items-center gap-2 px-6 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-2xl transition-all border border-white/20 backdrop-blur-md text-xs sm:text-sm"
+              className="inline-flex items-center gap-2 px-6 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-2xl transition-all border border-white/20 text-xs sm:text-sm"
             >
               <span>Explore Women</span>
               <ArrowRight className="w-4 h-4" />
@@ -103,7 +103,7 @@ export default function HeroBanner() {
                 className="object-cover transition-transform duration-700 group-hover:scale-110"
                 priority
               />
-              <div className="absolute top-2.5 right-2.5 bg-rose-600/90 backdrop-blur-md text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
+              <div className="absolute top-2.5 right-2.5 bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
                 55% OFF
               </div>
               <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent">
@@ -129,8 +129,8 @@ export default function HeroBanner() {
             </div>
 
             {/* Floating Glassmorphism Micro-Tag */}
-            <div className="absolute -bottom-4 left-4 z-20 px-3.5 py-1.5 rounded-full bg-slate-900/90 backdrop-blur-md border border-white/20 text-white text-[11px] font-bold shadow-xl flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="absolute -bottom-4 left-4 z-20 px-3.5 py-1.5 rounded-full bg-slate-900/95 border border-white/20 text-white text-[11px] font-bold shadow-xl flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
               <span>Trending Collection 2026</span>
             </div>
           </div>

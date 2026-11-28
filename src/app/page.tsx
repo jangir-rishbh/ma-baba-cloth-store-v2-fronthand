@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import ProductCard from "@/components/products/ProductCard";
 import HeroBanner from "@/components/home/HeroBanner";
-import PredictiveScrollPreloader from "@/components/home/PredictiveScrollPreloader";
 import { fetchPaginatedProductsServer } from "@/lib/products";
 import type { Product } from "@/types/product";
 import { ArrowRight, ShieldCheck, Truck, RotateCcw, HeartHandshake, Compass } from "lucide-react";
@@ -66,16 +65,8 @@ export default async function Home() {
     })
   );
 
-  const preloadSections = categorySections.map(({ category, products }) => ({
-    id: category.id,
-    images: (products || []).map((p) => p.image).filter(Boolean) as string[],
-  }));
-
   return (
     <div className="py-6 sm:py-8 md:py-10 px-4 sm:px-6 md:px-8 bg-stone-50/70 min-h-screen">
-      {/* 600px Lookahead Predictive Image Preloader */}
-      <PredictiveScrollPreloader sections={preloadSections} />
-
       <div className="max-w-7xl mx-auto space-y-10 sm:space-y-12 md:space-y-14">
         {/* Quick Category Department Navigation Strip */}
         <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto pb-1 scrollbar-none">
@@ -146,7 +137,7 @@ export default async function Home() {
             <section
               key={category.id}
               id={`category-section-${category.id}`}
-              className={`space-y-5 ${sectionIndex > 0 ? "scroll-section-auto" : ""}`}
+              className="space-y-5 mobile-gpu-accelerate"
             >
               {/* Section Header */}
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-stone-200/80 pb-3.5">

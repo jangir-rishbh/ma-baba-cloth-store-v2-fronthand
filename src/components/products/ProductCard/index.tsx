@@ -154,16 +154,16 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   return (
     <div
       onMouseEnter={handleMouseEnter}
-      className="group bg-white rounded-2xl overflow-hidden border border-gray-100/80 hover:border-gray-200 hover:shadow-xl transition-all duration-300 flex flex-col h-full"
+      className="group bg-white rounded-2xl overflow-hidden border border-gray-100/80 hover:border-gray-200 transition-[border-color,box-shadow] duration-200 flex flex-col h-full transform-gpu"
     >
       {/* 3:4 Fashion Image Box */}
       <div className="relative aspect-[3/4] overflow-hidden bg-stone-100">
         <Link href={productUrl} prefetch={true} className="absolute inset-0 z-0">
           {cardImage && !imageError ? (
             <>
-              {/* Luxury Shimmer Skeleton */}
+              {/* Lightweight Instant Placeholder */}
               {!imageLoaded && (
-                <div className="absolute inset-0 bg-gradient-to-r from-stone-100 via-stone-200/50 to-stone-100 animate-pulse" />
+                <div className="absolute inset-0 bg-stone-100" />
               )}
               <Image
                 src={cardImage}
@@ -173,9 +173,10 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
                 sizes="(max-width: 640px) 48vw, (max-width: 1024px) 31vw, 260px"
                 priority={priority}
                 loading={priority ? undefined : "lazy"}
+                decoding="async"
                 onLoad={() => setImageLoaded(true)}
                 onError={() => setImageError(true)}
-                className={`object-cover group-hover:scale-105 transition-all duration-500 ease-out ${
+                className={`object-cover sm:group-hover:scale-105 transition-transform duration-300 ease-out ${
                   imageLoaded ? "opacity-100" : "opacity-0"
                 }`}
               />
@@ -187,37 +188,37 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
           )}
         </Link>
 
-        {/* Dynamic Priority Smart Badges */}
+        {/* Dynamic Priority Smart Badges (Optimized GPU Rendering) */}
         <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10 pointer-events-none">
           {discountPercent >= 15 ? (
-            <span className="bg-rose-600/95 backdrop-blur-xs text-white text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm">
+            <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shadow-xs">
               {discountPercent}% OFF
             </span>
           ) : isBestSeller ? (
-            <span className="bg-amber-500/95 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm flex items-center gap-1">
+            <span className="bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-xs flex items-center gap-1">
               <Star className="w-2.5 h-2.5 fill-current" />
               Best Seller
             </span>
           ) : isLowStock ? (
-            <span className="bg-red-600/95 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm">
+            <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-xs">
               Only {product.stock} Left
             </span>
           ) : product.isNew ? (
-            <span className="bg-gray-900/90 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-sm">
+            <span className="bg-gray-900 text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-xs">
               New Arrival
             </span>
           ) : null}
         </div>
 
-        {/* Wishlist Button (Sleek floating glassmorphism) */}
+        {/* Wishlist Button (Optimized floating button without GPU blur lag) */}
         <button
           onClick={handleWishlistToggle}
           disabled={wishlistLoading}
           aria-label={alreadyInWishlist ? "Remove from wishlist" : "Add to wishlist"}
-          className={`absolute top-2.5 right-2.5 p-2 rounded-full transition-all duration-300 shadow-sm z-10 ${
+          className={`absolute top-2.5 right-2.5 p-2 rounded-full transition-transform duration-200 shadow-xs z-10 ${
             alreadyInWishlist
               ? 'bg-rose-500 text-white opacity-100 scale-100'
-              : 'bg-white/80 backdrop-blur-md text-gray-700 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-white hover:text-rose-500 hover:scale-110'
+              : 'bg-white/95 text-gray-700 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-white hover:text-rose-500 hover:scale-105'
           }`}
         >
           <Heart className={`w-4 h-4 ${alreadyInWishlist ? 'fill-current' : ''}`} />
