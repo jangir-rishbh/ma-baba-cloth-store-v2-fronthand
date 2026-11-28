@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { ShoppingCart, Search, User, Heart, LogOut, X, MapPin } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -17,6 +17,8 @@ const Header = () => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   const { cartItems } = useCart();
@@ -42,6 +44,29 @@ const Header = () => {
     };
   }, []);
 
+  // Close profile menu on click outside or escape key
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setShowProfileMenu(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowProfileMenu(false);
+        setShowMobileSearch(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   const handleLogout = async () => {
     try {
       await logout();
@@ -53,174 +78,222 @@ const Header = () => {
     }
   };
 
-  return (
-    <header className="bg-white sticky top-0 z-50">
-      <div className="border-b border-gray-100">
-        <div className="container mx-auto px-4 h-20 flex items-center justify-between gap-8">
-          <div className="flex-shrink-0">
-            <Link href="/category/men" className="flex items-center gap-2.5 sm:gap-3 group cursor-pointer leading-none">
-              <div className="relative h-10 w-10 sm:h-12 sm:w-12 rounded-xl overflow-hidden shadow-xs border border-rose-100/80 group-hover:scale-105 transition-transform duration-300">
-                <Image
-                  src="/logo.png"
-                  alt="Ma Baba Cloth Store"
-                  width={48}
-                  height={48}
-                  className="h-full w-full object-cover"
-                  priority
-                />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm sm:text-2xl md:text-3xl font-black tracking-tighter whitespace-nowrap bg-clip-text text-transparent bg-gradient-to-br from-gray-900 via-orange-600 to-red-600">
-                  Ma Baba Cloth Store
-                </span>
-                <span className="hidden sm:block text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                  Premium Apparel & Sarees
-                </span>
-              </div>
-            </Link>
-          </div>
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    router.push(`/category/men?q=${encodeURIComponent(searchQuery.trim())}`);
+    setShowMobileSearch(false);
+  };
 
-          <div className="flex-1 max-w-2xl hidden lg:block">
-            <div className="relative group">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Search className="h-5 w-5 text-gray-400 group-focus-within:text-orange-600 transition-colors" />
-              </div>
-              <input
-                type="text"
-                placeholder="Search for premium apparel, sarees, and more..."
-                className="block w-full pl-12 pr-4 py-3 bg-gray-50 border border-transparent rounded-full text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-orange-100 focus:border-orange-500 transition-all duration-300"
+  return (
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-100 transition-all duration-200">
+      {/* ── Main Top Bar ────────────────────────────────────────── */}
+      <div className="container mx-auto px-4 sm:px-6 h-16 sm:h-[68px] flex items-center justify-between gap-4 sm:gap-8">
+        
+        {/* Brand Logo & Name */}
+        <div className="flex-shrink-0">
+          <Link href="/category/men" className="flex items-center gap-3 group cursor-pointer select-none">
+            <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-xl overflow-hidden border border-gray-200/80 bg-white shadow-xs group-hover:border-gray-400 group-hover:shadow-sm transition-all duration-200">
+              <Image
+                src="/logo.png"
+                alt="Ma Baba Cloth Store"
+                width={44}
+                height={44}
+                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                priority
               />
             </div>
-          </div>
+            <div className="flex flex-col justify-center">
+              <span className="text-base sm:text-xl font-bold tracking-tight text-gray-900 group-hover:text-black transition-colors leading-tight">
+                Ma Baba <span className="font-semibold text-gray-700">Cloth Store</span>
+              </span>
+              <span className="hidden sm:block text-[9px] font-semibold uppercase tracking-[0.2em] text-gray-400 mt-0.5">
+                Premium Apparel & Sarees
+              </span>
+            </div>
+          </Link>
+        </div>
 
-          <div className="flex items-center gap-1 md:gap-3">
+        {/* Compact & Refined Search Bar */}
+        <div className="flex-1 max-w-md hidden md:block">
+          <form onSubmit={handleSearchSubmit} className="relative group">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 group-focus-within:text-gray-900 transition-colors">
+              <Search className="h-4 w-4" />
+            </div>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search clothing, sarees, accessories..."
+              className="block w-full pl-10 pr-9 py-2 sm:py-2.5 bg-gray-50/90 hover:bg-gray-100/80 border border-gray-200/80 rounded-full text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-gray-900 focus:ring-1 focus:ring-gray-900/10 transition-all duration-200"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-700 transition-colors"
+                aria-label="Clear search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </form>
+        </div>
+
+        {/* Quick Action Icons (Clean & Uncluttered) */}
+        <div className="flex items-center gap-1 sm:gap-2">
+          {/* Mobile Search Toggle */}
+          <button
+            onClick={() => setShowMobileSearch(!showMobileSearch)}
+            className="md:hidden w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-700 transition-colors"
+            aria-label="Search"
+          >
+            {showMobileSearch ? <X className="w-5 h-5 text-gray-900" /> : <Search className="w-5 h-5" />}
+          </button>
+
+          {/* Wishlist Link with Refined Badge */}
+          <Link
+            href="/wishlist"
+            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-700 hover:text-gray-950 transition-colors relative"
+            aria-label="Wishlist"
+            title="Wishlist"
+          >
+            <Heart className="w-5 h-5" />
+            {mounted && wishlistCount > 0 && (
+              <span className="absolute top-1 right-1 bg-gray-900 text-white text-[10px] font-bold min-w-[17px] h-[17px] flex items-center justify-center rounded-full px-1 ring-2 ring-white animate-in zoom-in-75 duration-200">
+                {wishlistCount}
+              </span>
+            )}
+          </Link>
+
+          {/* Shopping Cart Link with Refined Badge */}
+          <Link
+            href="/cart"
+            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-700 hover:text-gray-950 transition-colors relative"
+            aria-label="Shopping Cart"
+            title="Cart"
+          >
+            <ShoppingCart className="w-5 h-5" />
+            {mounted && cartCount > 0 && (
+              <span className="absolute top-1 right-1 bg-gray-900 text-white text-[10px] font-bold min-w-[17px] h-[17px] flex items-center justify-center rounded-full px-1 ring-2 ring-white animate-in zoom-in-75 duration-200">
+                {cartCount}
+              </span>
+            )}
+          </Link>
+
+          {/* User Profile / Menu */}
+          <div className="relative" ref={profileMenuRef}>
             <button
-              onClick={() => setShowMobileSearch(!showMobileSearch)}
-              className="lg:hidden p-2 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700"
+              onClick={() => (mounted && isLoggedIn) ? setShowProfileMenu(!showProfileMenu) : router.push('/login')}
+              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 text-gray-700 hover:text-gray-950 transition-colors"
+              aria-label={mounted && isLoggedIn ? "Account menu" : "Login"}
+              title={mounted && isLoggedIn ? (user?.full_name || "Account") : "Login"}
             >
-              {showMobileSearch ? <X className="w-5 h-5 text-orange-600" /> : <Search className="w-5 h-5" />}
+              {mounted && isLoggedIn && user?.profile_image_url ? (
+                <div className="h-8 w-8 rounded-full overflow-hidden ring-1 ring-gray-200 hover:ring-gray-900 transition-all">
+                  <img
+                    src={user.profile_image_url}
+                    alt={user.full_name || "Profile"}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              ) : (
+                <User className="w-5 h-5" />
+              )}
             </button>
 
-            <div className="relative">
-              <button
-                onClick={() => (mounted && isLoggedIn) ? setShowProfileMenu(!showProfileMenu) : router.push('/login')}
-                className="flex p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 hover:text-orange-600 flex-col items-center"
-              >
-                {mounted && isLoggedIn && user?.profile_image_url ? (
-                  <div className="h-8 w-8 md:h-10 md:w-10 overflow-hidden rounded-full border-2 border-orange-200">
-                    <img
-                      src={user.profile_image_url}
-                      alt={user.full_name || "Profile"}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                ) : (
-                  <User className="w-5 h-5 md:w-6 md:h-6" />
-                )}
-                <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">
-                  {mounted && isLoggedIn ? "Profile" : "Account"}
-                </span>
-              </button>
-
-              {mounted && isLoggedIn && showProfileMenu && (
-                <div className="absolute top-full right-0 w-48 mt-1 py-2 bg-white border border-gray-100 rounded-2xl shadow-xl z-50">
+            {/* Profile Dropdown Menu */}
+            {mounted && isLoggedIn && showProfileMenu && (
+              <div className="absolute top-full right-0 w-56 mt-2 py-2 bg-white border border-gray-100 rounded-2xl shadow-xl z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                <div className="px-4 py-2.5 border-b border-gray-100">
+                  <p className="text-xs font-semibold text-gray-900 truncate">
+                    {user?.full_name || "My Account"}
+                  </p>
+                  <p className="text-[11px] text-gray-500 truncate mt-0.5">
+                    {user?.email || ""}
+                  </p>
+                </div>
+                <div className="py-1">
                   <Link
                     href="/profile"
                     onClick={() => setShowProfileMenu(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
+                    className="flex items-center gap-3 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-950 transition-colors"
                   >
-                    <User className="w-4 h-4" />
+                    <User className="w-4 h-4 text-gray-400" />
                     My Profile
-                  </Link>
-                  <Link
-                    href="/wishlist"
-                    onClick={() => setShowProfileMenu(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
-                  >
-                    <Heart className="w-4 h-4" />
-                    Wishlist
-                  </Link>
-                  <Link
-                    href="/addresses"
-                    onClick={() => setShowProfileMenu(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
-                  >
-                    <MapPin className="w-4 h-4" />
-                    Saved Addresses
                   </Link>
                   <Link
                     href="/orders"
                     onClick={() => setShowProfileMenu(false)}
-                    className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-orange-50 hover:text-orange-600 transition-colors"
+                    className="flex items-center gap-3 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-950 transition-colors"
                   >
-                    <ShoppingCart className="w-4 h-4" />
+                    <ShoppingCart className="w-4 h-4 text-gray-400" />
                     My Orders
                   </Link>
-                  <div className="my-1 border-t border-gray-50"></div>
+                  <Link
+                    href="/addresses"
+                    onClick={() => setShowProfileMenu(false)}
+                    className="flex items-center gap-3 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-950 transition-colors"
+                  >
+                    <MapPin className="w-4 h-4 text-gray-400" />
+                    Saved Addresses
+                  </Link>
+                  <Link
+                    href="/wishlist"
+                    onClick={() => setShowProfileMenu(false)}
+                    className="flex items-center gap-3 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-950 transition-colors"
+                  >
+                    <Heart className="w-4 h-4 text-gray-400" />
+                    Wishlist
+                  </Link>
+                </div>
+                <div className="border-t border-gray-100 pt-1 mt-1">
                   <button
                     onClick={() => {
                       setShowProfileMenu(false);
                       handleLogout();
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors text-left"
+                    className="w-full flex items-center gap-3 px-4 py-2 text-xs font-medium text-red-600 hover:bg-red-50/80 transition-colors text-left"
                   >
-                    <LogOut className="w-4 h-4" />
-                    Logout
+                    <LogOut className="w-4 h-4 text-red-500" />
+                    Sign Out
                   </button>
                 </div>
-              )}
-            </div>
-
-            {/* Wishlist Link with Badge */}
-            <Link
-              href="/wishlist"
-              className="p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex flex-col items-center relative"
-              aria-label="Wishlist"
-            >
-              <Heart className="w-5 h-5 md:w-6 md:h-6 group-hover:text-orange-600 transition-colors" />
-              <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">Wishlist</span>
-              {mounted && wishlistCount > 0 && (
-                <span className="absolute top-1 right-1 md:top-1.5 md:right-1.5 bg-orange-600 text-white text-[9px] md:text-[10px] font-bold min-w-[16px] h-[16px] md:min-w-[18px] md:h-[18px] flex items-center justify-center rounded-full px-0.5 md:px-1 border-2 border-white animate-in zoom-in duration-300">
-                  {wishlistCount}
-                </span>
-              )}
-            </Link>
-
-            {/* Shopping Cart Link with Badge */}
-            <Link
-              href="/cart"
-              className="p-2 md:p-2.5 hover:bg-gray-50 rounded-full transition-all duration-200 text-gray-700 group flex flex-col items-center relative"
-              aria-label="Shopping Cart"
-            >
-              <ShoppingCart className="w-5 h-5 md:w-6 md:h-6 group-hover:text-orange-600 transition-colors" />
-              <span className="text-[9px] md:text-[10px] font-medium mt-0.5 hidden md:block">Cart</span>
-              {mounted && cartCount > 0 && (
-                <span className="absolute top-1 right-1 md:top-1.5 md:right-1.5 bg-orange-600 text-white text-[9px] md:text-[10px] font-bold min-w-[16px] h-[16px] md:min-w-[18px] md:h-[18px] flex items-center justify-center rounded-full px-0.5 md:px-1 border-2 border-white animate-in zoom-in duration-300">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Mobile Search Bar */}
+      {/* Mobile Search Bar Dropdown */}
       {showMobileSearch && (
-        <div className="lg:hidden border-b border-gray-100 bg-white px-4 py-3 animate-in slide-in-from-top duration-300">
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-              <Search className="h-5 w-5 text-gray-400" />
+        <div className="md:hidden border-t border-gray-100 bg-white px-4 py-3 animate-in slide-in-from-top-2 duration-200">
+          <form onSubmit={handleSearchSubmit} className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+              <Search className="h-4 w-4" />
             </div>
             <input
               type="text"
               autoFocus
-              placeholder="Search premium apparel..."
-              className="block w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-100 rounded-full text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-100 focus:border-orange-500 transition-all"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search clothing, sarees, accessories..."
+              className="block w-full pl-10 pr-9 py-2 bg-gray-50 border border-gray-200 rounded-full text-xs text-gray-900 focus:outline-none focus:bg-white focus:border-gray-900 transition-all"
             />
-          </div>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </form>
         </div>
       )}
 
+      {/* Seamless Integrated Category Bar */}
       <CategoryBar />
     </header>
   );

@@ -9,32 +9,46 @@ const CategoryBar = () => {
   const pathname = usePathname();
 
   return (
-    <nav className="bg-white border-b border-gray-100 overflow-x-auto scrollbar-hide shadow-sm">
-      <div className="container mx-auto px-4">
-        <ul className="flex items-center justify-start md:justify-center space-x-8 py-4 min-w-max">
+    <nav className="border-t border-gray-100/90 bg-white overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+      <div className="container mx-auto px-4 sm:px-6">
+        <ul className="flex items-center justify-start md:justify-center gap-6 sm:gap-8 py-2.5 sm:py-3 min-w-max">
           {NAV_CATEGORIES.map((category) => {
             const href = `/category/${category.toLowerCase().replace(' ', '-')}`;
             const isActive =
               pathname === href ||
               (category === 'Men' && (pathname === '/' || pathname === '/category/men'));
 
+            const isSale = category === 'Sale';
+
             return (
               <li key={category} className="relative group">
                 <Link
                   href={href}
-                  className={`text-[13px] font-semibold tracking-wider uppercase transition-all duration-300 cursor-pointer whitespace-nowrap block
-                    ${isActive 
-                      ? (category === 'Sale' ? 'text-red-700' : 'text-black')
-                      : (category === 'Sale' 
-                        ? 'text-red-600 hover:text-red-700' 
-                        : 'text-gray-600 hover:text-black')
+                  className={`text-[12px] sm:text-[13px] tracking-[0.08em] uppercase transition-colors duration-200 cursor-pointer whitespace-nowrap block py-0.5
+                    ${
+                      isActive
+                        ? isSale
+                          ? 'text-rose-600 font-bold'
+                          : 'text-gray-950 font-semibold'
+                        : isSale
+                          ? 'text-rose-500 hover:text-rose-700 font-semibold'
+                          : 'text-gray-600 hover:text-gray-950 font-medium'
                     }`}
                 >
                   {category}
-                  {/* Animated Underline */}
-                  <span className={`absolute -bottom-1 left-0 h-0.5 transition-all duration-300 
-                    ${isActive ? 'w-full' : 'w-0 group-hover:w-full'}
-                    ${category === 'Sale' ? 'bg-red-600' : 'bg-black'}`} 
+
+                  {/* Clean minimal indicator */}
+                  <span
+                    className={`absolute -bottom-2.5 sm:-bottom-3 left-0 right-0 h-[2px] rounded-full transition-all duration-200
+                      ${
+                        isActive
+                          ? isSale
+                            ? 'bg-rose-600 opacity-100'
+                            : 'bg-gray-950 opacity-100'
+                          : isSale
+                            ? 'bg-rose-600 opacity-0 group-hover:opacity-100'
+                            : 'bg-gray-950 opacity-0 group-hover:opacity-100'
+                      }`}
                   />
                 </Link>
               </li>
