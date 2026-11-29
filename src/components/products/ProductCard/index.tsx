@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { useRouter } from 'next/navigation';
 import { useWishlist } from '@/components/providers/WishlistProvider';
 import { getProductUrl } from '@/lib/productUrl';
+import { getOptimizedImageUrl } from '@/lib/cloudinary';
 
 interface ProductCardProps {
   product: Product;
@@ -166,7 +167,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
                 <div className="absolute inset-0 bg-stone-100" />
               )}
               <Image
-                src={cardImage}
+                src={getOptimizedImageUrl(cardImage, "card")}
                 alt={product.name}
                 fill
                 quality={75}

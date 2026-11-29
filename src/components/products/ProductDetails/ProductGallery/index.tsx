@@ -8,6 +8,7 @@ import { getStoredUser, notifyWishlistChange } from '@/lib/auth';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useWishlist } from '@/components/providers/WishlistProvider';
 import { useRouter } from 'next/navigation';
+import { getOptimizedImageUrl } from '@/lib/cloudinary';
 
 type ProductGalleryProps = {
   productId: number;
@@ -137,7 +138,7 @@ export default function ProductGallery({
           } w-16 h-20 sm:w-[72px] sm:h-[90px] bg-stone-100`}
         >
           <Image
-            src={imgUrl}
+            src={getOptimizedImageUrl(imgUrl, "thumb")}
             alt=""
             fill
             sizes="80px"
@@ -162,7 +163,7 @@ export default function ProductGallery({
           <div className="relative flex-1 aspect-[4/5] bg-gray-100 rounded-xl overflow-hidden group border border-gray-100">
             {mainSrc ? (
               <Image
-                src={mainSrc}
+                src={getOptimizedImageUrl(mainSrc, "detail")}
                 alt={productName}
                 fill
                 priority
@@ -272,7 +273,7 @@ export default function ProductGallery({
 
           <div className="relative max-h-[90vh] max-w-[95vw] w-[800px] h-[90vh]" onClick={(e) => e.stopPropagation()}>
             <Image
-              src={mainSrc}
+              src={getOptimizedImageUrl(mainSrc, "zoom")}
               alt={productName}
               fill
               sizes="95vw"
