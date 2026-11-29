@@ -40,24 +40,51 @@ function AccordionItem({ title, defaultOpen = false, children }: AccordionItemPr
   );
 }
 
+const EXCLUDED_SPEC_KEYS = new Set([
+  'tags',
+  'tag',
+  'color',
+  'colour',
+  'color_family',
+  'colorfamily',
+  'silhouette',
+  'silouette',
+  'care_instructions',
+  'careinstructions',
+  'wash_care',
+  'washcare',
+  'season',
+]);
+
 const FILTER_LABELS: Record<string, string> = {
   fabric: 'Fabric',
+  fit: 'Fit',
+  neck: 'Neck Type',
+  occasion: 'Occasion',
   pattern: 'Pattern',
   sleeve: 'Sleeve Type',
-  neck: 'Neck Type',
-  fit: 'Fit',
-  occasion: 'Occasion',
-  season: 'Season',
+  soleMaterial: 'Sole Material',
+  sole_material: 'Sole Material',
+  material: 'Material',
+  cardSlots: 'Card Slots',
+  card_slots: 'Card Slots',
+  compartments: 'Compartments',
+  closureType: 'Closure Type',
+  closure_type: 'Closure Type',
+  coinPocket: 'Coin Pocket',
+  coin_pocket: 'Coin Pocket',
 };
 
 function isExcludedSpecKey(key: string): boolean {
-  if (!key) return false;
+  if (!key) return true;
   const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (EXCLUDED_SPEC_KEYS.has(normalized)) return true;
   return (
     normalized.includes('color') ||
     normalized.includes('colour') ||
     normalized.includes('silhouette') ||
-    normalized.includes('silouette')
+    normalized.includes('tag') ||
+    normalized.includes('care')
   );
 }
 
@@ -80,42 +107,40 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
     [];
   const specs = product.descriptionDetails?.specifications ?? [];
 
-  // Filter rows from product.filters (excluding color, colour, silhouette)
-  const filterRows = Object.entries(product.filters ?? {})
-    .filter(([key, value]) => {
-      if (value == null || String(value).trim() === '' || String(value).toLowerCase() === 'none') {
-        return false;
-      }
-      return !isExcludedSpecKey(key);
-    })
-    .map(([key, value]) => ({
-      key: FILTER_LABELS[key] || key.charAt(0).toUpperCase() + key.slice(1),
-      value: String(value),
-    }));
-
-  // Deduplicate and combine filter rows with product specifications (excluding color, colour, silhouette)
+  // Process category attributes (matching Admin Panel Section 04 Category Attributes)
   const specMap = new Map<string, string>();
-  for (const r of filterRows) {
-    if (r.key && r.value && !isExcludedSpecKey(r.key)) {
-      specMap.set(r.key.toLowerCase(), r.value);
+
+  // 1. Process category attributes from product.filters as single source of truth
+  for (const [key, value] of Object.entries(product.filters ?? {})) {
+    if (value == null || isExcludedSpecKey(key)) continue;
+    const valStr = Array.isArray(value) ? value.join(', ') : String(value).trim();
+    if (!valStr || valStr.toLowerCase() === 'none') continue;
+
+    const lowerKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const label = FILTER_LABELS[key] || FILTER_LABELS[lowerKey];
+    if (label) {
+      specMap.set(label, valStr);
     }
   }
-  for (const s of specs) {
-    if (s.key && s.value && !s.key.startsWith('_')) {
-      if (isExcludedSpecKey(s.key)) continue;
-      const lower = s.key.toLowerCase();
-      if (!specMap.has(lower)) {
-        specMap.set(lower, s.value);
+
+  // 2. If filter attributes were not present, fallback to specifications array
+  if (specMap.size === 0 && Array.isArray(specs)) {
+    for (const s of specs) {
+      if (!s || !s.key || isExcludedSpecKey(s.key)) continue;
+      const valStr = String(s.value || '').trim();
+      if (!valStr || valStr.toLowerCase() === 'none') continue;
+      const lowerKey = s.key.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const label = FILTER_LABELS[lowerKey] || s.key;
+      if (!specMap.has(label)) {
+        specMap.set(label, valStr);
       }
     }
   }
 
-  const allSpecs = Array.from(specMap.entries())
-    .filter(([k]) => !isExcludedSpecKey(k))
-    .map(([k, v]) => {
-      const displayKey = FILTER_LABELS[k] || k.charAt(0).toUpperCase() + k.slice(1);
-      return { key: displayKey, value: v };
-    });
+  const allSpecs = Array.from(specMap.entries()).map(([key, value]) => ({
+    key,
+    value,
+  }));
 
   // Country of Origin and Package Weight for More Information
   const countryOfOrigin =
