@@ -12,10 +12,10 @@
 export type CloudinaryVariant = "card" | "detail" | "thumb" | "zoom" | "blur" | "original";
 
 const VARIANT_TRANSFORMS: Record<CloudinaryVariant, string> = {
-  card: "c_lfill,w_480,h_640,g_auto:fashion,f_auto,q_auto",
-  detail: "c_lfill,w_1080,h_1350,g_auto:fashion,f_auto,q_auto",
+  card: "c_lfill,w_480,h_640,g_auto,f_auto,q_auto",
+  detail: "c_lfill,w_1080,h_1350,g_auto,f_auto,q_auto",
   thumb: "c_lfill,w_160,h_200,g_auto,f_auto,q_auto",
-  zoom: "c_lfill,w_1440,h_1800,g_auto:fashion,f_auto,q_auto",
+  zoom: "c_lfill,w_1440,h_1800,g_auto,f_auto,q_auto",
   blur: "c_lfill,w_30,h_40,e_blur:1000,f_auto,q_1",
   original: "",
 };

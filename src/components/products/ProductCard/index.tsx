@@ -57,6 +57,7 @@ const CATEGORY_MAP: Record<number, string> = {
 const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [useFallback, setUseFallback] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const router = useRouter();
   const { showToast } = useToast();
@@ -167,7 +168,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
                 <div className="absolute inset-0 bg-stone-100" />
               )}
               <Image
-                src={getOptimizedImageUrl(cardImage, "card")}
+                src={useFallback ? cardImage : getOptimizedImageUrl(cardImage, "card")}
                 alt={product.name}
                 fill
                 quality={75}
@@ -176,7 +177,13 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
                 loading={priority ? undefined : "lazy"}
                 decoding="async"
                 onLoad={() => setImageLoaded(true)}
-                onError={() => setImageError(true)}
+                onError={() => {
+                  if (!useFallback && cardImage) {
+                    setUseFallback(true);
+                  } else {
+                    setImageError(true);
+                  }
+                }}
                 className={`object-cover sm:group-hover:scale-105 transition-transform duration-300 ease-out ${
                   imageLoaded ? "opacity-100" : "opacity-0"
                 }`}

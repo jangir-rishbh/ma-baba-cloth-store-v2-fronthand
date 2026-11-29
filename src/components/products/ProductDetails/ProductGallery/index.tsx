@@ -38,6 +38,7 @@ export default function ProductGallery({
 }: ProductGalleryProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
+  const [mainImgFallback, setMainImgFallback] = useState(false);
 
   const router = useRouter();
   const { showToast } = useToast();
@@ -163,13 +164,14 @@ export default function ProductGallery({
           <div className="relative flex-1 aspect-[4/5] bg-gray-100 rounded-xl overflow-hidden group border border-gray-100">
             {mainSrc ? (
               <Image
-                src={getOptimizedImageUrl(mainSrc, "detail")}
+                src={mainImgFallback ? mainSrc : getOptimizedImageUrl(mainSrc, "detail")}
                 alt={productName}
                 fill
                 priority
                 fetchPriority="high"
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 onClick={() => setLightboxOpen(true)}
+                onError={() => setMainImgFallback(true)}
                 className="object-cover cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]"
               />
             ) : (
