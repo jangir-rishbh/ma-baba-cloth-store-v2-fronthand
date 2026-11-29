@@ -60,12 +60,15 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
 
   const galleryImages = useMemo(() => {
     if (variantImages.length > 0) return variantImages;
+    if (product.variants?.[0]?.images && product.variants[0].images.length > 0) {
+      return product.variants[0].images;
+    }
     if (product.media && product.media.length > 0) {
       return product.media.map((m: any) => (typeof m === 'string' ? m : m.url)).filter(Boolean);
     }
     if (product.image?.trim()) return [product.image.trim()];
     return [];
-  }, [variantImages, product.media, product.image]);
+  }, [variantImages, product.variants, product.media, product.image]);
 
   const { showToast } = useToast();
   const { isInCart, addToCart: optimisticAddToCart, refreshCart } = useCart();

@@ -17,7 +17,8 @@ import {
 
 export function useProductDetailVariant(product: Product) {
   const isVariableProduct = Boolean(
-    product.isVariableProduct && product.variants?.length
+    (product.isVariableProduct || product.variants?.some((v) => v.sizes?.length)) &&
+      product.variants?.length
   );
 
   const colorKey = useMemo(
@@ -39,9 +40,8 @@ export function useProductDetailVariant(product: Product) {
   // Detect if this product uses the new embedded sizes system
   const usesEmbeddedSizes = useMemo(
     () =>
-      isVariableProduct &&
-      product.variants?.some((v) => v.sizes && v.sizes.length > 0),
-    [isVariableProduct, product.variants]
+      Boolean(product.variants?.some((v) => v.sizes && v.sizes.length > 0)),
+    [product.variants]
   );
 
   const colorOptions = useMemo(
@@ -65,15 +65,15 @@ export function useProductDetailVariant(product: Product) {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   useEffect(() => {
-    if (!isVariableProduct || !product.variants?.length) return;
+    if (!product.variants?.length) return;
     const withImage = product.variants.find((v) => v.images?.[0] || v.image?.trim());
     const defaultVariant = withImage ?? product.variants[0];
-    if (colorKey && defaultVariant.attributes[colorKey]) {
+    if (colorKey && defaultVariant.attributes?.[colorKey]) {
       setSelectedColor(defaultVariant.attributes[colorKey]);
     } else {
       setSelectedColor(colorOptions[0] ?? "");
     }
-    if (!usesEmbeddedSizes && sizeKey && defaultVariant.attributes[sizeKey]) {
+    if (!usesEmbeddedSizes && sizeKey && defaultVariant.attributes?.[sizeKey]) {
       setSelectedSize(defaultVariant.attributes[sizeKey]);
     } else if (!usesEmbeddedSizes) {
       setSelectedSize(sizeOptions[0] ?? "");
@@ -90,7 +90,11 @@ export function useProductDetailVariant(product: Product) {
   }, [colorKey, sizeKey, selectedColor, selectedSize, usesEmbeddedSizes]);
 
   const activeVariant = useMemo((): ProductVariant | null => {
-    if (!isVariableProduct || !product.variants?.length) return null;
+    if (!product.variants?.length) return null;
+
+    if (!isVariableProduct) {
+      return product.variants[0] ?? null;
+    }
 
     if (usesEmbeddedSizes) {
       // Find variant by color only
@@ -110,10 +114,11 @@ export function useProductDetailVariant(product: Product) {
 
   // Get sizes for the selected variant (embedded sizes system) with defensive deduplication
   const variantSizes = useMemo((): VariantSize[] => {
-    if (!usesEmbeddedSizes || !activeVariant?.sizes) return [];
+    const target = activeVariant || product.variants?.[0];
+    if (!target?.sizes) return [];
     const seen = new Set<string>();
     const uniqueSizes: VariantSize[] = [];
-    for (const s of activeVariant.sizes) {
+    for (const s of target.sizes) {
       const sizeKey = (s.size || (s as any).sizeName || "").trim().toUpperCase();
       if (sizeKey && !seen.has(sizeKey)) {
         seen.add(sizeKey);
@@ -121,7 +126,7 @@ export function useProductDetailVariant(product: Product) {
       }
     }
     return uniqueSizes;
-  }, [usesEmbeddedSizes, activeVariant?.sizes]);
+  }, [activeVariant, product.variants]);
 
   // Filter available (in-stock) sizes
   const availableSizes = useMemo((): VariantSize[] => {
@@ -143,10 +148,14 @@ export function useProductDetailVariant(product: Product) {
     setCurrentImageIndex(0);
   }, [activeVariant?.id]);
 
-  const variantImages = useMemo(
-    () => (isVariableProduct ? getVariantGallery(activeVariant) : []),
-    [isVariableProduct, activeVariant]
-  );
+  const variantImages = useMemo(() => {
+    const target = activeVariant || product.variants?.[0];
+    if (target) {
+      const g = getVariantGallery(target);
+      if (g.length > 0) return g;
+    }
+    return [];
+  }, [activeVariant, product.variants]);
 
   const currentImage = useMemo(
     () => {
