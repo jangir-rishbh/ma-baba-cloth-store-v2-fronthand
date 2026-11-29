@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import InfiniteProductGrid from "@/components/products/InfiniteProductGrid";
 import { fetchPaginatedProductsServer } from "@/lib/products";
 
-export const revalidate = 300; // ISR 5-minute cache for fast instant collection rendering
+export const revalidate = 60; // 60s fallback ISR cache
 
 const CATEGORY_SLUGS: Record<string, { id: number; name: string }> = {
   men: { id: 1, name: "Men" },

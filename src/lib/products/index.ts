@@ -142,7 +142,7 @@ export async function fetchPaginatedProductsClient(
 export async function fetchProductByIdServer(id: number): Promise<Product | null> {
   try {
     const res = await fetch(serverApiUrl(`/products/${id}`), {
-      next: { revalidate: 3600, tags: [`product-${id}`] },
+      next: { revalidate: 60, tags: ["products", `product-${id}`] },
     });
     const body = await parseResponse<Product>(res);
     if (body.success && body.data) return body.data;
@@ -159,7 +159,7 @@ export async function fetchProductByIdServer(id: number): Promise<Product | null
 export async function fetchProductBySlugServer(slug: string): Promise<Product | null> {
   try {
     const res = await fetch(serverApiUrl(`/products/${encodeURIComponent(slug)}`), {
-      next: { revalidate: 3600, tags: [`product-slug-${slug}`] },
+      next: { revalidate: 60, tags: ["products", `product-slug-${slug}`] },
     });
     const body = await parseResponse<Product>(res);
     if (body.success && body.data) return body.data;

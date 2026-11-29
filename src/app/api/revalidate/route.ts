@@ -13,21 +13,51 @@ export async function POST(req: NextRequest) {
 
     const tag = body.tag || req.nextUrl.searchParams.get("tag") || "products";
     revalidateTag(tag, "max");
+    revalidateTag("products", "max");
+
+    if (body.productId) {
+      try {
+        revalidateTag(`product-${body.productId}`, "max");
+      } catch {}
+    }
+    if (body.slug) {
+      try {
+        revalidateTag(`product-slug-${body.slug}`, "max");
+      } catch {}
+    }
 
     // Default general paths
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/category/[slug]", "page");
+    revalidatePath("/product/[id]", "page");
+    revalidatePath("/[category]/[subcategory]/[slug]", "page");
+
+    // Multiple paths if supplied
+    if (Array.isArray(body.paths)) {
+      for (const p of body.paths) {
+        if (typeof p === "string" && p.trim()) {
+          try {
+            revalidatePath(p.trim());
+          } catch {}
+        }
+      }
+    }
 
     // Specific path revalidation if supplied (e.g. /product/192)
     if (body.path && typeof body.path === "string") {
-      revalidatePath(body.path);
+      try {
+        revalidatePath(body.path.trim());
+      } catch {}
     }
 
     return NextResponse.json({
       success: true,
-      message: `Cache tag '${tag}' and paths revalidated successfully`,
-      path: body.path || null,
+      message: `Cache tags and paths revalidated successfully`,
+      tag,
+      productId: body.productId || null,
+      slug: body.slug || null,
+      paths: body.paths || (body.path ? [body.path] : []),
       revalidatedAt: new Date().toISOString(),
     });
   } catch (err: any) {
@@ -47,6 +77,8 @@ export async function GET(req: NextRequest) {
   revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/category/[slug]", "page");
+  revalidatePath("/product/[id]", "page");
+  revalidatePath("/[category]/[subcategory]/[slug]", "page");
 
   return NextResponse.json({
     success: true,

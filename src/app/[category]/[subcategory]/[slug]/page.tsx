@@ -4,7 +4,7 @@ import ProductDetails from "@/components/products/ProductDetails";
 import { fetchProductBySlugServer } from "@/lib/products";
 import { getProductUrl } from "@/lib/productUrl";
 
-export const revalidate = 3600; // 1-hour ISR edge cache
+export const revalidate = 60; // 60s fallback ISR edge cache
 
 interface Props {
   params: Promise<{
