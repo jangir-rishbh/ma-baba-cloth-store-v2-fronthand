@@ -142,7 +142,8 @@ export default function ProductGallery({
             src={getOptimizedImageUrl(imgUrl, "thumb")}
             alt=""
             fill
-            sizes="80px"
+            unoptimized={true}
+            sizes="120px"
             className="object-cover"
           />
         </button>
@@ -167,6 +168,7 @@ export default function ProductGallery({
                 src={mainImgFallback ? mainSrc : getOptimizedImageUrl(mainSrc, "detail")}
                 alt={productName}
                 fill
+                unoptimized={true}
                 priority
                 fetchPriority="high"
                 sizes="(max-width: 1024px) 100vw, 50vw"
@@ -278,6 +280,7 @@ export default function ProductGallery({
               src={getOptimizedImageUrl(mainSrc, "zoom")}
               alt={productName}
               fill
+              unoptimized={true}
               sizes="95vw"
               className="object-contain"
             />

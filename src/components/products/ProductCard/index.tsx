@@ -171,8 +171,8 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
                 src={useFallback ? cardImage : getOptimizedImageUrl(cardImage, "card")}
                 alt={product.name}
                 fill
-                quality={75}
-                sizes="(max-width: 640px) 48vw, (max-width: 1024px) 31vw, 260px"
+                unoptimized={true}
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 400px"
                 priority={priority}
                 loading={priority ? undefined : "lazy"}
                 decoding="async"
