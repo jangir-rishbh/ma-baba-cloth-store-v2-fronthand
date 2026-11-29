@@ -30,9 +30,8 @@ function AccordionItem({ title, defaultOpen = false, children }: AccordionItemPr
         </h3>
         <ChevronDown
           size={18}
-          className={`text-gray-500 transition-transform duration-200 ${
-            open ? 'rotate-180' : ''
-          }`}
+          className={`text-gray-500 transition-transform duration-200 ${open ? 'rotate-180' : ''
+            }`}
         />
       </button>
       {open && <div className="pb-5">{children}</div>}

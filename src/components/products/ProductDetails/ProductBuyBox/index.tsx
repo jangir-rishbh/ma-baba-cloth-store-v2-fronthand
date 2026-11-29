@@ -81,6 +81,8 @@ export default function ProductBuyBox({
   onShare,
   displayStock,
 }: ProductBuyBoxProps) {
+  // Feature Flag: Size Chart disabled per user request
+  const SHOW_SIZE_CHART = false;
   const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
   const [isShortDescExpanded, setIsShortDescExpanded] = useState(false);
 
@@ -252,14 +254,16 @@ export default function ProductBuyBox({
                   </span>
                 ) : null}
               </h3>
-              <button
-                type="button"
-                onClick={() => setIsSizeChartOpen(true)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-600 hover:text-pink-700 hover:underline transition"
-              >
-                <Ruler size={14} />
-                <span>Size Chart</span>
-              </button>
+              {SHOW_SIZE_CHART && (
+                <button
+                  type="button"
+                  onClick={() => setIsSizeChartOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-600 hover:text-pink-700 hover:underline transition"
+                >
+                  <Ruler size={14} />
+                  <span>Size Chart</span>
+                </button>
+              )}
             </div>
             <div className="flex flex-wrap gap-2.5">
               {variantSizes.map((vs, idx) => {
@@ -301,14 +305,16 @@ export default function ProductBuyBox({
                     </span>
                   ) : null}
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsSizeChartOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-600 hover:text-pink-700 hover:underline transition"
-                >
-                  <Ruler size={14} />
-                  <span>Size Chart</span>
-                </button>
+                {SHOW_SIZE_CHART && (
+                  <button
+                    type="button"
+                    onClick={() => setIsSizeChartOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-600 hover:text-pink-700 hover:underline transition"
+                  >
+                    <Ruler size={14} />
+                    <span>Size Chart</span>
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap gap-2.5">
                 {sizeOptions.map((size) => (
@@ -427,17 +433,19 @@ export default function ProductBuyBox({
 
 
 
-      {/* Size Chart Modal */}
-      <SizeChartModal
-        isOpen={isSizeChartOpen}
-        onClose={() => setIsSizeChartOpen(false)}
-        productName={product.name}
-        categoryName={product.categoryName || categoryLabel}
-        sizes={variantSizes}
-        selectedSize={selectedSize}
-        onSelectSize={onSelectSize}
-        sizeMeasurements={product.sizeMeasurements}
-      />
+      {/* Size Chart Modal (Disabled) */}
+      {SHOW_SIZE_CHART && (
+        <SizeChartModal
+          isOpen={isSizeChartOpen}
+          onClose={() => setIsSizeChartOpen(false)}
+          productName={product.name}
+          categoryName={product.categoryName || categoryLabel}
+          sizes={variantSizes}
+          selectedSize={selectedSize}
+          onSelectSize={onSelectSize}
+          sizeMeasurements={product.sizeMeasurements}
+        />
+      )}
     </div>
   );
 }
