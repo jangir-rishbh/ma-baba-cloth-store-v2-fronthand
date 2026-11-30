@@ -138,7 +138,7 @@ export default function ProductBuyBox({
                 {product.brand}
               </p>
             )}
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-1 leading-snug">
+            <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-gray-900 mb-1.5 leading-snug">
               {product.name}
             </h1>
             {Boolean(rawShortDesc) && (
