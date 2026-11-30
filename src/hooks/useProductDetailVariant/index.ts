@@ -21,12 +21,25 @@ export function useProductDetailVariant(product: Product) {
       product.variants?.length
   );
 
+  const fallbackColor = useMemo(() => {
+    return (
+      product.color ||
+      product.colorFamily ||
+      product.selectedColor ||
+      (product.filters as any)?.color_family ||
+      (product.filters as any)?.colorFamily ||
+      ""
+    );
+  }, [product.color, product.colorFamily, product.selectedColor, product.filters]);
+
   const colorKey = useMemo(
-    () =>
-      isVariableProduct && product.variants
-        ? getColorAttributeKey(product.variants)
-        : null,
-    [isVariableProduct, product.variants]
+    () => {
+      const derived = product.variants ? getColorAttributeKey(product.variants) : null;
+      if (derived) return derived;
+      if (fallbackColor) return "Color";
+      return null;
+    },
+    [product.variants, fallbackColor]
   );
 
   const sizeKey = useMemo(
@@ -45,11 +58,20 @@ export function useProductDetailVariant(product: Product) {
   );
 
   const colorOptions = useMemo(
-    () =>
-      colorKey && product.variants
-        ? getAttributeOptions(product.variants, colorKey)
-        : [],
-    [colorKey, product.variants]
+    () => {
+      let opts: string[] = [];
+      if (colorKey && product.variants?.length) {
+        opts = getAttributeOptions(product.variants, colorKey);
+      }
+      if (opts.length === 0 && Array.isArray((product as any).colors) && (product as any).colors.length > 0) {
+        opts = (product as any).colors;
+      }
+      if (opts.length === 0 && fallbackColor) {
+        opts = [fallbackColor];
+      }
+      return Array.from(new Set(opts.filter(Boolean)));
+    },
+    [colorKey, product.variants, product, fallbackColor]
   );
 
   const sizeOptions = useMemo(
@@ -65,13 +87,18 @@ export function useProductDetailVariant(product: Product) {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   useEffect(() => {
-    if (!product.variants?.length) return;
+    if (!product.variants?.length) {
+      if (fallbackColor) setSelectedColor(fallbackColor);
+      return;
+    }
     const withImage = product.variants.find((v) => v.images?.[0] || v.image?.trim());
     const defaultVariant = withImage ?? product.variants[0];
     if (colorKey && defaultVariant.attributes?.[colorKey]) {
       setSelectedColor(defaultVariant.attributes[colorKey]);
+    } else if (colorOptions.length > 0) {
+      setSelectedColor(colorOptions[0]);
     } else {
-      setSelectedColor(colorOptions[0] ?? "");
+      setSelectedColor(fallbackColor || "");
     }
     if (!usesEmbeddedSizes && sizeKey && defaultVariant.attributes?.[sizeKey]) {
       setSelectedSize(defaultVariant.attributes[sizeKey]);
@@ -80,7 +107,7 @@ export function useProductDetailVariant(product: Product) {
     } else {
       setSelectedSize("");
     }
-  }, [product.id, isVariableProduct, usesEmbeddedSizes, colorOptions.join("|"), sizeOptions.join("|")]);
+  }, [product.id, isVariableProduct, usesEmbeddedSizes, colorKey, fallbackColor, colorOptions.join("|"), sizeOptions.join("|")]);
 
   const selectedAttributes = useMemo(() => {
     const attrs: Record<string, string> = {};

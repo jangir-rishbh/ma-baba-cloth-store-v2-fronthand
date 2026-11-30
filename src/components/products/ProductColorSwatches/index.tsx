@@ -27,8 +27,8 @@ export default function ProductColorSwatches({
     <div className="flex flex-wrap gap-3" role="group" aria-label="Select color">
       {colors.map((color) => {
         const colorImage = getVariantImageForColor(variants, color, colorKey);
-        const thumb = colorImage || fallbackImage || "";
-        const isSelected = selectedColor === color;
+        const thumb = colorImage || variants?.[0]?.images?.[0] || variants?.[0]?.image || fallbackImage || "";
+        const isSelected = selectedColor?.trim().toLowerCase() === color?.trim().toLowerCase();
 
         return (
           <button

@@ -226,15 +226,15 @@ export default function ProductBuyBox({
         </div>
 
         {/* Color */}
-        {isVariableProduct && colorOptions.length > 0 && colorKey && (
+        {colorOptions.length > 0 && (
           <div className="mb-5">
             <h3 className="text-sm font-bold text-gray-900 mb-3">
               Selected Color: <span className="font-semibold text-gray-700 capitalize">{selectedColor || colorOptions[0]}</span>
             </h3>
             <ProductColorSwatches
               colors={colorOptions}
-              selectedColor={selectedColor}
-              colorKey={colorKey}
+              selectedColor={selectedColor || colorOptions[0]}
+              colorKey={colorKey || 'Color'}
               variants={product.variants || []}
               fallbackImage={product.image}
               onSelectColor={onSelectColor}
