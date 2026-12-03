@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import InfiniteProductGrid from "@/components/products/InfiniteProductGrid";
-import { fetchPaginatedProductsServer } from "@/lib/products";
+import { fetchCategoryBySlugServer, fetchPaginatedProductsServer } from "@/lib/products";
 
 export const revalidate = 60; // 60s fallback ISR cache
 
-const CATEGORY_SLUGS: Record<string, { id: number; name: string }> = {
+const SPECIAL_CATEGORY_SLUGS: Record<string, { id: number; name: string }> = {
   men: { id: 1, name: "Men" },
   women: { id: 2, name: "Women" },
   kids: { id: 3, name: "Kids" },
@@ -16,13 +16,22 @@ const CATEGORY_SLUGS: Record<string, { id: number; name: string }> = {
   sale: { id: 0, name: "Sale" },
 };
 
+async function resolveCategoryForSlug(slug: string): Promise<{ id: number; name: string } | null> {
+  const lower = slug.toLowerCase();
+  const dynamic = await fetchCategoryBySlugServer(lower);
+  if (dynamic) {
+    return { id: dynamic.id, name: dynamic.name };
+  }
+  return SPECIAL_CATEGORY_SLUGS[lower] || null;
+}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const category = CATEGORY_SLUGS[slug.toLowerCase()];
+  const category = await resolveCategoryForSlug(slug);
 
   if (!category) {
     return {
@@ -70,15 +79,21 @@ export default async function CategoryPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const category = CATEGORY_SLUGS[slug.toLowerCase()];
+  const category = await resolveCategoryForSlug(slug);
 
   if (!category) {
     notFound();
   }
 
+  const lowerSlug = slug.toLowerCase();
+  const isNewFilter = lowerSlug === "new-arrivals";
+  const isSaleFilter = lowerSlug === "sale";
+
   // Fetch initial batch of 12 items server-side for instant initial render & SEO
   const { products, pagination } = await fetchPaginatedProductsServer({
     categoryId: category.id > 0 ? category.id : undefined,
+    isNew: isNewFilter || undefined,
+    onSale: isSaleFilter || undefined,
     page: 1,
     limit: 12,
   });
@@ -99,6 +114,8 @@ export default async function CategoryPage({
           initialProducts={products}
           initialPagination={pagination}
           categoryId={category.id > 0 ? category.id : undefined}
+          isNew={isNewFilter || undefined}
+          onSale={isSaleFilter || undefined}
           gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
         />
       </div>

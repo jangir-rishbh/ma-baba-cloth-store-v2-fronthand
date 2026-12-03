@@ -6,6 +6,7 @@ type MobileStickyCtaProps = {
   price: number;
   mrp?: number | null;
   alreadyInCart: boolean;
+  outOfStock?: boolean;
   onAddToCart: () => void;
   onBuyNow: () => void;
 };
@@ -18,6 +19,7 @@ export default function MobileStickyCta({
   price,
   mrp,
   alreadyInCart,
+  outOfStock = false,
   onAddToCart,
   onBuyNow,
 }: MobileStickyCtaProps) {
@@ -39,22 +41,30 @@ export default function MobileStickyCta({
         <button
           type="button"
           onClick={onAddToCart}
+          disabled={!alreadyInCart && outOfStock}
           className={`flex-1 flex items-center justify-center gap-1.5 h-12 rounded-lg font-bold text-sm transition-colors ${
             alreadyInCart
               ? 'bg-orange-600 text-white'
-              : 'bg-pink-600 text-white'
+              : outOfStock
+                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                : 'bg-pink-600 text-white'
           }`}
         >
           <ShoppingBag size={16} />
-          <span>{alreadyInCart ? 'GO TO CART' : 'ADD TO BAG'}</span>
+          <span>{alreadyInCart ? 'GO TO CART' : outOfStock ? 'OUT OF STOCK' : 'ADD TO BAG'}</span>
         </button>
         <button
           type="button"
           onClick={onBuyNow}
-          className="flex-1 flex items-center justify-center gap-1.5 h-12 rounded-lg font-bold text-sm border-2 border-gray-900 bg-white text-gray-900"
+          disabled={outOfStock}
+          className={`flex-1 flex items-center justify-center gap-1.5 h-12 rounded-lg font-bold text-sm border-2 ${
+            outOfStock
+              ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+              : 'border-gray-900 bg-white text-gray-900'
+          }`}
         >
           <Zap size={16} className="fill-current" />
-          <span>BUY NOW</span>
+          <span>{outOfStock ? 'UNAVAILABLE' : 'BUY NOW'}</span>
         </button>
       </div>
     </div>

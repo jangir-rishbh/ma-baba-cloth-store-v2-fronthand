@@ -11,6 +11,8 @@ interface CartOrderSummaryProps {
   itemCount: number;
   totalQuantity?: number;
   hasOutOfStockItems?: boolean;
+  shippingFee?: number;
+  hasExpressItem?: boolean;
 }
 
 function formatInr(val: number) {
@@ -23,6 +25,8 @@ export default function CartOrderSummary({
   itemCount,
   totalQuantity,
   hasOutOfStockItems,
+  shippingFee: shippingFeeProp,
+  hasExpressItem,
 }: CartOrderSummaryProps) {
   const [showPromoInput, setShowPromoInput] = useState(false);
   const [promoInput, setPromoInput] = useState("");
@@ -36,8 +40,8 @@ export default function CartOrderSummary({
   // User requirement: Coupon discount is 0 for now
   const couponDiscount = 0;
 
-  // User requirement: single item in cart -> shipping fee is ₹50; > 1 item -> FREE (₹0)
-  const shippingFee = qty === 1 ? 50 : 0;
+  // Respect free-delivery item override passed from cart page, fallback to >1 qty rule
+  const shippingFee = shippingFeeProp !== undefined ? shippingFeeProp : qty === 1 ? 50 : 0;
   const totalAmount = Math.max(0, subtotal + shippingFee - couponDiscount);
 
   // Rewards calculation (e.g. ~2% points)
@@ -150,13 +154,17 @@ export default function CartOrderSummary({
         </h3>
         <div className="border border-gray-200 bg-white p-3.5">
           <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold text-gray-900">Standard Delivery</span>
-            <span className="font-bold text-gray-900">
-              {shippingFee === 0 ? "FREE" : "₹50"}
+            <span className="font-semibold text-gray-900">
+              {hasExpressItem ? "Express Dispatch" : "Standard Delivery"}
+            </span>
+            <span className={`font-bold ${shippingFee === 0 ? "text-emerald-700" : "text-gray-900"}`}>
+              {shippingFee === 0 ? "FREE" : `₹${shippingFee}`}
             </span>
           </div>
           <p className="mt-1 text-xs text-gray-500">
-            Estimated delivery in 3-5 business days
+            {hasExpressItem
+              ? "Dispatched within 24 hours · 2-3 business days"
+              : "Estimated delivery in 3-5 business days"}
           </p>
         </div>
       </div>

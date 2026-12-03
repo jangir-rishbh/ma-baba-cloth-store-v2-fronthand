@@ -29,9 +29,16 @@ export async function generateMetadata({
 
   const canonicalUrl = `https://www.mababa.store${getProductUrl(product)}`;
 
+  const rawDesc =
+    product.shortDescription ||
+    product.descriptionDetails?.shortDescription ||
+    product.description ||
+    "";
+  const cleanDesc = rawDesc.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
   return {
     title: `${product.name} | Ma Baba Cloth Store`,
-    description: product.description || `Buy ${product.name} online at Ma Baba Cloth Store.`,
+    description: cleanDesc || `Buy ${product.name} online at Ma Baba Cloth Store.`,
     alternates: {
       canonical: canonicalUrl,
     },

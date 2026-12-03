@@ -107,8 +107,14 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
       return;
     }
 
-    if (isVariableProduct && outOfStock) {
-      showToast('This variation is out of stock', 'error');
+    if (outOfStock) {
+      showToast(selectedSize ? `Size ${selectedSize} is out of stock` : 'This product is out of stock', 'error');
+      return;
+    }
+
+    const maxAvail = displayStock ?? 0;
+    if (maxAvail > 0 && quantity > maxAvail) {
+      showToast(`Only ${maxAvail} pc(s) available in stock`, 'error');
       return;
     }
 
@@ -160,6 +166,20 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
           selectedSize: selectedSize || undefined,
           selectedColor: selectedColor || undefined,
           isNew: product.isNew,
+          isFreeDelivery: Boolean(
+            product.isFreeDelivery ||
+            product.shipping?.isFreeDelivery ||
+            (product.shipping?.shippingClass || product.shippingClass || '').toLowerCase() === 'free shipping'
+          ),
+          shippingClass: product.shipping?.shippingClass || product.shippingClass || 'Standard',
+          shipping: {
+            shippingClass: product.shipping?.shippingClass || product.shippingClass || 'Standard',
+            isFreeDelivery: Boolean(
+              product.isFreeDelivery ||
+              product.shipping?.isFreeDelivery ||
+              (product.shipping?.shippingClass || product.shippingClass || '').toLowerCase() === 'free shipping'
+            ),
+          },
         } as any,
         variant: finalVariant,
         size: selectedSize || undefined,
@@ -183,15 +203,20 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
       return;
     }
 
-    if (isVariableProduct) {
-      if (!activeVariant) {
-        showToast('Please select all options', 'error');
-        return;
-      }
-      if (outOfStock) {
-        showToast('This variation is out of stock', 'error');
-        return;
-      }
+    if (isVariableProduct && !activeVariant) {
+      showToast('Please select all options', 'error');
+      return;
+    }
+
+    if (outOfStock) {
+      showToast(selectedSize ? `Size ${selectedSize} is out of stock` : 'This product is out of stock', 'error');
+      return;
+    }
+
+    const maxAvail = displayStock ?? 0;
+    if (maxAvail > 0 && quantity > maxAvail) {
+      showToast(`Only ${maxAvail} pc(s) available in stock`, 'error');
+      return;
     }
 
     const user = getStoredUser();
@@ -201,10 +226,12 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
       return;
     }
 
-    const currentMrp =
-      activeVariant?.mrp && activeVariant.mrp > 0
-        ? activeVariant.mrp
-        : (product.mrp ?? product.originalPrice ?? null);
+    const buyNowMrp =
+      currentMrp && currentMrp > 0
+        ? currentMrp
+        : activeVariant?.mrp && activeVariant.mrp > 0
+          ? activeVariant.mrp
+          : (product.mrp ?? product.originalPrice ?? null);
 
     const queryParams: Record<string, string> = {
       id: product.id.toString(),
@@ -216,8 +243,20 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
       size: selectedSize,
       color: selectedColor,
     };
-    if (currentMrp != null && currentMrp > 0) {
-      queryParams.mrp = currentMrp.toString();
+    if (buyNowMrp != null && buyNowMrp > 0) {
+      queryParams.mrp = buyNowMrp.toString();
+    }
+    const resolvedShipClass = product.shipping?.shippingClass || product.shippingClass || 'Standard';
+    const resolvedFreeDelivery = Boolean(
+      product.isFreeDelivery ||
+      product.shipping?.isFreeDelivery ||
+      resolvedShipClass.toLowerCase() === 'free shipping'
+    );
+    if (resolvedFreeDelivery) {
+      queryParams.freeDelivery = '1';
+    }
+    if (resolvedShipClass) {
+      queryParams.shippingClass = resolvedShipClass;
     }
 
     const query = new URLSearchParams(queryParams).toString();
@@ -225,8 +264,16 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
   };
 
   const handleQuantityChange = (type: 'inc' | 'dec') => {
-    if (type === 'inc') setQuantity((prev) => prev + 1);
-    else if (type === 'dec' && quantity > 1) setQuantity((prev) => prev - 1);
+    if (type === 'inc') {
+      const maxStock = Math.max(1, Number(displayStock ?? 99));
+      if (quantity >= maxStock) {
+        showToast(`Only ${maxStock} pc(s) available in stock`, 'error');
+        return;
+      }
+      setQuantity((prev) => prev + 1);
+    } else if (type === 'dec' && quantity > 1) {
+      setQuantity((prev) => prev - 1);
+    }
   };
 
   const handleShare = async () => {
@@ -366,6 +413,11 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
         price={price}
         mrp={mrp}
         alreadyInCart={alreadyInCart}
+        outOfStock={
+          usesEmbeddedSizes
+            ? (selectedSize ? outOfStock : (variantSizes.length > 0 && variantSizes.every((s) => s.stock <= 0)))
+            : outOfStock
+        }
         onAddToCart={handleAddToCart}
         onBuyNow={handleBuyNow}
       />

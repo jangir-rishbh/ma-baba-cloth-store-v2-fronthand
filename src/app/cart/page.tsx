@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import CartItemCard from "@/components/cart/CartItemCard";
+import CartDeliveryInfo from "@/components/cart/CartDeliveryInfo";
 import CartOrderSummary from "@/components/cart/CartOrderSummary";
 import { getStoredUser } from "@/lib/auth";
 import { useCart } from "@/components/providers/CartProvider";
@@ -81,7 +82,18 @@ export default function CartPage() {
     return acc + itemMrp * (item.quantity ?? 1);
   }, 0);
 
-  const shippingFee = totalQuantity === 1 ? 50 : 0;
+  const hasFreeDeliveryItem = cartItems.some((item: any) => {
+    const p = item?.product || item?.variant?.product;
+    const sc = String(p?.shipping?.shippingClass || p?.shippingClass || "").toLowerCase();
+    return Boolean(p?.isFreeDelivery || p?.shipping?.isFreeDelivery || sc === "free shipping");
+  });
+  const hasExpressItem = cartItems.some((item: any) => {
+    const p = item?.product || item?.variant?.product;
+    const sc = String(p?.shipping?.shippingClass || p?.shippingClass || "").toLowerCase();
+    return sc === "express";
+  });
+  const shippingFee =
+    hasFreeDeliveryItem || totalQuantity > 1 || totalQuantity === 0 ? 0 : 50;
   const totalAmount = Math.max(0, subtotal + shippingFee);
 
   const hasOutOfStockItems = cartItems.some((item) => {
@@ -273,6 +285,13 @@ export default function CartPage() {
                   </div>
                 )}
 
+                {/* Delivery & Pincode availability */}
+                <CartDeliveryInfo
+                  isFreeDelivery={shippingFee === 0}
+                  shippingFee={shippingFee}
+                  hasExpress={hasExpressItem}
+                />
+
                 {/* Add More From Wishlist Card */}
                 <Link
                   href="/wishlist"
@@ -311,6 +330,8 @@ export default function CartPage() {
                   itemCount={cartItems.length}
                   totalQuantity={totalQuantity}
                   hasOutOfStockItems={hasOutOfStockItems}
+                  shippingFee={shippingFee}
+                  hasExpressItem={hasExpressItem}
                 />
               </div>
             </div>

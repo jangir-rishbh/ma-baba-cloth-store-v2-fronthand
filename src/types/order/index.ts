@@ -1,4 +1,5 @@
 export type OrderProduct = {
+  id?: number;
   productId?: number;
   variantId: number;
   quantity: number;
@@ -7,6 +8,10 @@ export type OrderProduct = {
   // Metadata / UI helpers
   title?: string;
   name?: string;
+  slug?: string | null;
+  categorySlug?: string | null;
+  rootCategorySlug?: string | null;
+  canonicalUrl?: string | null;
   image?: string | null;
   selectedSize?: string | null;
   selectedColor?: string | null;
@@ -36,6 +41,8 @@ export type OrderShipment = {
   carrier?: string;
   trackingNumber?: string;
   trackingUrl?: string | null;
+  estimatedDelivery?: string | null;
+  dispatchNote?: string | null;
   status?: string;
   shippedAt?: string;
   notes?: string | null;
@@ -54,7 +61,9 @@ export type OrderTimelineEvent = {
   type?: string;
   status?: string;
   message: string;
-  createdAt: string;
+  createdAt?: string;
+  timestamp?: string;
+  time?: string;
   actor?: string;
 };
 
@@ -83,6 +92,7 @@ export type Order = {
   products?: OrderProduct[];
   shipment?: OrderShipment;
   refunds?: OrderRefund[];
+  totalRefunded?: number;
   timeline?: OrderTimelineEvent[];
 };
 

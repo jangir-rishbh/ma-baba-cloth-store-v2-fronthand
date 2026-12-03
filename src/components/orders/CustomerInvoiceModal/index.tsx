@@ -43,6 +43,17 @@ export default function CustomerInvoiceModal({ order, onClose }: Props) {
     (acc, item) => acc + (item.subtotal || Number(item.priceAtPurchase || 0) * (item.quantity || 1)),
     0
   );
+  const shippingFee = Number(
+    order.shippingFee ?? Math.max(0, Number(order.totalAmount || 0) - subtotal)
+  );
+  const taxableBase = Math.round((subtotal / 1.05) * 100) / 100;
+  const gstAmount = Math.round((subtotal - taxableBase) * 100) / 100;
+  const refundTotal =
+    typeof order.totalRefunded === "number" && order.totalRefunded > 0
+      ? order.totalRefunded
+      : (order.refunds || []).reduce((sum, r) => sum + Number(r?.amount || 0), 0);
+  const isRefundedOrder =
+    refundTotal > 0 || String(order.orderStatus || "").toLowerCase() === "refunded";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
@@ -171,8 +182,14 @@ export default function CustomerInvoiceModal({ order, onClose }: Props) {
                     <td className="p-3">
                       <p className="font-bold text-slate-900">{item.title || "Product"}</p>
                       <p className="text-[10px] text-slate-400">
-                        {item.selectedSize ? `Size: ${item.selectedSize}` : ""}
-                        {item.selectedColor ? ` | Color: ${item.selectedColor}` : ""}
+                        {[
+                          item.selectedSize ? `Size: ${item.selectedSize}` : "",
+                          item.selectedColor && item.selectedColor !== "Default"
+                            ? `Color: ${item.selectedColor}`
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" | ")}
                       </p>
                     </td>
                     <td className="p-3 text-center">{item.quantity}</td>
@@ -187,23 +204,41 @@ export default function CustomerInvoiceModal({ order, onClose }: Props) {
 
             {/* Totals */}
             <div className="flex justify-end pt-4">
-              <div className="w-64 space-y-2 text-xs">
+              <div className="w-72 space-y-2 text-xs">
                 <div className="flex justify-between text-slate-600">
-                  <span>Subtotal:</span>
+                  <span>Taxable Value (Excl. 5% GST):</span>
+                  <span className="font-semibold text-slate-800">₹{taxableBase.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>CGST + SGST (5% Incl.):</span>
+                  <span className="font-semibold text-slate-800">₹{gstAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>Subtotal (Incl. Tax):</span>
                   <span className="font-bold text-slate-900">₹{subtotal.toLocaleString("en-IN")}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>Shipping:</span>
-                  <span className="font-bold text-emerald-600">FREE</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>GST:</span>
-                  <span className="font-bold text-slate-900">Included</span>
+                  <span>Delivery Charges:</span>
+                  <span className={`font-bold ${shippingFee > 0 ? "text-slate-900" : "text-emerald-600"}`}>
+                    {shippingFee > 0
+                      ? `₹${shippingFee.toLocaleString("en-IN")}`
+                      : "FREE"}
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm font-black text-slate-900 border-t-2 border-slate-900 pt-2">
                   <span>Grand Total:</span>
                   <span>₹{Number(order.totalAmount || 0).toLocaleString("en-IN")}</span>
                 </div>
+                {isRefundedOrder && (
+                  <div className="flex justify-between items-center text-xs font-bold text-purple-700 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1.5 mt-2">
+                    <span>Refund Issued:</span>
+                    <span>
+                      {refundTotal > 0
+                        ? `₹${refundTotal.toLocaleString("en-IN")}`
+                        : "Refunded"}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 

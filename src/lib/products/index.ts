@@ -14,6 +14,8 @@ export type ProductFetchParams = {
   limit?: number;
   search?: string;
   sort?: string;
+  isNew?: boolean;
+  onSale?: boolean;
 };
 
 type ApiResponse<T> = {
@@ -44,6 +46,8 @@ function buildQueryString(params: ProductFetchParams = {}): string {
   if (params.limit !== undefined) searchParams.set("limit", String(params.limit));
   if (params.search) searchParams.set("search", params.search.trim());
   if (params.sort) searchParams.set("sort", params.sort.trim());
+  if (params.isNew) searchParams.set("isNew", "true");
+  if (params.onSale) searchParams.set("onSale", "true");
 
   const qs = searchParams.toString();
   return qs ? `?${qs}` : "";
@@ -168,4 +172,31 @@ export async function fetchProductBySlugServer(slug: string): Promise<Product | 
   }
 
   return null;
+}
+
+export type StorefrontCategory = {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  parentId?: number | null;
+};
+
+/**
+ * Server Components — resolve any category or subcategory by slug dynamically
+ */
+export async function fetchCategoryBySlugServer(slug: string): Promise<StorefrontCategory | null> {
+  const target = slug.trim().toLowerCase();
+  if (!target) return null;
+  try {
+    const res = await fetch(serverApiUrl("/categories"), {
+      next: { revalidate: 120, tags: ["categories", "products"] },
+    });
+    const body = await parseResponse<StorefrontCategory[]>(res);
+    const list = (body.data || (body as { categories?: StorefrontCategory[] }).categories || []) as StorefrontCategory[];
+    return list.find((c) => (c.slug || "").toLowerCase() === target) || null;
+  } catch (err) {
+    console.error("fetchCategoryBySlugServer error:", err);
+    return null;
+  }
 }

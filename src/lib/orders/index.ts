@@ -12,6 +12,8 @@ export type CreateOrderPayload = {
   totalAmount: number;
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
+  razorpaySignature?: string;
+  isDirectBuy?: boolean;
 };
 
 export async function createOrder(payload: CreateOrderPayload): Promise<Order> {

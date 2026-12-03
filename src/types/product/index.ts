@@ -103,7 +103,11 @@ export interface Product {
     shippingClass?: string | null;
     packageType?: string | null;
     fragile?: boolean;
+    isFreeDelivery?: boolean;
   };
+  isFreeDelivery?: boolean;
+  shippingClass?: string | null;
+  lowStockThreshold?: number | null;
 
   tax?: {
     taxClass?: string | null;

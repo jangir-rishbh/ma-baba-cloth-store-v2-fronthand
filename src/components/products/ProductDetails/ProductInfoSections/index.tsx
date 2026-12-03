@@ -52,7 +52,8 @@ const EXCLUDED_SPEC_KEYS = new Set([
   'careinstructions',
   'wash_care',
   'washcare',
-  'season',
+  'countryoforigin',
+  'country_of_origin',
 ]);
 
 const FILTER_LABELS: Record<string, string> = {
@@ -62,6 +63,7 @@ const FILTER_LABELS: Record<string, string> = {
   occasion: 'Occasion',
   pattern: 'Pattern',
   sleeve: 'Sleeve Type',
+  season: 'Season',
   soleMaterial: 'Sole Material',
   sole_material: 'Sole Material',
   material: 'Material',
@@ -73,6 +75,15 @@ const FILTER_LABELS: Record<string, string> = {
   coinPocket: 'Coin Pocket',
   coin_pocket: 'Coin Pocket',
 };
+
+function sanitizeHtml(raw: string): string {
+  return raw
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<object[\s\S]*?>[\s\S]*?<\/object>/gi, '')
+    .replace(/\son\w+\s*=\s*(['"]).*?\1/gi, '')
+    .replace(/href\s*=\s*(['"])\s*javascript:[^'"]*\1/gi, 'href="#"');
+}
 
 function isExcludedSpecKey(key: string): boolean {
   if (!key) return true;
@@ -122,8 +133,8 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
     }
   }
 
-  // 2. If filter attributes were not present, fallback to specifications array
-  if (specMap.size === 0 && Array.isArray(specs)) {
+  // 2. Always merge explicit specifications (GSM, Material, Sole Material, etc.) without overwriting filter attributes
+  if (Array.isArray(specs)) {
     for (const s of specs) {
       if (!s || !s.key || isExcludedSpecKey(s.key)) continue;
       const valStr = String(s.value || '').trim();
@@ -148,23 +159,33 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
     product.countryOfOrigin ||
     'India';
 
+  const weightFallback = product.shipping?.weight
+    ? (Number(product.shipping.weight) < 1
+        ? `${Math.round(Number(product.shipping.weight) * 1000)} g`
+        : `${Number(product.shipping.weight)} kg`)
+    : '300 g';
   const rawWeight =
     product.descriptionDetails?.packageWeight ||
     product.packageWeight ||
-    (product.shipping?.weight ? `${product.shipping.weight} g` : '300 g');
-  const packageWeight = String(rawWeight).toLowerCase().includes('g')
-    ? String(rawWeight)
-    : `${rawWeight} g`;
+    weightFallback;
+  const weightLower = String(rawWeight).toLowerCase();
+  const packageWeight =
+    weightLower.includes('g') || weightLower.includes('kg')
+      ? String(rawWeight)
+      : `${rawWeight} g`;
 
   const moreInfoRows = [
     { key: 'Country of Origin', value: countryOfOrigin },
     { key: 'Package Weight', value: packageWeight },
   ];
 
+  const policyObj = product.policies as (typeof product.policies & { return_policy?: string; warranty_period?: string }) | undefined;
+  const resolvedReturnPolicy = policyObj?.returnPolicy || policyObj?.return_policy || '';
+  const resolvedWarrantyPeriod = policyObj?.warrantyPeriod || policyObj?.warranty_period || '';
+
   const hasReturn =
-    Boolean(product.policies?.returnPolicy) ||
-    (Boolean(product.policies?.warrantyPeriod) &&
-      product.policies?.warrantyPeriod !== 'No Warranty');
+    Boolean(resolvedReturnPolicy) ||
+    (Boolean(resolvedWarrantyPeriod) && resolvedWarrantyPeriod !== 'No Warranty');
 
   const hasAny =
     Boolean(fullDescription) ||
@@ -193,7 +214,7 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
           {fullDescription.includes('<') && fullDescription.includes('>') ? (
             <div
               className="text-gray-700 leading-relaxed text-sm prose prose-sm max-w-none font-normal"
-              dangerouslySetInnerHTML={{ __html: fullDescription }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(fullDescription) }}
             />
           ) : (
             <p className="text-gray-700 leading-relaxed text-sm whitespace-pre-line font-normal">
@@ -210,7 +231,7 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
             {highlights.map((h, i) => (
               <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700">
                 <span className="text-gray-400 font-bold select-none">•</span>
-                <span dangerouslySetInnerHTML={{ __html: h }} />
+                <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(h) }} />
               </li>
             ))}
           </ul>
@@ -313,19 +334,18 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
       {hasReturn && (
         <AccordionItem title="Return & Warranty">
           <div className="space-y-2.5">
-            {product.policies?.returnPolicy && (
+            {resolvedReturnPolicy && (
               <div className="flex items-center gap-2.5 text-sm text-gray-700">
                 <RotateCcw size={16} className="text-amber-700 shrink-0" />
-                <span>{product.policies.returnPolicy}</span>
+                <span>{resolvedReturnPolicy}</span>
               </div>
             )}
-            {product.policies?.warrantyPeriod &&
-              product.policies.warrantyPeriod !== 'No Warranty' && (
-                <div className="flex items-center gap-2.5 text-sm text-gray-700">
-                  <ShieldCheck size={16} className="text-green-600 shrink-0" />
-                  <span>Warranty: {product.policies.warrantyPeriod}</span>
-                </div>
-              )}
+            {resolvedWarrantyPeriod && resolvedWarrantyPeriod !== 'No Warranty' && (
+              <div className="flex items-center gap-2.5 text-sm text-gray-700">
+                <ShieldCheck size={16} className="text-green-600 shrink-0" />
+                <span>Warranty: {resolvedWarrantyPeriod}</span>
+              </div>
+            )}
           </div>
         </AccordionItem>
       )}

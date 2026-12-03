@@ -30,9 +30,7 @@ function isDisplayableProduct(p: Product): boolean {
   if (
     name === "test product" ||
     name.startsWith("test ") ||
-    name === "t shirt" ||
-    name === "abhi jangir" ||
-    name === "wallet"
+    name === "abhi jangir"
   ) {
     return false;
   }
@@ -96,8 +94,8 @@ export default async function Home() {
               <Truck className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-extrabold text-stone-900 text-xs sm:text-sm">Free Express Delivery</p>
-              <p className="text-[11px] text-stone-500">On all prepaid orders</p>
+              <p className="font-extrabold text-stone-900 text-xs sm:text-sm">Fast Express Dispatch</p>
+              <p className="text-[11px] text-stone-500">Free delivery on eligible &amp; 2+ items</p>
             </div>
           </div>
           <div className="flex items-center gap-3">

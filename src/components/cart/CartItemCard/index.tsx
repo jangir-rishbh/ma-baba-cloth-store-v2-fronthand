@@ -55,7 +55,14 @@ export default function CartItemCard({
     (variant as any)?.is_out_of_stock === true ||
     stock <= 0;
 
-  const isLowStock = !isOutOfStock && stock > 0 && stock <= 5;
+  const lowThresh = Number(
+    (item as any)?.lowStockThreshold ??
+      (variant as any)?.lowStockThreshold ??
+      (product as any)?.lowStockThreshold ??
+      (product as any)?.inventory?.lowStockThreshold ??
+      5
+  );
+  const isLowStock = !isOutOfStock && stock > 0 && stock <= lowThresh;
 
   // Selected attributes (Color & Size)
   const color =

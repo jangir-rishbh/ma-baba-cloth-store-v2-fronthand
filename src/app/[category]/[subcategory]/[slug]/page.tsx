@@ -25,8 +25,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const title = product.name;
-  const description =
+  const rawDesc =
+    product.shortDescription ||
+    product.descriptionDetails?.shortDescription ||
     product.description ||
+    "";
+  const cleanDesc = rawDesc.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  const description =
+    cleanDesc ||
     `Buy ${product.name} online at the best price from Ma Baba Cloth Store. Authentic fabrics & fast delivery.`;
   const canonicalUrl = `https://www.mababa.store${getProductUrl(product)}`;
   const imageUrl = product.image || "/logo.png";
@@ -69,16 +75,22 @@ export default async function CategoryProductPage({ params }: Props) {
 
   const canonicalUrl = `https://www.mababa.store${getProductUrl(product)}`;
 
+  const rawJsonLdDesc = (
+    product.shortDescription ||
+    product.description ||
+    product.name
+  ).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
   const productJsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
     image: product.image || "https://www.mababa.store/logo.png",
-    description: product.description || product.name,
+    description: rawJsonLdDesc || product.name,
     sku: (product as any).sku || `MB-PROD-${product.id}`,
     brand: {
       "@type": "Brand",
-      name: "Ma Baba Cloth Store",
+      name: product.brand || "Ma Baba Cloth Store",
     },
     offers: {
       "@type": "Offer",

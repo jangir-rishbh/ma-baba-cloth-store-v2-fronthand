@@ -48,10 +48,13 @@ export default function CustomerOrderActionsModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const extraNote = customComment.trim();
     const finalReason =
-      selectedReason === "Other reason" && customComment.trim()
-        ? customComment.trim()
-        : selectedReason;
+      selectedReason === "Other reason"
+        ? extraNote || selectedReason
+        : extraNote
+          ? `${selectedReason} — ${extraNote}`
+          : selectedReason;
 
     setBusy(true);
     setError(null);

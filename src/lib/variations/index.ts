@@ -19,7 +19,7 @@ export function findMatchingVariant(
   return variants.find((v) =>
     Object.entries(selected).every(([key, value]) => {
       if (!value) return true;
-      return v.attributes[key] === value;
+      return String(v.attributes[key] || "").trim().toLowerCase() === value.trim().toLowerCase();
     })
   );
 }
@@ -66,7 +66,8 @@ export function getVariantByColor(
   if (!variants.length || !color) return null;
   const key = colorKey ?? getColorAttributeKey(variants);
   if (!key) return variants[0] ?? null;
-  return variants.find((v) => v.attributes[key] === color) ?? null;
+  const target = color.trim().toLowerCase();
+  return variants.find((v) => String(v.attributes[key] || "").trim().toLowerCase() === target) ?? null;
 }
 
 /** Default variant for card: first by sort order with image, else first color match */
@@ -103,8 +104,9 @@ export function getVariantImageForColor(
 ): string | null {
   if (!variants.length || !color) return null;
   const key = colorKey ?? getColorAttributeKey(variants);
+  const target = color.trim().toLowerCase();
   const pool = key
-    ? variants.filter((v) => v.attributes[key] === color)
+    ? variants.filter((v) => String(v.attributes[key] || "").trim().toLowerCase() === target)
     : variants;
   const withImage = pool.find((v) => v.images?.[0] || v.image?.trim());
   return getFirstVariantImage(withImage, null) || null;

@@ -13,6 +13,8 @@ interface InfiniteProductGridProps {
   categoryId?: number;
   search?: string;
   sort?: string;
+  isNew?: boolean;
+  onSale?: boolean;
   gridClassName?: string;
   emptyMessage?: string;
 }
@@ -23,6 +25,8 @@ export default function InfiniteProductGrid({
   categoryId,
   search,
   sort,
+  isNew,
+  onSale,
   gridClassName = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6",
   emptyMessage = "No products found in this collection.",
 }: InfiniteProductGridProps) {
@@ -57,6 +61,8 @@ export default function InfiniteProductGrid({
         categoryId,
         search,
         sort,
+        isNew,
+        onSale,
         page: nextPage,
         limit,
       });
@@ -79,7 +85,7 @@ export default function InfiniteProductGrid({
       loadingRef.current = false;
       setLoadingNext(false);
     }
-  }, [categoryId, search, sort, pagination.hasNextPage, pagination.page, pagination.limit]);
+  }, [categoryId, search, sort, isNew, onSale, pagination.hasNextPage, pagination.page, pagination.limit]);
 
   // IntersectionObserver for progressive infinite scrolling
   useEffect(() => {

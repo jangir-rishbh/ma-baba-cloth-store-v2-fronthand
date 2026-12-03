@@ -8,8 +8,6 @@ import {
   Package,
   Truck,
   Calendar,
-  CheckCircle2,
-  Clock,
   MapPin,
   Loader2,
   XCircle,
@@ -19,139 +17,20 @@ import {
   CreditCard,
   Phone,
   HelpCircle,
-  type LucideIcon,
+  Copy,
+  Mail,
 } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { fetchOrderDetails } from "@/lib/orders";
+import { getProductUrl } from "@/lib/productUrl";
 import { getStoredUser } from "@/lib/auth";
 import type { Order } from "@/types/order";
 import CustomerOrderActionsModal from "@/components/orders/CustomerOrderActions";
 import CustomerInvoiceModal from "@/components/orders/CustomerInvoiceModal";
-
-type TrackingStep = {
-  label: string;
-  status: string;
-  icon: LucideIcon;
-  aliases?: string[];
-};
-
-const MAIN_TRACKING_STEPS: TrackingStep[] = [
-  { label: "Pending", status: "Pending", icon: Clock },
-  { label: "Placed", status: "Placed", icon: Package },
-  { label: "Shipped", status: "Shipped", icon: Truck },
-  {
-    label: "Out for Delivery",
-    status: "Out for Delivery",
-    icon: MapPin,
-    aliases: ["Out For Delivery"],
-  },
-  { label: "Delivered", status: "Delivered", icon: CheckCircle2 },
-];
-
-const TERMINAL_TRACKING_STEPS: TrackingStep[] = [
-  { label: "Cancelled", status: "Cancelled", icon: XCircle },
-  { label: "Refunded", status: "Refunded", icon: RotateCcw },
-  { label: "Return Requested", status: "Return Requested", icon: RotateCcw },
-];
-
-function matchesStep(step: TrackingStep, status: string) {
-  const normalized = status.trim().toLowerCase();
-  if (step.status.toLowerCase() === normalized) return true;
-  return step.aliases?.some((alias) => alias.toLowerCase() === normalized) ?? false;
-}
-
-function findMainStepIndex(status: string) {
-  return MAIN_TRACKING_STEPS.findIndex((step) => matchesStep(step, status));
-}
-
-function getDisplayStatus(status: string) {
-  const mainStep = MAIN_TRACKING_STEPS.find((step) => matchesStep(step, status));
-  if (mainStep) return mainStep.label;
-
-  const terminalStep = TERMINAL_TRACKING_STEPS.find((step) => matchesStep(step, status));
-  if (terminalStep) return terminalStep.label;
-
-  return status;
-}
-
-function getHeadlineStatus(status: string) {
-  const norm = status.trim().toLowerCase();
-  if (norm === "placed") return "Order Confirmed & Placed";
-  if (norm === "pending") return "Order Pending Confirmation";
-  if (norm === "shipped") return "Shipped & In Transit";
-  if (norm === "out for delivery" || norm === "out_for_delivery") return "Out for Delivery Today";
-  if (norm === "delivered") return "Delivered Successfully";
-  if (norm === "cancelled") return "Order Cancelled";
-  if (norm === "refunded") return "Refund Completed";
-  if (norm.includes("return")) return "Return Requested";
-  return status;
-}
-
-function buildTrackingSteps(status: string) {
-  const normalized = status.trim().toLowerCase();
-  const isCancelled = normalized === "cancelled";
-  const isRefunded = normalized === "refunded";
-  const isReturnRequested = normalized === "return requested" || normalized === "return_requested";
-  const mainIndex = findMainStepIndex(status);
-  const isDelivered = mainIndex === MAIN_TRACKING_STEPS.length - 1;
-
-  const steps: Array<TrackingStep & { isCompleted: boolean; isCurrent: boolean }> =
-    MAIN_TRACKING_STEPS.map((step, idx) => ({
-      ...step,
-      isCompleted: isRefunded
-        ? true
-        : isCancelled
-          ? idx === 0
-          : isReturnRequested
-            ? true
-            : mainIndex >= 0 && (idx < mainIndex || (idx === mainIndex && isDelivered)),
-      isCurrent:
-        !isCancelled &&
-        !isRefunded &&
-        !isReturnRequested &&
-        mainIndex >= 0 &&
-        idx === mainIndex &&
-        !isDelivered,
-    }));
-
-  if (isCancelled) {
-    steps.push({
-      ...TERMINAL_TRACKING_STEPS[0],
-      isCompleted: true,
-      isCurrent: true,
-    });
-  } else if (isRefunded) {
-    steps.push({
-      ...TERMINAL_TRACKING_STEPS[1],
-      isCompleted: true,
-      isCurrent: true,
-    });
-  } else if (isReturnRequested) {
-    steps.push({
-      ...TERMINAL_TRACKING_STEPS[2],
-      isCompleted: true,
-      isCurrent: true,
-    });
-  }
-
-  return steps;
-}
-
-function isSegmentHighlighted(
-  steps: Array<{ isCompleted: boolean; isCurrent: boolean }>,
-  index: number
-) {
-  const next = steps[index + 1];
-  if (!next) return false;
-  return next.isCompleted || next.isCurrent;
-}
-
-function getSegmentColor(label: string) {
-  if (label === "Cancelled") return "bg-rose-500";
-  if (label === "Refunded") return "bg-purple-500";
-  if (label === "Return Requested") return "bg-amber-500";
-  return "bg-slate-900";
-}
+import OrderTrackingStepper, {
+  getDisplayStatus,
+  getHeadlineStatus,
+} from "@/components/orders/OrderTrackingStepper";
 
 export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -239,12 +118,20 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
   const currentStatus = order.orderStatus || "Pending";
   const displayStatus = getDisplayStatus(currentStatus);
   const headlineStatus = getHeadlineStatus(currentStatus);
-  const trackingSteps = buildTrackingSteps(currentStatus);
   const statusNorm = currentStatus.trim().toLowerCase();
   const isTerminalStatus = ["cancelled", "refunded", "return requested", "return_requested"].includes(statusNorm);
   const isCancelled = statusNorm === "cancelled";
   const canCancel = statusNorm === "pending" || statusNorm === "placed";
   const canReturn = statusNorm === "delivered";
+
+  const handleCopyText = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      showToast(`${label} copied`, "success");
+    } catch {
+      showToast(`Failed to copy ${label}`, "error");
+    }
+  };
 
   const formatDate = (iso?: string) => {
     if (!iso) return "N/A";
@@ -329,13 +216,24 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                   Order #{String(order.id).toUpperCase()}
                 </h1>
+                <button
+                  type="button"
+                  onClick={() => handleCopyText(String(order.id), "Order ID")}
+                  title="Copy Order ID"
+                  aria-label="Copy Order ID"
+                  className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
+                >
+                  <Copy size={13} />
+                </button>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                     isCancelled
                       ? "bg-rose-50 text-rose-700 border border-rose-200"
                       : statusNorm === "delivered"
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-blue-50 text-blue-700 border border-blue-200"
+                        : statusNorm === "refunded"
+                          ? "bg-purple-50 text-purple-700 border border-purple-200"
+                          : "bg-blue-50 text-blue-700 border border-blue-200"
                   }`}
                 >
                   {displayStatus}
@@ -378,7 +276,7 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
                 <p className="text-xs font-semibold">
                   Expected Delivery:{" "}
                   <span className="font-extrabold text-emerald-950">
-                    {getExpectedDelivery(order.createdAt)}
+                    {order.shipment?.estimatedDelivery || getExpectedDelivery(order.createdAt)}
                   </span>
                 </p>
               </div>
@@ -396,9 +294,20 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
                   <p className="text-xs font-bold text-slate-900">
                     Courier: {order.shipment.carrier || "Standard Dispatch"}
                   </p>
-                  <p className="text-xs text-slate-600 font-mono">
-                    AWB: <span className="font-bold text-slate-900">{order.shipment.trackingNumber}</span>
-                  </p>
+                  <div className="flex items-center gap-1.5 text-xs text-slate-600 font-mono">
+                    <span>
+                      AWB: <span className="font-bold text-slate-900">{order.shipment.trackingNumber}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(order.shipment?.trackingNumber || "", "AWB Number")}
+                      title="Copy AWB Number"
+                      aria-label="Copy AWB Number"
+                      className="text-slate-400 hover:text-slate-800 transition cursor-pointer"
+                    >
+                      <Copy size={12} />
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -421,160 +330,47 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
             <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-5">
               Tracking Milestones
             </h3>
-
-            {/* Desktop Horizontal View */}
-            <div className="hidden md:flex items-start justify-between relative px-2">
-              {trackingSteps.map((step, idx) => {
-                const Icon = step.icon;
-                const isTerminal = ["Cancelled", "Refunded", "Return Requested"].includes(step.label);
-                const completedClass = isTerminal
-                  ? step.label === "Cancelled"
-                    ? "bg-rose-600 border-rose-600 text-white shadow-xs"
-                    : step.label === "Refunded"
-                      ? "bg-purple-600 border-purple-600 text-white shadow-xs"
-                      : "bg-amber-500 border-amber-500 text-white shadow-xs"
-                  : "bg-slate-900 border-slate-900 text-white shadow-xs";
-                const segmentHighlighted = isSegmentHighlighted(trackingSteps, idx);
-                const nextStep = trackingSteps[idx + 1];
-
-                return (
-                  <div key={step.label} className="flex-1 flex flex-col items-center text-center relative group">
-                    {/* Connecting Bar */}
-                    {idx < trackingSteps.length - 1 && (
-                      <div
-                        className="absolute top-4 left-1/2 w-full h-0.5 -translate-y-1/2 z-0"
-                        style={{ paddingLeft: "1.25rem", paddingRight: "1.25rem" }}
-                      >
-                        <div
-                          className={`w-full h-0.5 rounded-full transition-all duration-500 ${
-                            segmentHighlighted
-                              ? getSegmentColor(nextStep?.label || "")
-                              : "bg-slate-200"
-                          }`}
-                        />
-                      </div>
-                    )}
-
-                    {/* Step Icon */}
-                    <div
-                      className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-300 ${
-                        step.isCompleted || step.isCurrent
-                          ? completedClass
-                          : "border-slate-200 bg-white text-slate-300"
-                      } ${step.isCurrent ? "scale-110 ring-4 ring-slate-100" : ""}`}
-                    >
-                      {step.isCompleted && !step.isCurrent ? (
-                        <CheckCircle2 size={15} />
-                      ) : (
-                        <Icon size={15} />
-                      )}
-                    </div>
-
-                    {/* Step Label */}
-                    <div className="mt-2.5">
-                      <p
-                        className={`text-[11px] font-bold uppercase tracking-wide whitespace-nowrap ${
-                          step.isCompleted || step.isCurrent
-                            ? "text-slate-900"
-                            : "text-slate-400"
-                        }`}
-                      >
-                        {step.label}
-                      </p>
-                      {step.isCurrent && (
-                        <span
-                          className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[8px] font-bold uppercase ${
-                            isTerminal
-                              ? step.label === "Cancelled"
-                                ? "bg-rose-50 text-rose-600"
-                                : "bg-purple-50 text-purple-600"
-                              : "bg-emerald-50 text-emerald-700"
-                          }`}
-                        >
-                          Current
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Mobile Vertical View */}
-            <div className="md:hidden space-y-1.5 pl-1">
-              {trackingSteps.map((step, idx) => {
-                const Icon = step.icon;
-                const isTerminal = ["Cancelled", "Refunded", "Return Requested"].includes(step.label);
-                const completedClass = isTerminal
-                  ? step.label === "Cancelled"
-                    ? "bg-rose-600 border-rose-600 text-white"
-                    : step.label === "Refunded"
-                      ? "bg-purple-600 border-purple-600 text-white"
-                      : "bg-amber-500 border-amber-500 text-white"
-                  : "bg-slate-900 border-slate-900 text-white";
-                const segmentHighlighted = isSegmentHighlighted(trackingSteps, idx);
-                const nextStep = trackingSteps[idx + 1];
-
-                return (
-                  <div key={step.label} className="relative flex items-start gap-3">
-                    <div className="flex w-7 shrink-0 flex-col items-center">
-                      <div
-                        className={`flex h-7 w-7 items-center justify-center rounded-full border-2 transition-all ${
-                          step.isCompleted || step.isCurrent
-                            ? completedClass
-                            : "border-slate-200 bg-white text-slate-300"
-                        } ${step.isCurrent ? "scale-105 ring-4 ring-slate-100" : ""}`}
-                      >
-                        {step.isCompleted && !step.isCurrent ? (
-                          <CheckCircle2 size={13} />
-                        ) : (
-                          <Icon size={13} />
-                        )}
-                      </div>
-
-                      {idx < trackingSteps.length - 1 && (
-                        <div className="relative my-1 h-6 w-0.5">
-                          <div className="absolute inset-0 rounded-full bg-slate-200" />
-                          {segmentHighlighted && (
-                            <div
-                              className={`absolute inset-0 rounded-full transition-all duration-500 ${getSegmentColor(
-                                nextStep.label
-                              )}`}
-                            />
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="min-h-[2.2rem] py-0.5">
-                      <p
-                        className={`text-xs font-bold uppercase tracking-wide ${
-                          step.isCompleted || step.isCurrent
-                            ? "text-slate-900"
-                            : "text-slate-400"
-                        }`}
-                      >
-                        {step.label}
-                      </p>
-                      {step.isCurrent && (
-                        <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[8px] font-bold uppercase mt-0.5 ${
-                            isTerminal
-                              ? step.label === "Cancelled"
-                                ? "bg-rose-50 text-rose-600"
-                                : "bg-purple-50 text-purple-600"
-                              : "bg-emerald-50 text-emerald-700"
-                          }`}
-                        >
-                          Currently Here
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <OrderTrackingStepper status={currentStatus} timeline={order.timeline} />
           </div>
+
+          {/* Live Order Timeline & Updates Log */}
+          {Array.isArray(order.timeline) && order.timeline.length > 0 && (
+            <div className="mt-7 pt-6 border-t border-slate-100">
+              <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3.5">
+                Order Updates &amp; Timeline
+              </h3>
+              <div className="space-y-3">
+                {[...order.timeline].reverse().map((ev: any, idx: number) => {
+                  const evTime = ev.createdAt || ev.timestamp || ev.time;
+                  const formattedTime = evTime
+                    ? new Date(evTime).toLocaleString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "";
+                  return (
+                    <div key={ev.id || idx} className="flex items-start gap-3 text-xs">
+                      <span
+                        className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${
+                          idx === 0 ? "bg-orange-500 ring-4 ring-orange-100" : "bg-slate-300"
+                        }`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold text-slate-800">{ev.message}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {ev.status ? `${ev.status} · ` : ""}
+                          {formattedTime}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ══════════════════════════════════════════════════════════════
@@ -625,9 +421,9 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start gap-3">
                           <div>
-                            {item.productId ? (
+                            {item.productId || item.id ? (
                               <Link
-                                href={`/product/${item.productId}`}
+                                href={getProductUrl({ ...item, id: item.productId || item.id || 0 })}
                                 className="font-bold text-slate-900 text-xs sm:text-sm line-clamp-2 hover:text-orange-600 transition"
                               >
                                 {item.title || item.name || "Product Item"}
@@ -789,22 +585,33 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
                     Payment Method
                   </p>
                   <p className="text-xs font-bold text-slate-800 uppercase mt-0.5">
-                    {order.paymentMethod === "cod" ? "Cash on Delivery (COD)" : order.paymentMethod}
+                    {(order.paymentMethod || "").toLowerCase() === "cod"
+                      ? "Cash on Delivery (COD)"
+                      : order.paymentMethod}
                   </p>
                 </div>
                 <div>
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                     Payment Status
                   </p>
-                  <span
-                    className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold capitalize ${
-                      order.paymentStatus === "paid"
+                  {(() => {
+                    const ps = (order.paymentStatus || "pending").trim().toLowerCase();
+                    const psClass =
+                      ps === "paid"
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-amber-50 text-amber-700 border border-amber-200"
-                    }`}
-                  >
-                    {order.paymentStatus || "Pending"}
-                  </span>
+                        : ps === "refunded" || ps === "partially refunded"
+                          ? "bg-purple-50 text-purple-700 border border-purple-200"
+                          : ps === "failed"
+                            ? "bg-rose-50 text-rose-700 border border-rose-200"
+                            : "bg-amber-50 text-amber-700 border border-amber-200";
+                    return (
+                      <span
+                        className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold capitalize ${psClass}`}
+                      >
+                        {order.paymentStatus || "Pending"}
+                      </span>
+                    );
+                  })()}
                 </div>
                 {order.razorpayPaymentId && (
                   <div>
@@ -830,12 +637,21 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
               <p className="text-xs text-slate-500 leading-relaxed">
                 Have questions about your delivery or return? Our support team is here to assist.
               </p>
-              <Link
-                href="/faq"
-                className="inline-block pt-1 text-xs font-bold text-orange-600 hover:text-orange-700 transition"
-              >
-                Visit Help Center & FAQs →
-              </Link>
+              <div className="flex flex-wrap items-center gap-4 pt-1">
+                <Link
+                  href="/faq"
+                  className="inline-block text-xs font-bold text-orange-600 hover:text-orange-700 transition"
+                >
+                  Visit Help Center &amp; FAQs →
+                </Link>
+                <a
+                  href={`mailto:support@mababaclothing.com?subject=${encodeURIComponent(`Help with Order #${order.id}`)}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 transition"
+                >
+                  <Mail size={13} />
+                  Email Support
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -849,7 +665,22 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
           type={actionModal}
           onClose={() => setActionModal(null)}
           onSuccess={(updated) => {
-            setOrder(updated);
+            const merged = updated && updated.products ? updated : { ...order, ...updated };
+            setOrder(merged);
+            const user = getStoredUser();
+            if (user && typeof window !== "undefined") {
+              try {
+                const rawKey = `mababa_orders_cache_${user.id}`;
+                const raw = localStorage.getItem(rawKey);
+                if (raw) {
+                  const list: Order[] = JSON.parse(raw);
+                  const nextList = list.map((o) => (String(o.id) === String(order.id) ? merged : o));
+                  localStorage.setItem(rawKey, JSON.stringify(nextList));
+                }
+              } catch {
+                // ignore cache write failure
+              }
+            }
             showToast(
               actionModal === "cancel" ? "Order cancelled successfully." : "Return request submitted.",
               "success"

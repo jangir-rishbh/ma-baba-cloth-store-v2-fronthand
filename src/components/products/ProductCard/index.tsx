@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Heart, Star } from 'lucide-react';
+import { Heart, Star, Truck } from 'lucide-react';
 import { Product } from '@/types/product';
 import { getDefaultCardVariant, resolveVariantImage } from '@/lib/variations';
 import { getStoredUser } from '@/lib/auth';
@@ -88,9 +88,16 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   }, [product]);
 
   // Smart dynamic badge metrics
-  const mrp = (product.originalPrice ?? product.mrp) != null ? Number(product.originalPrice ?? product.mrp) : null;
+  const rawMrpVal =
+    defaultVariant?.mrp && Number(defaultVariant.mrp) > 0
+      ? Number(defaultVariant.mrp)
+      : (product.originalPrice ?? product.mrp);
+  const mrp = rawMrpVal != null ? Number(rawMrpVal) : null;
   const discountPercent = mrp && mrp > cardPrice ? Math.round(((mrp - cardPrice) / mrp) * 100) : 0;
-  const isLowStock = product.stock > 0 && product.stock <= 3;
+  const stockNum = Number(product.stock ?? 0);
+  const lowThresh = Number(product.lowStockThreshold ?? product.inventory?.lowStockThreshold ?? 5);
+  const isOutOfStock = stockNum <= 0;
+  const isLowStock = !isOutOfStock && stockNum > 0 && stockNum <= lowThresh;
   const isBestSeller = Number(product.rating) >= 4.5;
 
   const handleWishlistToggle = async (e: React.MouseEvent) => {
@@ -198,7 +205,11 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
 
         {/* Dynamic Priority Smart Badges (Optimized GPU Rendering) */}
         <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10 pointer-events-none">
-          {discountPercent >= 15 ? (
+          {isOutOfStock ? (
+            <span className="bg-gray-900/90 text-white text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shadow-xs">
+              Sold Out
+            </span>
+          ) : discountPercent >= 15 ? (
             <span className="bg-rose-600 text-white text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider shadow-xs">
               {discountPercent}% OFF
             </span>
@@ -209,7 +220,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
             </span>
           ) : isLowStock ? (
             <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-xs">
-              Only {product.stock} Left
+              Only {stockNum} Left
             </span>
           ) : product.isNew ? (
             <span className="bg-gray-900 text-white text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shadow-xs">
@@ -282,6 +293,14 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
             </>
           )}
         </div>
+        {(product.isFreeDelivery ||
+          product.shipping?.isFreeDelivery ||
+          (product.shipping?.shippingClass || product.shippingClass || '').toLowerCase() === 'free shipping') && (
+          <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-emerald-700">
+            <Truck size={11} className="shrink-0" />
+            <span>Free Delivery</span>
+          </div>
+        )}
       </div>
     </div>
   );

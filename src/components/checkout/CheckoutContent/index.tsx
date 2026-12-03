@@ -20,6 +20,7 @@ import {
   BadgeCheck,
   Receipt,
   ArrowRight,
+  Zap,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -28,7 +29,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import PaymentMethodSelector from '@/components/checkout/PaymentMethodSelector';
 import OrderPlacedSuccess from '@/components/checkout/OrderPlacedSuccess';
 import { getStoredUser, notifyCartChange } from '@/lib/auth';
-import { getProfile, removeFromCart } from '@/lib/api';
+import { getProfile } from '@/lib/api';
 import {
   createOrder,
   createRazorpayOrder,
@@ -72,6 +73,8 @@ type CheckoutLineItem = {
   selectedSize: string;
   selectedColor: string;
   cartItemId?: number;
+  isFreeDelivery?: boolean;
+  shippingClass?: string;
 };
 
 export default function CheckoutContent() {
@@ -88,6 +91,12 @@ export default function CheckoutContent() {
   const [orderSuccess, setOrderSuccess] = useState<{
     order: Order;
     paymentMethod: PaymentMethod;
+  } | null>(null);
+  const [capturedPaymentIssue, setCapturedPaymentIssue] = useState<{
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+    error: string;
   } | null>(null);
 
   const [formData, setFormData] = useState({ email: '' });
@@ -173,6 +182,12 @@ export default function CheckoutContent() {
       const mrpParam = searchParams.get('mrp');
       const parsedMrp = mrpParam && !isNaN(parseFloat(mrpParam)) ? parseFloat(mrpParam) : null;
       const parsedPrice = parseFloat(searchParams.get('price') || '0');
+      const freeParam = searchParams.get('freeDelivery');
+      const shipClassParam = searchParams.get('shippingClass') || undefined;
+      const initialFree =
+        freeParam === '1' ||
+        freeParam === 'true' ||
+        (shipClassParam || '').toLowerCase() === 'free shipping';
 
       // eslint-disable-next-line react-hooks/set-state-in-effect -- direct buy parse on mount
       setDirectOrder([
@@ -186,29 +201,37 @@ export default function CheckoutContent() {
           quantity: parseInt(searchParams.get('quantity') || '1', 10),
           selectedSize: searchParams.get('size') || 'N/A',
           selectedColor: searchParams.get('color') || 'Default',
+          isFreeDelivery: initialFree,
+          shippingClass: shipClassParam,
         },
       ]);
 
-      // If mrp wasn't provided in searchParams, fetch product details to get admin's MRP
-      if (!parsedMrp) {
+      // Hydrate MRP and delivery metadata from backend if missing in URL params
+      if (!parsedMrp || !freeParam || !shipClassParam) {
         fetch(`/api/backend/products/${productId}`)
           .then((res) => res.json())
           .then((res) => {
             if (res.success && res.data) {
               const adminMrp = res.data.mrp != null ? Number(res.data.mrp) : null;
-              if (adminMrp) {
-                setDirectOrder((prev) =>
-                  prev
-                    ? prev.map((item) => ({
-                        ...item,
-                        mrp: adminMrp,
-                      }))
-                    : prev
-                );
-              }
+              const apiShipClass = res.data.shipping?.shippingClass || res.data.shippingClass;
+              const apiFreeDelivery = Boolean(
+                res.data.isFreeDelivery ||
+                res.data.shipping?.isFreeDelivery ||
+                (apiShipClass || '').toLowerCase() === 'free shipping'
+              );
+              setDirectOrder((prev) =>
+                prev
+                  ? prev.map((item) => ({
+                      ...item,
+                      mrp: item.mrp || adminMrp,
+                      isFreeDelivery: item.isFreeDelivery || apiFreeDelivery,
+                      shippingClass: item.shippingClass || apiShipClass,
+                    }))
+                  : prev
+              );
             }
           })
-          .catch((err) => console.error('Failed to fetch product MRP for checkout:', err));
+          .catch((err) => console.error('Failed to fetch product metadata for checkout:', err));
       }
     }
   }, [searchParams]);
@@ -259,6 +282,20 @@ export default function CheckoutContent() {
         (data?.color as string) ||
         '';
 
+      const rawShipClass =
+        (rawP?.shipping as Record<string, unknown> | undefined)?.shippingClass ||
+        rawP?.shippingClass ||
+        (data?.shipping as Record<string, unknown> | undefined)?.shippingClass ||
+        data?.shippingClass;
+      const itemShipClass = typeof rawShipClass === 'string' ? rawShipClass : undefined;
+      const itemFreeDelivery = Boolean(
+        rawP?.isFreeDelivery ||
+        (rawP?.shipping as Record<string, unknown> | undefined)?.isFreeDelivery ||
+        data?.isFreeDelivery ||
+        (data?.shipping as Record<string, unknown> | undefined)?.isFreeDelivery ||
+        (itemShipClass || '').toLowerCase() === 'free shipping'
+      );
+
       return {
         productId: item.product_id,
         variantId: item.variant_id || (data?.variantId as number),
@@ -270,6 +307,8 @@ export default function CheckoutContent() {
         selectedSize: size || 'N/A',
         selectedColor: color || 'Default',
         cartItemId: item.id,
+        isFreeDelivery: itemFreeDelivery,
+        shippingClass: itemShipClass,
       };
     });
   }, [directOrder, cartItems]);
@@ -286,9 +325,15 @@ export default function CheckoutContent() {
   // Discount on MRP = Total MRP - Subtotal (Selling Price)
   const discountOnMrp = Math.max(0, totalMrp - subtotal);
 
-  // User rule: single item in cart/order -> shipping fee is ₹50; > 1 item -> FREE (₹0)
+  // Respect product-level Free Delivery / Express override; otherwise single non-free item costs ₹50 & >1 item is FREE (₹0)
   const totalQuantity = checkoutItems.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
-  const shipping = totalQuantity === 1 ? 50 : 0;
+  const hasFreeDeliveryItem = checkoutItems.some(
+    (item) => item.isFreeDelivery || (item.shippingClass || '').toLowerCase() === 'free shipping'
+  );
+  const hasExpressItem = checkoutItems.some(
+    (item) => (item.shippingClass || '').toLowerCase() === 'express'
+  );
+  const shipping = hasFreeDeliveryItem || totalQuantity > 1 || totalQuantity === 0 ? 0 : 50;
 
   // Coupon / order-level discount. Only subtract if a real coupon has been applied.
   // No hardcoded "Bag Discount" — that was double-counting the MRP discount.
@@ -448,12 +493,15 @@ export default function CheckoutContent() {
   };
 
   const clearCartAfterOrder = async () => {
+    const user = getStoredUser();
+    if (user && typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(`mababa_orders_cache_${user.id}`);
+      } catch {
+        // ignore storage cleanup errors
+      }
+    }
     if (directOrder) return;
-    await Promise.all(
-      cartItems
-        .filter((item) => item.id)
-        .map((item) => removeFromCart(item.id).catch(() => null))
-    );
     notifyCartChange();
     await refreshCart();
   };
@@ -463,6 +511,7 @@ export default function CheckoutContent() {
     paymentStatus: 'pending' | 'paid';
     razorpayOrderId?: string;
     razorpayPaymentId?: string;
+    razorpaySignature?: string;
   }) => {
     const user = getStoredUser();
     if (!user) throw new Error('Not logged in');
@@ -477,10 +526,12 @@ export default function CheckoutContent() {
       address: addressPayload(),
       paymentMethod: opts.paymentMethod,
       paymentStatus: opts.paymentStatus,
-      orderStatus: 'pending',
+      orderStatus: 'placed',
       totalAmount: total,
       razorpayOrderId: opts.razorpayOrderId,
       razorpayPaymentId: opts.razorpayPaymentId,
+      razorpaySignature: opts.razorpaySignature,
+      isDirectBuy: Boolean(directOrder),
     });
 
     await clearCartAfterOrder();
@@ -534,16 +585,31 @@ export default function CheckoutContent() {
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
             });
+          } catch (verifyErr) {
+            showToast(verifyErr instanceof Error ? verifyErr.message : 'Payment verification failed', 'error');
+            setProcessing(false);
+            return;
+          }
+          try {
             const order = await placeOrder({
               paymentMethod: 'razorpay',
               paymentStatus: 'paid',
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
             });
+            setCapturedPaymentIssue(null);
             setProcessing(false);
             showOrderSuccess(order, 'razorpay');
-          } catch (err) {
-            showToast(err instanceof Error ? err.message : 'Payment verification failed', 'error');
+          } catch (orderErr) {
+            const msg = orderErr instanceof Error ? orderErr.message : 'Order recording failed after payment';
+            setCapturedPaymentIssue({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              error: msg,
+            });
+            showToast(msg, 'error');
             setProcessing(false);
           }
         },
@@ -695,6 +761,44 @@ export default function CheckoutContent() {
 
       {/* ── Main Content Grid ──────────────────────────────────────── */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {capturedPaymentIssue && (
+          <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-sm font-black text-rose-900">
+                Payment captured, but order could not be finalized
+              </p>
+              <p className="text-xs text-rose-800">
+                {capturedPaymentIssue.error} · Save your Payment ID:{' '}
+                <span className="font-mono font-bold select-all">{capturedPaymentIssue.razorpayPaymentId}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={processing}
+              onClick={async () => {
+                setProcessing(true);
+                try {
+                  const order = await placeOrder({
+                    paymentMethod: 'razorpay',
+                    paymentStatus: 'paid',
+                    razorpayOrderId: capturedPaymentIssue.razorpayOrderId,
+                    razorpayPaymentId: capturedPaymentIssue.razorpayPaymentId,
+                    razorpaySignature: capturedPaymentIssue.razorpaySignature,
+                  });
+                  setCapturedPaymentIssue(null);
+                  showOrderSuccess(order, 'razorpay');
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Retry failed', 'error');
+                } finally {
+                  setProcessing(false);
+                }
+              }}
+              className="shrink-0 rounded-xl bg-rose-700 hover:bg-rose-800 text-white px-4 py-2.5 text-xs font-bold transition"
+            >
+              Retry Save Order
+            </button>
+          </div>
+        )}
         <motion.div
           variants={containerVariants}
           initial="hidden"
@@ -826,18 +930,49 @@ export default function CheckoutContent() {
                     </div>
 
                     {/* Delivery Date Banner */}
-                    <div className="mx-6 mt-5 flex items-center gap-3 rounded-xl bg-gradient-to-r from-emerald-50/90 to-teal-50/50 border border-emerald-100 px-4.5 py-3">
-                      <div className="w-8 h-8 rounded-lg bg-emerald-100/80 text-emerald-700 flex items-center justify-center shrink-0">
-                        <Truck size={17} />
+                    <div
+                      className={`mx-6 mt-5 flex items-center gap-3 rounded-xl border px-4.5 py-3 ${
+                        hasExpressItem
+                          ? 'bg-gradient-to-r from-amber-50/90 to-orange-50/50 border-amber-200'
+                          : 'bg-gradient-to-r from-emerald-50/90 to-teal-50/50 border-emerald-100'
+                      }`}
+                    >
+                      <div
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                          hasExpressItem
+                            ? 'bg-amber-100 text-amber-700'
+                            : 'bg-emerald-100/80 text-emerald-700'
+                        }`}
+                      >
+                        {hasExpressItem ? <Zap size={17} /> : <Truck size={17} />}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs sm:text-sm font-semibold text-emerald-900">
-                          Estimated Delivery by <span className="font-black text-emerald-950 underline decoration-emerald-300 decoration-2 underline-offset-2">{deliveryDate}</span>
+                        <p className="text-xs sm:text-sm font-semibold text-emerald-950">
+                          Estimated Delivery by{' '}
+                          <span className="font-black underline decoration-emerald-300 decoration-2 underline-offset-2">
+                            {deliveryDate}
+                          </span>
                         </p>
-                        <p className="text-[11px] text-emerald-700 font-medium">Standard shipping · Dispatched in 24 hours</p>
+                        <p
+                          className={`text-[11px] font-medium ${
+                            hasExpressItem ? 'text-amber-800' : 'text-emerald-700'
+                          }`}
+                        >
+                          {hasExpressItem
+                            ? 'Express 24h priority dispatch · Tracked courier'
+                            : shipping === 0
+                              ? 'Free standard shipping · Dispatched in 24 hours'
+                              : 'Standard shipping (₹50) · Dispatched in 24 hours'}
+                        </p>
                       </div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-white shadow-xs border border-emerald-200 px-2.5 py-1 rounded-full shrink-0">
-                        STANDARD
+                      <span
+                        className={`text-[10px] font-black uppercase tracking-wider bg-white shadow-xs border px-2.5 py-1 rounded-full shrink-0 ${
+                          hasExpressItem
+                            ? 'text-amber-800 border-amber-200'
+                            : 'text-emerald-700 border-emerald-200'
+                        }`}
+                      >
+                        {hasExpressItem ? 'EXPRESS DISPATCH' : shipping === 0 ? 'FREE DELIVERY' : 'STANDARD'}
                       </span>
                     </div>
 
