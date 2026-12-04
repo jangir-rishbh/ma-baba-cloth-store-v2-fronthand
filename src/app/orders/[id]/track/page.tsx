@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/components/ui/ToastProvider";
 import { fetchOrderDetails } from "@/lib/orders";
+import { formatDeliveryDateLabel } from "@/lib/delivery";
 import { getProductUrl } from "@/lib/productUrl";
 import { getStoredUser } from "@/lib/auth";
 import type { Order } from "@/types/order";
@@ -276,7 +277,21 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
                 <p className="text-xs font-semibold">
                   Expected Delivery:{" "}
                   <span className="font-extrabold text-emerald-950">
-                    {order.shipment?.estimatedDelivery || getExpectedDelivery(order.createdAt)}
+                    {formatDeliveryDateLabel(order.shipment, order.createdAt)}
+                  </span>
+                </p>
+              </div>
+            )}
+            {statusNorm === "delivered" && (
+              <div className="inline-flex items-center gap-2 bg-emerald-50/80 border border-emerald-200/70 px-3.5 py-1.5 rounded-xl text-emerald-900 w-fit">
+                <Calendar className="h-4 w-4 text-emerald-600 shrink-0" />
+                <p className="text-xs font-semibold">
+                  Delivered on{" "}
+                  <span className="font-extrabold text-emerald-950">
+                    {formatDate(
+                      ([...(order.timeline || [])].reverse().find((ev: any) => String(ev?.status || "").trim().toLowerCase() === "delivered")?.timestamp) ||
+                        order.createdAt
+                    )}
                   </span>
                 </p>
               </div>
@@ -554,10 +569,28 @@ export default function UnifiedTrackAndDetailsPage({ params }: { params: Promise
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500 font-medium">Delivery Charges</span>
-                  <span className="text-emerald-600 font-bold">
-                    {Number(order.totalAmount) > subtotal ? `₹${Number(order.totalAmount) - subtotal}` : "FREE"}
-                  </span>
+                  {(() => {
+                    const shipFee = Number(
+                      order.shippingFee ??
+                        (Number(order.totalAmount) > subtotal
+                          ? Number(order.totalAmount) - subtotal
+                          : 0)
+                    );
+                    return (
+                      <span className={`font-bold ${shipFee > 0 ? "text-slate-900" : "text-emerald-600"}`}>
+                        {shipFee > 0 ? `₹${shipFee.toLocaleString("en-IN")}` : "FREE"}
+                      </span>
+                    );
+                  })()}
                 </div>
+                {Number(order.codFee ?? order.shipment?.codFee ?? 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500 font-medium">COD Handling Fee</span>
+                    <span className="text-slate-900 font-bold">
+                      ₹{Number(order.codFee ?? order.shipment?.codFee ?? 0).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-slate-500 font-medium">Taxes & GST</span>
                   <span className="text-slate-900 font-bold">Included</span>

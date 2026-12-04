@@ -78,10 +78,21 @@ export type RazorpayOrderResponse = {
   message?: string;
 };
 
-export async function createRazorpayOrder(amount: number): Promise<RazorpayOrderResponse> {
+export async function createRazorpayOrder(
+  amount: number,
+  deliveryContext?: {
+    addressId?: number;
+    pincode?: string;
+    city?: string;
+    state?: string;
+    productIds?: number[];
+    subtotal?: number;
+    totalQty?: number;
+  }
+): Promise<RazorpayOrderResponse> {
   const res = await request<RazorpayOrderResponse>("/payment/create-order", {
     method: "POST",
-    body: JSON.stringify({ amount }),
+    body: JSON.stringify({ amount, ...(deliveryContext || {}) }),
   });
   const data = res.data || (res as unknown as RazorpayOrderResponse);
   if (!res.success || !data?.orderId) {

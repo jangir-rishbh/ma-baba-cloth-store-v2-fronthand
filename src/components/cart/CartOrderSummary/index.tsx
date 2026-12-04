@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Tag, ChevronRight, Check, X } from "lucide-react";
+import type { DeliveryCheckResult, PublicDeliveryConfig } from "@/lib/delivery";
 
 interface CartOrderSummaryProps {
   subtotal: number;
@@ -13,6 +14,9 @@ interface CartOrderSummaryProps {
   hasOutOfStockItems?: boolean;
   shippingFee?: number;
   hasExpressItem?: boolean;
+  deliveryResult?: DeliveryCheckResult | null;
+  deliveryConfig?: PublicDeliveryConfig | null;
+  isLocationBlocked?: boolean;
 }
 
 function formatInr(val: number) {
@@ -27,6 +31,9 @@ export default function CartOrderSummary({
   hasOutOfStockItems,
   shippingFee: shippingFeeProp,
   hasExpressItem,
+  deliveryResult = null,
+  deliveryConfig = null,
+  isLocationBlocked = false,
 }: CartOrderSummaryProps) {
   const [showPromoInput, setShowPromoInput] = useState(false);
   const [promoInput, setPromoInput] = useState("");
@@ -40,8 +47,14 @@ export default function CartOrderSummary({
   // User requirement: Coupon discount is 0 for now
   const couponDiscount = 0;
 
-  // Respect free-delivery item override passed from cart page, fallback to >1 qty rule
-  const shippingFee = shippingFeeProp !== undefined ? shippingFeeProp : qty === 1 ? 50 : 0;
+  // Dynamic shipping fee computed from live deliveryCheck / publicConfig
+  const shippingFee = shippingFeeProp !== undefined ? shippingFeeProp : 0;
+  const codFeePreview = deliveryResult
+    ? (deliveryResult.codAvailable ? Number(deliveryResult.codFee || 0) : 0)
+    : (deliveryConfig?.codEnabled ? Number(deliveryConfig.codFee || 0) : 0);
+  const codAvailable = deliveryResult
+    ? deliveryResult.codAvailable
+    : (deliveryConfig ? deliveryConfig.codEnabled : true);
   const totalAmount = Math.max(0, subtotal + shippingFee - couponDiscount);
 
   // Rewards calculation (e.g. ~2% points)
@@ -155,16 +168,36 @@ export default function CartOrderSummary({
         <div className="border border-gray-200 bg-white p-3.5">
           <div className="flex items-center justify-between text-sm">
             <span className="font-semibold text-gray-900">
-              {hasExpressItem ? "Express Dispatch" : "Standard Delivery"}
+              {isLocationBlocked
+                ? "Unserviceable Pincode"
+                : hasExpressItem
+                  ? "Express Dispatch"
+                  : deliveryResult?.zoneName
+                    ? `Standard (${deliveryResult.zoneName})`
+                    : "Standard Delivery"}
             </span>
-            <span className={`font-bold ${shippingFee === 0 ? "text-emerald-700" : "text-gray-900"}`}>
-              {shippingFee === 0 ? "FREE" : `₹${shippingFee}`}
+            <span
+              className={`font-bold ${
+                isLocationBlocked
+                  ? "text-rose-600"
+                  : shippingFee === 0
+                    ? "text-emerald-700"
+                    : "text-gray-900"
+              }`}
+            >
+              {isLocationBlocked ? "Blocked" : shippingFee === 0 ? "FREE" : `₹${shippingFee}`}
             </span>
           </div>
-          <p className="mt-1 text-xs text-gray-500">
-            {hasExpressItem
-              ? "Dispatched within 24 hours · 2-3 business days"
-              : "Estimated delivery in 3-5 business days"}
+          <p className={`mt-1 text-xs ${isLocationBlocked ? "text-rose-600 font-medium" : "text-gray-500"}`}>
+            {isLocationBlocked
+              ? deliveryResult?.message || "Delivery is not available to this pincode."
+              : deliveryResult?.estimatedDeliveryRange
+                ? `Est. delivery by ${deliveryResult.estimatedDeliveryRange}`
+                : hasExpressItem
+                  ? "Priority dispatch included"
+                  : deliveryConfig
+                    ? `Estimated delivery in ${deliveryConfig.defaultMinDays}-${deliveryConfig.defaultMaxDays} business days`
+                    : "Estimated delivery calculated at checkout"}
           </p>
         </div>
       </div>
@@ -191,10 +224,22 @@ export default function CartOrderSummary({
           </div>
           <div className="flex justify-between text-gray-600">
             <span>Shipping Fee</span>
-            <span className="font-semibold text-gray-900">
-              {shippingFee === 0 ? "₹0" : `₹${shippingFee}`}
+            <span className={`font-semibold ${shippingFee === 0 ? "text-emerald-700" : "text-gray-900"}`}>
+              {shippingFee === 0 ? "FREE" : `₹${shippingFee}`}
             </span>
           </div>
+          {!isLocationBlocked && (
+            <div className="flex justify-between text-xs text-gray-500">
+              <span>COD Option</span>
+              <span className="font-medium text-gray-700">
+                {!codAvailable
+                  ? "Prepaid Only (COD off)"
+                  : codFeePreview > 0
+                    ? `+₹${codFeePreview} COD fee if chosen`
+                    : "COD Available (Free)"}
+              </span>
+            </div>
+          )}
 
           <div className="border-t border-gray-200 pt-2.5 flex justify-between text-gray-900 font-semibold text-sm">
             <span>Order Total</span>
@@ -213,8 +258,13 @@ export default function CartOrderSummary({
           Please remove out of stock item(s) to continue checkout.
         </p>
       )}
+      {!hasOutOfStockItems && isLocationBlocked && (
+        <p className="text-center text-xs font-semibold text-rose-600">
+          Enter a serviceable pincode above (or change it at checkout) to proceed.
+        </p>
+      )}
 
-      {hasOutOfStockItems ? (
+      {hasOutOfStockItems || isLocationBlocked ? (
         <button
           type="button"
           disabled

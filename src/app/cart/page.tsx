@@ -19,11 +19,28 @@ import CartDeliveryInfo from "@/components/cart/CartDeliveryInfo";
 import CartOrderSummary from "@/components/cart/CartOrderSummary";
 import { getStoredUser } from "@/lib/auth";
 import { useCart } from "@/components/providers/CartProvider";
+import {
+  fetchPublicDeliveryConfig,
+  type DeliveryCheckResult,
+  type PublicDeliveryConfig,
+} from "@/lib/delivery";
 
 export default function CartPage() {
   const { cartItems, loading, updateQuantity, removeFromCart } = useCart();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [visibleCount, setVisibleCount] = useState(10);
+  const [deliveryConfig, setDeliveryConfig] = useState<PublicDeliveryConfig | null>(null);
+  const [pinCheckResult, setPinCheckResult] = useState<DeliveryCheckResult | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPublicDeliveryConfig().then((cfg) => {
+      if (alive && cfg) setDeliveryConfig(cfg);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const user = getStoredUser();
@@ -92,8 +109,23 @@ export default function CartPage() {
     const sc = String(p?.shipping?.shippingClass || p?.shippingClass || "").toLowerCase();
     return sc === "express";
   });
-  const shippingFee =
-    hasFreeDeliveryItem || totalQuantity > 1 || totalQuantity === 0 ? 0 : 50;
+  const respectProdFree = Boolean(deliveryConfig?.respectProductFreeShipping);
+  const baseShippingFee = Number(deliveryConfig?.baseShippingFee ?? 50);
+  const freeMinQty = Number(deliveryConfig?.freeDeliveryMinQty ?? 2);
+  const freeMinOrder = Number(deliveryConfig?.freeDeliveryMinOrder ?? 0);
+  const qualifiesFallbackFree =
+    totalQuantity === 0 ||
+    (freeMinQty > 0 && totalQuantity >= freeMinQty) ||
+    (freeMinOrder > 0 && subtotal >= freeMinOrder) ||
+    (respectProdFree && hasFreeDeliveryItem);
+  const fallbackShippingFee = qualifiesFallbackFree ? 0 : baseShippingFee;
+  const shippingFee = pinCheckResult?.serviceable
+    ? Number(pinCheckResult.shippingFee ?? 0)
+    : fallbackShippingFee;
+  const isLocationBlocked = Boolean(pinCheckResult && !pinCheckResult.serviceable);
+  const effectiveExpress = pinCheckResult?.serviceable
+    ? Boolean(pinCheckResult.isExpress)
+    : hasExpressItem;
   const totalAmount = Math.max(0, subtotal + shippingFee);
 
   const hasOutOfStockItems = cartItems.some((item) => {
@@ -289,7 +321,12 @@ export default function CartPage() {
                 <CartDeliveryInfo
                   isFreeDelivery={shippingFee === 0}
                   shippingFee={shippingFee}
-                  hasExpress={hasExpressItem}
+                  hasExpress={effectiveExpress}
+                  productIds={cartItems.map((c) => Number(c.product_id)).filter((n) => n > 0)}
+                  subtotal={subtotal}
+                  totalQty={totalQuantity}
+                  deliveryConfig={deliveryConfig}
+                  onDeliveryResult={setPinCheckResult}
                 />
 
                 {/* Add More From Wishlist Card */}
@@ -331,7 +368,10 @@ export default function CartPage() {
                   totalQuantity={totalQuantity}
                   hasOutOfStockItems={hasOutOfStockItems}
                   shippingFee={shippingFee}
-                  hasExpressItem={hasExpressItem}
+                  hasExpressItem={effectiveExpress}
+                  deliveryResult={pinCheckResult}
+                  deliveryConfig={deliveryConfig}
+                  isLocationBlocked={isLocationBlocked}
                 />
               </div>
             </div>
@@ -359,13 +399,13 @@ export default function CartPage() {
                 </p>
               </div>
               <motion.div whileTap={{ scale: 0.97 }} className="flex-1 max-w-[200px]">
-                {hasOutOfStockItems ? (
+                {hasOutOfStockItems || isLocationBlocked ? (
                   <button
                     type="button"
                     disabled
                     className="flex w-full items-center justify-center gap-2 bg-gray-300 py-3 text-sm font-bold uppercase tracking-wider text-gray-500 cursor-not-allowed"
                   >
-                    Out of Stock
+                    {hasOutOfStockItems ? "Out of Stock" : "Unavailable"}
                   </button>
                 ) : (
                   <Link

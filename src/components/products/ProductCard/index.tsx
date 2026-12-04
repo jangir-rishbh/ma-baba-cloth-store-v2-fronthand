@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, Star, Truck } from 'lucide-react';
 import { Product } from '@/types/product';
+import { fetchPublicDeliveryConfig, type PublicDeliveryConfig } from '@/lib/delivery';
 import { getDefaultCardVariant, resolveVariantImage } from '@/lib/variations';
 import { getStoredUser } from '@/lib/auth';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -160,6 +161,30 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
     }
   };
 
+  const [deliveryConfig, setDeliveryConfig] = useState<PublicDeliveryConfig | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPublicDeliveryConfig().then((cfg) => {
+      if (alive && cfg) setDeliveryConfig(cfg);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const isProductFreeShip = Boolean(
+    product.isFreeDelivery ||
+    product.shipping?.isFreeDelivery ||
+    (product.shipping?.shippingClass || product.shippingClass || '').toLowerCase() === 'free shipping'
+  );
+  const showFreeDeliveryBadge = deliveryConfig
+    ? (deliveryConfig.baseShippingFee === 0 ||
+       deliveryConfig.freeDeliveryMinQty === 1 ||
+       (deliveryConfig.freeDeliveryMinOrder > 0 && cardPrice >= deliveryConfig.freeDeliveryMinOrder) ||
+       (Boolean(deliveryConfig.respectProductFreeShipping) && isProductFreeShip))
+    : false;
+
   return (
     <div
       onMouseEnter={handleMouseEnter}
@@ -293,9 +318,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
             </>
           )}
         </div>
-        {(product.isFreeDelivery ||
-          product.shipping?.isFreeDelivery ||
-          (product.shipping?.shippingClass || product.shippingClass || '').toLowerCase() === 'free shipping') && (
+        {showFreeDeliveryBadge && (
           <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-emerald-700">
             <Truck size={11} className="shrink-0" />
             <span>Free Delivery</span>

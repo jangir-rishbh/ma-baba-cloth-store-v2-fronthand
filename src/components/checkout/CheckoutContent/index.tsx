@@ -21,6 +21,7 @@ import {
   Receipt,
   ArrowRight,
   Zap,
+  AlertTriangle,
 } from 'lucide-react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -30,6 +31,13 @@ import PaymentMethodSelector from '@/components/checkout/PaymentMethodSelector';
 import OrderPlacedSuccess from '@/components/checkout/OrderPlacedSuccess';
 import { getStoredUser, notifyCartChange } from '@/lib/auth';
 import { getProfile } from '@/lib/api';
+import {
+  checkDeliveryServiceability,
+  fetchPublicDeliveryConfig,
+  formatDeliveryDateLabel,
+  type DeliveryCheckResult,
+  type PublicDeliveryConfig,
+} from '@/lib/delivery';
 import {
   createOrder,
   createRazorpayOrder,
@@ -109,9 +117,22 @@ export default function CheckoutContent() {
   const [editingAddress, setEditingAddress] = useState<SavedAddress | null>(null);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [savingAddress, setSavingAddress] = useState(false);
+  const [deliveryCheck, setDeliveryCheck] = useState<DeliveryCheckResult | null>(null);
+  const [checkingDelivery, setCheckingDelivery] = useState(false);
+  const [publicConfig, setPublicConfig] = useState<PublicDeliveryConfig | null>(null);
 
-  // Estimated delivery date (today + 4 days)
-  const deliveryDate = useMemo(() => {
+  useEffect(() => {
+    let alive = true;
+    fetchPublicDeliveryConfig().then((cfg) => {
+      if (alive && cfg) setPublicConfig(cfg);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Fallback estimated delivery date (replaced by live backend engine when address resolves)
+  const fallbackDeliveryDate = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 4);
     return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -333,14 +354,80 @@ export default function CheckoutContent() {
   const hasExpressItem = checkoutItems.some(
     (item) => (item.shippingClass || '').toLowerCase() === 'express'
   );
-  const shipping = hasFreeDeliveryItem || totalQuantity > 1 || totalQuantity === 0 ? 0 : 50;
+  const effectiveExpress = deliveryCheck?.serviceable
+    ? Boolean(deliveryCheck.isExpress)
+    : hasExpressItem;
+  const respectProdFree = Boolean(publicConfig?.respectProductFreeShipping);
+  const baseShippingFee = Number(publicConfig?.baseShippingFee ?? 50);
+  const minQtyFree = Number(publicConfig?.freeDeliveryMinQty ?? 2);
+  const minOrdFree = Number(publicConfig?.freeDeliveryMinOrder ?? 0);
+  const qualifiesFallbackFree =
+    totalQuantity === 0 ||
+    (minQtyFree > 0 && totalQuantity >= minQtyFree) ||
+    (minOrdFree > 0 && subtotal >= minOrdFree) ||
+    (respectProdFree && hasFreeDeliveryItem);
+  const fallbackShipping = qualifiesFallbackFree ? 0 : baseShippingFee;
+  const shipping = deliveryCheck ? Number(deliveryCheck.shippingFee || 0) : fallbackShipping;
+  const deliveryDate = deliveryCheck?.estimatedDeliveryRange || fallbackDeliveryDate;
+  const isLocationBlocked = Boolean(
+    selectedAddress && !checkingDelivery && deliveryCheck && !deliveryCheck.serviceable
+  );
+  const codDisabled = Boolean(
+    (publicConfig && !publicConfig.codEnabled) ||
+    (deliveryCheck && !deliveryCheck.codAvailable)
+  );
+  const activeCodFee = Number(deliveryCheck?.codFee ?? publicConfig?.codFee ?? 0);
+  const codFee = paymentMethod === 'cod' && !codDisabled ? activeCodFee : 0;
+  const productIdsKey = checkoutItems.map((i) => Number(i.productId)).filter((n) => n > 0).join(',');
+
+  useEffect(() => {
+    if (!selectedAddress || checkoutItems.length === 0) {
+      setDeliveryCheck(null);
+      return;
+    }
+    let cancelled = false;
+    setCheckingDelivery(true);
+    checkDeliveryServiceability({
+      pincode: selectedAddress.pincode,
+      city: selectedAddress.city,
+      state: selectedAddress.state,
+      productIds: checkoutItems.map((i) => Number(i.productId)).filter((n) => n > 0),
+      subtotal,
+      totalQty: totalQuantity,
+    })
+      .then((res) => {
+        if (!cancelled) {
+          setDeliveryCheck(res);
+          if (!res.codAvailable && paymentMethod === 'cod') {
+            setPaymentMethod('razorpay');
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDeliveryCheck(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingDelivery(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    selectedAddress?.pincode,
+    selectedAddress?.city,
+    selectedAddress?.state,
+    subtotal,
+    totalQuantity,
+    checkoutItems.length,
+    productIdsKey,
+  ]);
 
   // Coupon / order-level discount. Only subtract if a real coupon has been applied.
   // No hardcoded "Bag Discount" — that was double-counting the MRP discount.
   const couponDiscount = 0;
 
-  // Final payable = selling price (subtotal) - coupon discount + delivery fee
-  const total = Math.max(0, subtotal - couponDiscount + shipping);
+  // Final payable = selling price (subtotal) - coupon discount + delivery fee + optional COD fee
+  const total = Math.max(0, subtotal - couponDiscount + shipping + codFee);
 
   const addressPayload = useCallback((): OrderAddress => {
     const user = getStoredUser();
@@ -489,6 +576,17 @@ export default function CheckoutContent() {
       showToast('Please select a delivery address', 'error');
       return false;
     }
+    if (checkingDelivery) {
+      showToast('Verifying delivery serviceability for your address...', 'info');
+      return false;
+    }
+    if (deliveryCheck && !deliveryCheck.serviceable) {
+      showToast(
+        deliveryCheck.message || 'Delivery is not available for the selected address.',
+        'error'
+      );
+      return false;
+    }
     return true;
   };
 
@@ -562,7 +660,15 @@ export default function CheckoutContent() {
         throw new Error('Failed to load Razorpay. Check your connection.');
       }
 
-      const razorpayOrder = await createRazorpayOrder(total);
+      const razorpayOrder = await createRazorpayOrder(total, {
+        addressId: selectedAddress && !isNaN(Number(selectedAddress.id)) ? Number(selectedAddress.id) : undefined,
+        pincode: selectedAddress?.pincode,
+        city: selectedAddress?.city,
+        state: selectedAddress?.state,
+        productIds: checkoutItems.map((i) => Number(i.productId)).filter((n) => n > 0),
+        subtotal,
+        totalQty: totalQuantity,
+      });
       const user = getStoredUser();
 
       const rzp = new window.Razorpay({
@@ -662,6 +768,12 @@ export default function CheckoutContent() {
             itemCount={checkoutItems.length}
             paymentMethod={orderSuccess.paymentMethod}
             customerName={selectedAddress?.fullName || undefined}
+            estimatedDelivery={
+              formatDeliveryDateLabel(orderSuccess.order.shipment, orderSuccess.order.createdAt)
+            }
+            deliveryLocation={
+              [selectedAddress?.city, selectedAddress?.pincode].filter(Boolean).join(' — ') || undefined
+            }
           />
         )}
       </AnimatePresence>
@@ -869,6 +981,17 @@ export default function CheckoutContent() {
                                 </span>
                               )}
                             </p>
+                            {isLocationBlocked && (
+                              <div className="mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 flex items-start gap-2 text-xs text-rose-800 font-semibold">
+                                <AlertTriangle size={15} className="shrink-0 text-rose-600 mt-0.5" />
+                                <div>
+                                  <p>{deliveryCheck?.message || 'Delivery is currently unavailable at this location.'}</p>
+                                  <p className="text-[11px] font-medium mt-0.5 text-rose-700">
+                                    Please click Change to select or add a serviceable delivery address.
+                                  </p>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <div className="py-1">
@@ -932,19 +1055,19 @@ export default function CheckoutContent() {
                     {/* Delivery Date Banner */}
                     <div
                       className={`mx-6 mt-5 flex items-center gap-3 rounded-xl border px-4.5 py-3 ${
-                        hasExpressItem
+                        effectiveExpress
                           ? 'bg-gradient-to-r from-amber-50/90 to-orange-50/50 border-amber-200'
                           : 'bg-gradient-to-r from-emerald-50/90 to-teal-50/50 border-emerald-100'
                       }`}
                     >
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          hasExpressItem
+                          effectiveExpress
                             ? 'bg-amber-100 text-amber-700'
                             : 'bg-emerald-100/80 text-emerald-700'
                         }`}
                       >
-                        {hasExpressItem ? <Zap size={17} /> : <Truck size={17} />}
+                        {effectiveExpress ? <Zap size={17} /> : <Truck size={17} />}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs sm:text-sm font-semibold text-emerald-950">
@@ -955,24 +1078,24 @@ export default function CheckoutContent() {
                         </p>
                         <p
                           className={`text-[11px] font-medium ${
-                            hasExpressItem ? 'text-amber-800' : 'text-emerald-700'
+                            effectiveExpress ? 'text-amber-800' : 'text-emerald-700'
                           }`}
                         >
-                          {hasExpressItem
+                          {effectiveExpress
                             ? 'Express 24h priority dispatch · Tracked courier'
                             : shipping === 0
                               ? 'Free standard shipping · Dispatched in 24 hours'
-                              : 'Standard shipping (₹50) · Dispatched in 24 hours'}
+                              : `Standard shipping (₹${shipping}) · Dispatched in 24 hours`}
                         </p>
                       </div>
                       <span
                         className={`text-[10px] font-black uppercase tracking-wider bg-white shadow-xs border px-2.5 py-1 rounded-full shrink-0 ${
-                          hasExpressItem
+                          effectiveExpress
                             ? 'text-amber-800 border-amber-200'
                             : 'text-emerald-700 border-emerald-200'
                         }`}
                       >
-                        {hasExpressItem ? 'EXPRESS DISPATCH' : shipping === 0 ? 'FREE DELIVERY' : 'STANDARD'}
+                        {effectiveExpress ? 'EXPRESS DISPATCH' : shipping === 0 ? 'FREE DELIVERY' : 'STANDARD'}
                       </span>
                     </div>
 
@@ -1060,6 +1183,9 @@ export default function CheckoutContent() {
                     selected={paymentMethod}
                     onSelect={setPaymentMethod}
                     disabled={processing}
+                    codDisabled={codDisabled}
+                    codDisabledReason={deliveryCheck?.codUnavailableReason}
+                    codFee={activeCodFee}
                   />
                 </motion.div>
               )}
@@ -1120,7 +1246,9 @@ export default function CheckoutContent() {
                         <span>Delivery Fee</span>
                         {shipping === 0 ? (
                           <div className="flex items-center gap-1.5">
-                            <span className="line-through text-xs text-slate-400">₹50</span>
+                            {baseShippingFee > 0 && (
+                              <span className="line-through text-xs text-slate-400">₹{baseShippingFee}</span>
+                            )}
                             <span className="text-emerald-600 font-black text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
                               FREE
                             </span>
@@ -1129,6 +1257,13 @@ export default function CheckoutContent() {
                           <span className="text-slate-900 font-bold">₹{shipping}</span>
                         )}
                       </div>
+
+                      {codFee > 0 && (
+                        <div className="flex justify-between items-center text-slate-600 font-medium">
+                          <span>COD Handling Fee</span>
+                          <span className="text-slate-900 font-bold">₹{codFee}</span>
+                        </div>
+                      )}
                     </>
                   )}
 
@@ -1162,7 +1297,7 @@ export default function CheckoutContent() {
               {/* Continue Button */}
               <button
                 type="button"
-                disabled={processing || checkoutItems.length === 0}
+                disabled={processing || checkoutItems.length === 0 || isLocationBlocked || checkingDelivery}
                 onClick={handleContinuePayment}
                 className="w-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 disabled:opacity-60 disabled:cursor-not-allowed text-white py-4.5 rounded-2xl font-black text-base transition-all shadow-xl shadow-orange-500/25 active:scale-[0.98] flex items-center justify-center gap-2 group relative overflow-hidden"
               >
@@ -1171,6 +1306,13 @@ export default function CheckoutContent() {
                     <Loader2 size={22} className="animate-spin mr-2" />
                     Processing...
                   </>
+                ) : checkingDelivery ? (
+                  <>
+                    <Loader2 size={18} className="animate-spin mr-1" />
+                    Checking Delivery Availability...
+                  </>
+                ) : isLocationBlocked ? (
+                  'DELIVERY UNAVAILABLE AT THIS LOCATION'
                 ) : step === 1 ? (
                   <>
                     <span>CONTINUE TO PAYMENT</span>

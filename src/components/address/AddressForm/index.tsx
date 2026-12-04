@@ -10,6 +10,7 @@ import {
 import { motion } from "framer-motion";
 import {
   AlertCircle,
+  CheckCircle2,
   Building2,
   Home,
   Loader2,
@@ -19,6 +20,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { INDIAN_STATES } from "@/constants/indianStates";
+import { checkDeliveryServiceability, type DeliveryCheckResult } from "@/lib/delivery";
 import type { AddressFormValues } from "@/types/address";
 
 export const EMPTY_ADDRESS_VALUES: AddressFormValues = {
@@ -117,10 +119,42 @@ const AddressForm = forwardRef<AddressFormHandle, Props>(function AddressForm(
   const [errors, setErrors] = useState<Errors>({});
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
+  const [serviceCheck, setServiceCheck] = useState<DeliveryCheckResult | null>(null);
+  const [checkingService, setCheckingService] = useState(false);
 
   // Expandable sections
   const [showAltPhone, setShowAltPhone] = useState(Boolean(initialValues?.altPhone));
   const [showLandmark, setShowLandmark] = useState(Boolean(initialValues?.landmark));
+
+  useEffect(() => {
+    const cleanPin = values.pincode.replace(/\D/g, "");
+    const cleanCity = values.city.trim();
+    const cleanState = values.state.trim();
+    if (cleanPin.length !== 6 && cleanCity.length < 3) {
+      setServiceCheck(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setCheckingService(true);
+      try {
+        const res = await checkDeliveryServiceability({
+          pincode: cleanPin.length === 6 ? cleanPin : "",
+          city: cleanCity,
+          state: cleanState,
+        });
+        if (!cancelled) setServiceCheck(res);
+      } catch {
+        if (!cancelled) setServiceCheck(null);
+      } finally {
+        if (!cancelled) setCheckingService(false);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [values.pincode, values.city, values.state]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- external prop sync
@@ -427,6 +461,41 @@ const AddressForm = forwardRef<AddressFormHandle, Props>(function AddressForm(
                 <AlertCircle size={15} className="shrink-0" />
                 {locError}
               </p>
+            )}
+
+            {/* Live Serviceability Warning / Confirmation */}
+            {checkingService && (
+              <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                <Loader2 size={13} className="animate-spin text-orange-500" />
+                Checking delivery availability for this location...
+              </p>
+            )}
+            {!checkingService && serviceCheck && (
+              <div
+                className={`rounded-xl px-3 py-2.5 text-xs font-semibold flex items-start gap-2 border ${
+                  serviceCheck.serviceable
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-rose-50 text-rose-800 border-rose-200"
+                }`}
+              >
+                {serviceCheck.serviceable ? (
+                  <CheckCircle2 size={15} className="shrink-0 text-emerald-600 mt-0.5" />
+                ) : (
+                  <AlertCircle size={15} className="shrink-0 text-rose-600 mt-0.5" />
+                )}
+                <div>
+                  <p>
+                    {serviceCheck.serviceable
+                      ? `Delivery available · Est. ${serviceCheck.estimatedDeliveryRange}`
+                      : serviceCheck.message}
+                  </p>
+                  {!serviceCheck.serviceable && (
+                    <p className="text-[11px] font-medium mt-0.5 opacity-90">
+                      You can save this address, or switch to a serviceable pincode/city to place an order.
+                    </p>
+                  )}
+                </div>
+              </div>
             )}
 
             {/* State & City Row */}

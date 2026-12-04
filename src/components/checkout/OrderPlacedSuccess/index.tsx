@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { CheckCircle2, Package, Sparkles, ArrowRight, Home } from "lucide-react";
+import { CheckCircle2, Package, Sparkles, ArrowRight, Home, Calendar, MapPin } from "lucide-react";
 import type { PaymentMethod } from "@/types/order";
 
 type Props = {
@@ -11,6 +11,8 @@ type Props = {
   itemCount: number;
   paymentMethod: PaymentMethod;
   customerName?: string;
+  estimatedDelivery?: string | null;
+  deliveryLocation?: string | null;
 };
 
 export default function OrderPlacedSuccess({
@@ -19,6 +21,8 @@ export default function OrderPlacedSuccess({
   itemCount,
   paymentMethod,
   customerName,
+  estimatedDelivery,
+  deliveryLocation,
 }: Props) {
   const shortId = orderId.toString();
   const isPaid = paymentMethod === "razorpay";
@@ -109,6 +113,24 @@ export default function OrderPlacedSuccess({
                 {isPaid ? "Paid online" : "Cash on delivery"}
               </span>
             </div>
+            {estimatedDelivery && (
+              <div className="flex items-center justify-between pt-1 border-t border-emerald-100 gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700/80 inline-flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5" />
+                  Est. Delivery
+                </span>
+                <span className="text-xs font-black text-emerald-900 text-right">{estimatedDelivery}</span>
+              </div>
+            )}
+            {deliveryLocation && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700/80 inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5" />
+                  Deliver To
+                </span>
+                <span className="text-xs font-semibold text-gray-800 text-right truncate max-w-[190px]">{deliveryLocation}</span>
+              </div>
+            )}
           </motion.div>
 
           <motion.p

@@ -1,48 +1,92 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, AlertCircle, MapPin, Package, Truck, Zap } from "lucide-react";
+import { CheckCircle2, AlertCircle, MapPin, Package, Truck, Zap, Loader2 } from "lucide-react";
+import {
+  checkDeliveryServiceability,
+  type DeliveryCheckResult,
+  type PublicDeliveryConfig,
+} from "@/lib/delivery";
 
 interface CartDeliveryInfoProps {
   isFreeDelivery?: boolean;
   shippingFee?: number;
   hasExpress?: boolean;
+  productIds?: number[];
+  subtotal?: number;
+  totalQty?: number;
+  deliveryConfig?: PublicDeliveryConfig | null;
+  onDeliveryResult?: (res: DeliveryCheckResult | null) => void;
 }
 
 export default function CartDeliveryInfo({
   isFreeDelivery = false,
   shippingFee = 0,
   hasExpress = false,
+  productIds = [],
+  subtotal = 0,
+  totalQty = 1,
+  deliveryConfig = null,
+  onDeliveryResult,
 }: CartDeliveryInfoProps) {
   const [pincode, setPincode] = useState("");
-  const [pinStatus, setPinStatus] = useState<{
-    valid: boolean;
-    message: string;
-  } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [pinResult, setPinResult] = useState<DeliveryCheckResult | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const productIdsKey = productIds.join(",");
 
-  const handleCheckPincode = () => {
-    const clean = pincode.trim();
+  const runCheck = async (targetPin: string) => {
+    const clean = targetPin.trim();
     if (!/^[1-9][0-9]{5}$/.test(clean)) {
-      setPinStatus({
-        valid: false,
-        message: "Please enter a valid 6-digit Indian pincode.",
-      });
+      setPinResult(null);
+      onDeliveryResult?.(null);
+      setPinError("Please enter a valid 6-digit Indian pincode.");
       return;
     }
-    // Metro prefixes (Delhi/Mumbai/Bengaluru/Chennai/Kolkata/Hyderabad hubs)
-    const isMetro = /^(11|40|56|60|70|50)/.test(clean);
-    const windowDays = hasExpress
-      ? isMetro
-        ? "1–2 business days (Express Dispatch)"
-        : "2–3 business days (Express Dispatch)"
-      : isMetro
-        ? "2–3 business days"
-        : "4–5 business days";
-    setPinStatus({
-      valid: true,
-      message: `Delivery available to ${clean} · Estimated ${windowDays}`,
-    });
+    setChecking(true);
+    setPinError(null);
+    try {
+      const data = await checkDeliveryServiceability({
+        pincode: clean,
+        productIds,
+        subtotal,
+        totalQty,
+      });
+      setPinResult(data);
+      onDeliveryResult?.(data);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("mb_last_pincode", clean);
+        } catch {
+          // ignore
+        }
+      }
+    } catch (err) {
+      setPinResult(null);
+      onDeliveryResult?.(null);
+      setPinError(err instanceof Error ? err.message : "Unable to check pincode");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = localStorage.getItem("mb_last_pincode") || "";
+      if (/^[1-9][0-9]{5}$/.test(saved)) {
+        setPincode(saved);
+        runCheck(saved);
+      }
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal, totalQty, productIdsKey]);
+
+  const handleCheckPincode = () => {
+    runCheck(pincode);
   };
 
   return (
@@ -65,9 +109,24 @@ export default function CartDeliveryInfo({
         <div>
           <h3 className="text-sm font-bold text-gray-900">Delivery Details</h3>
           <p className="text-xs text-gray-500">
-            {isFreeDelivery || shippingFee === 0
-              ? "Free delivery on this order"
-              : `Standard ₹${shippingFee} delivery · Add 1 more item for Free Delivery`}
+            {(() => {
+              const activeMinQty = pinResult?.serviceable
+                ? Number(pinResult.freeDeliveryMinQty ?? 0)
+                : Number(deliveryConfig?.freeDeliveryMinQty ?? 0);
+              if (pinResult && !pinResult.serviceable) {
+                return "Delivery unavailable for selected pincode";
+              }
+              if (isFreeDelivery || shippingFee === 0) {
+                return "Free delivery on this order";
+              }
+              if (activeMinQty > totalQty) {
+                return `Standard ₹${shippingFee} delivery · Add ${activeMinQty - totalQty} more item(s) for Free Delivery`;
+              }
+              if (!pinResult && deliveryConfig && deliveryConfig.freeDeliveryMinOrder > subtotal) {
+                return `Standard ₹${shippingFee} delivery · Add ₹${Math.ceil(deliveryConfig.freeDeliveryMinOrder - subtotal)} more for Free Delivery`;
+              }
+              return `Standard ₹${shippingFee} delivery`;
+            })()}
           </p>
         </div>
       </div>
@@ -80,10 +139,14 @@ export default function CartDeliveryInfo({
             inputMode="numeric"
             maxLength={6}
             value={pincode}
-            onChange={(e) => {
+              onChange={(e) => {
               const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
               setPincode(digits);
-              if (pinStatus) setPinStatus(null);
+              if (pinResult) {
+                setPinResult(null);
+                onDeliveryResult?.(null);
+              }
+              if (pinError) setPinError(null);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -97,28 +160,47 @@ export default function CartDeliveryInfo({
         </div>
         <motion.button
           type="button"
+          disabled={checking}
           whileTap={{ scale: 0.97 }}
           onClick={handleCheckPincode}
-          className="rounded-xl border border-gray-900 bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-orange-600 sm:flex-shrink-0"
+          className="rounded-xl border border-gray-900 bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-orange-600 disabled:opacity-60 sm:flex-shrink-0 inline-flex items-center justify-center gap-1.5"
         >
+          {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           Check
         </motion.button>
       </div>
 
-      {pinStatus && (
+      {pinError && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+          <span>{pinError}</span>
+        </div>
+      )}
+
+      {pinResult && (
         <div
           className={`mb-4 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${
-            pinStatus.valid
+            pinResult.serviceable
               ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
               : "bg-rose-50 text-rose-700 border border-rose-200"
           }`}
         >
-          {pinStatus.valid ? (
+          {pinResult.serviceable ? (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
           ) : (
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
           )}
-          <span>{pinStatus.message}</span>
+          <span>
+            {pinResult.serviceable
+              ? `${pinResult.message} · ${pinResult.shippingFee === 0 ? "Free Delivery" : `Shipping ₹${pinResult.shippingFee}`} · ${
+                  pinResult.codAvailable
+                    ? Number(pinResult.codFee || 0) > 0
+                      ? `COD Available (+₹${pinResult.codFee} fee)`
+                      : "COD Available"
+                    : pinResult.codUnavailableReason || "Prepaid Only"
+                }`
+              : pinResult.message}
+          </span>
         </div>
       )}
 
@@ -127,9 +209,13 @@ export default function CartDeliveryInfo({
           <Package className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-500" />
           <div>
             <p className="text-xs font-semibold text-gray-900">
-              {isFreeDelivery || shippingFee === 0 ? "Free Standard Delivery" : "Standard Delivery (₹50)"}
+              {isFreeDelivery || shippingFee === 0 ? "Free Standard Delivery" : `Delivery Fee ₹${shippingFee}`}
             </p>
-            <p className="text-[11px] text-gray-500">Estimated 3–5 business days</p>
+            <p className="text-[11px] text-gray-500">
+              {pinResult?.serviceable && pinResult.estimatedDeliveryRange
+                ? `Est. ${pinResult.estimatedDeliveryRange}`
+                : "Check pincode for exact date"}
+            </p>
           </div>
         </div>
         <div
@@ -144,10 +230,10 @@ export default function CartDeliveryInfo({
           )}
           <div>
             <p className={`text-xs font-semibold ${hasExpress ? "text-amber-900" : "text-emerald-900"}`}>
-              {hasExpress ? "Express Dispatch Active" : "Pan-India Dispatch"}
+              {hasExpress ? "Express Dispatch Active" : "Tracked Courier Delivery"}
             </p>
             <p className={`text-[11px] ${hasExpress ? "text-amber-700" : "text-emerald-700"}`}>
-              {hasExpress ? "Priority 24h dispatch included" : "Insured & tracked shipping"}
+              {hasExpress ? "Priority dispatch included" : "Verified location-wise ETA"}
             </p>
           </div>
         </div>

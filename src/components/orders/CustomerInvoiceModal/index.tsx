@@ -46,6 +46,7 @@ export default function CustomerInvoiceModal({ order, onClose }: Props) {
   const shippingFee = Number(
     order.shippingFee ?? Math.max(0, Number(order.totalAmount || 0) - subtotal)
   );
+  const codFee = Number(order.codFee ?? order.shipment?.codFee ?? 0);
   const taxableBase = Math.round((subtotal / 1.05) * 100) / 100;
   const gstAmount = Math.round((subtotal - taxableBase) * 100) / 100;
   const refundTotal =
@@ -225,6 +226,14 @@ export default function CustomerInvoiceModal({ order, onClose }: Props) {
                       : "FREE"}
                   </span>
                 </div>
+                {codFee > 0 && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>COD Handling Fee:</span>
+                    <span className="font-bold text-slate-900">
+                      ₹{codFee.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm font-black text-slate-900 border-t-2 border-slate-900 pt-2">
                   <span>Grand Total:</span>
                   <span>₹{Number(order.totalAmount || 0).toLocaleString("en-IN")}</span>

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { Order, OrderProduct } from "@/types/order";
 import { getProductUrl } from "@/lib/productUrl";
+import { formatDeliveryDateLabel } from "@/lib/delivery";
 import { useToast } from "@/components/ui/ToastProvider";
 import CustomerOrderActionsModal from "../CustomerOrderActions";
 import OrderTrackingStepper from "../OrderTrackingStepper";
@@ -208,21 +209,23 @@ export default function OrderCard({ order, index }: { order: Order; index: numbe
           {/* Delivery Status Sub-line */}
           {!isDelivered && !isCancelled && !isRefunded && !isReturnRequested && (
             <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 flex-wrap">
                 <Truck className="h-3.5 w-3.5 text-orange-500 shrink-0" />
                 <span>
                   {order.shipment?.carrier ? (
                     <>
                       Dispatched via <strong className="text-slate-900 font-bold">{order.shipment.carrier}</strong>
                       {order.shipment.trackingNumber ? ` (AWB: ${order.shipment.trackingNumber})` : ""}
+                      {" · "}Est. Delivery:{" "}
+                      <strong className="text-slate-900 font-extrabold">
+                        {formatDeliveryDateLabel(order.shipment, order.createdAt)}
+                      </strong>
                     </>
                   ) : (
                     <>
                       Expected delivery by{" "}
                       <strong className="text-slate-900 font-extrabold">
-                        {order.shipment?.estimatedDelivery
-                          ? formatDate(order.shipment.estimatedDelivery)
-                          : getExpectedDelivery(order.createdAt)}
+                        {formatDeliveryDateLabel(order.shipment, order.createdAt)}
                       </strong>
                     </>
                   )}

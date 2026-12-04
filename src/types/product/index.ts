@@ -103,6 +103,9 @@ export interface Product {
     shippingClass?: string | null;
     packageType?: string | null;
     fragile?: boolean;
+    dispatchDays?: number;
+    codEligible?: boolean;
+    deliveryNote?: string | null;
     isFreeDelivery?: boolean;
   };
   isFreeDelivery?: boolean;

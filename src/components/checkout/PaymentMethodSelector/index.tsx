@@ -8,6 +8,9 @@ type Props = {
   selected: PaymentMethod;
   onSelect: (method: PaymentMethod) => void;
   disabled?: boolean;
+  codDisabled?: boolean;
+  codDisabledReason?: string | null;
+  codFee?: number;
 };
 
 const methods = [
@@ -35,7 +38,14 @@ const methods = [
   },
 ];
 
-export default function PaymentMethodSelector({ selected, onSelect, disabled }: Props) {
+export default function PaymentMethodSelector({
+  selected,
+  onSelect,
+  disabled,
+  codDisabled = false,
+  codDisabledReason,
+  codFee = 0,
+}: Props) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 mb-2">
@@ -50,17 +60,18 @@ export default function PaymentMethodSelector({ selected, onSelect, disabled }: 
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {methods.map((method) => {
-          const isSelected = selected === method.id;
+          const isMethodDisabled = Boolean(disabled || (method.id === "cod" && codDisabled));
+          const isSelected = selected === method.id && !isMethodDisabled;
           const Icon = method.icon;
 
           return (
             <motion.button
               key={method.id}
               type="button"
-              disabled={disabled}
+              disabled={isMethodDisabled}
               onClick={() => onSelect(method.id)}
-              whileHover={disabled ? undefined : { y: -3, scale: 1.01 }}
-              whileTap={disabled ? undefined : { scale: 0.98 }}
+              whileHover={isMethodDisabled ? undefined : { y: -3, scale: 1.01 }}
+              whileTap={isMethodDisabled ? undefined : { scale: 0.98 }}
               className={`relative text-left rounded-2xl border-2 p-5 sm:p-6 transition-all duration-300 outline-none disabled:opacity-60 disabled:cursor-not-allowed overflow-hidden group ${
                 isSelected
                   ? `${method.ring} border-transparent shadow-xl shadow-gray-200/80 bg-white`
@@ -83,8 +94,24 @@ export default function PaymentMethodSelector({ selected, onSelect, disabled }: 
                     <Icon size={22} className={method.iconColor} />
                   </div>
                   <div className="flex flex-col items-end gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-full bg-gray-900 text-white">
-                      {method.badge}
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-full ${
+                        method.id === "cod" && codDisabled
+                          ? "bg-rose-100 text-rose-700"
+                          : method.id === "cod" && codFee > 0
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-gray-900 text-white"
+                      }`}
+                    >
+                      {method.id === "cod"
+                        ? codDisabled
+                          ? "Unavailable"
+                          : codFee > 0
+                            ? `+₹${codFee} COD Fee`
+                            : "Free COD"
+                        : codFee > 0
+                          ? "No Extra Fee"
+                          : method.badge}
                     </span>
                     {isSelected && (
                       <motion.span
@@ -101,6 +128,18 @@ export default function PaymentMethodSelector({ selected, onSelect, disabled }: 
 
                 <h3 className="font-black text-gray-900 text-base sm:text-lg mb-1">{method.title}</h3>
                 <p className="text-sm text-gray-500 leading-relaxed">{method.description}</p>
+
+                {method.id === "cod" && !codDisabled && codFee > 0 && (
+                  <p className="mt-3 text-xs font-semibold text-amber-700">
+                    Includes ₹{codFee} COD handling fee added to order total
+                  </p>
+                )}
+
+                {method.id === "cod" && codDisabled && (
+                  <p className="mt-3 text-xs font-bold text-rose-600">
+                    {codDisabledReason || "Cash on Delivery is not available for this location/order."}
+                  </p>
+                )}
 
                 {method.id === "razorpay" && (
                   <div className="mt-4 flex items-center gap-1.5 text-xs font-semibold text-violet-700">

@@ -42,6 +42,14 @@ export type OrderShipment = {
   trackingNumber?: string;
   trackingUrl?: string | null;
   estimatedDelivery?: string | null;
+  estimatedDeliveryStart?: string | null;
+  estimatedDeliveryRange?: string | null;
+  zoneName?: string | null;
+  serviceablePincode?: string | null;
+  minDeliveryDays?: number | null;
+  maxDeliveryDays?: number | null;
+  shippingFee?: number | null;
+  codFee?: number | null;
   dispatchNote?: string | null;
   status?: string;
   shippedAt?: string;
@@ -79,6 +87,7 @@ export type Order = {
   subtotal?: number;
   discount?: number;
   shippingFee?: number;
+  codFee?: number;
   razorpayOrderId?: string | null;
   razorpayPaymentId?: string | null;
   createdAt: string;
