@@ -212,3 +212,20 @@ export async function setDefaultAddressInBackend(id: string, userId?: number): P
     return false;
   }
 }
+
+/**
+ * Resolves the user's default saved address (or first saved address) from backend if signed in,
+ * falling back to local storage.
+ */
+export async function resolveDefaultSavedAddress(
+  userId?: number | string
+): Promise<SavedAddress | null> {
+  let list: SavedAddress[] = [];
+  if (userId) {
+    list = await fetchUserAddresses(userId);
+  } else {
+    list = getSavedAddresses();
+  }
+  if (!list.length) return null;
+  return list.find((a) => a.isDefault) || list[0] || null;
+}

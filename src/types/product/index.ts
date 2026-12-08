@@ -89,23 +89,8 @@ export interface Product {
     packageWeight?: string | null;
   };
 
-  policies?: {
-    returnPolicy?: string | null;
-    warrantyPeriod?: string | null;
-    serviceBadges?: string[];
-  };
-
   shipping?: {
     weight?: number | null;
-    length?: number | null;
-    width?: number | null;
-    height?: number | null;
-    shippingClass?: string | null;
-    packageType?: string | null;
-    fragile?: boolean;
-    dispatchDays?: number;
-    codEligible?: boolean;
-    deliveryNote?: string | null;
     isFreeDelivery?: boolean;
   };
   isFreeDelivery?: boolean;

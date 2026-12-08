@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
+import Link from 'next/link';
 import {
   Star,
   ShoppingBag,
@@ -8,14 +9,8 @@ import {
   Share2,
   Minus,
   Plus,
-  ShieldCheck,
-  RotateCcw,
-  Truck,
   Flame,
   Ruler,
-  Banknote,
-  BadgeCheck,
-  Award,
   MapPin,
   CheckCircle2,
   AlertCircle,
@@ -23,11 +18,12 @@ import {
 } from 'lucide-react';
 import type { Product } from '@/types/product';
 import type { VariantSize } from '@/types/productVariant';
+import type { SavedAddress } from '@/types/address';
+import { getStoredUser } from '@/lib/auth';
+import { resolveDefaultSavedAddress } from '@/lib/addressBook';
 import {
   checkDeliveryServiceability,
-  fetchPublicDeliveryConfig,
   type DeliveryCheckResult,
-  type PublicDeliveryConfig,
 } from '@/lib/delivery';
 import ProductColorSwatches from '@/components/products/ProductColorSwatches';
 import SizeChartModal from '../SizeChartModal';
@@ -97,26 +93,16 @@ export default function ProductBuyBox({
   const SHOW_SIZE_CHART = false;
   const [isSizeChartOpen, setIsSizeChartOpen] = useState(false);
   const [isShortDescExpanded, setIsShortDescExpanded] = useState(false);
-  const [pinInput, setPinInput] = useState('');
+  const [defaultAddress, setDefaultAddress] = useState<SavedAddress | null>(null);
+  const [addressResolved, setAddressResolved] = useState(false);
   const [pinChecking, setPinChecking] = useState(false);
   const [pinResult, setPinResult] = useState<DeliveryCheckResult | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
-  const [deliveryConfig, setDeliveryConfig] = useState<PublicDeliveryConfig | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    fetchPublicDeliveryConfig().then((cfg) => {
-      if (alive && cfg) setDeliveryConfig(cfg);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const runPincodeCheck = async (pinToCheck: string) => {
-    const clean = pinToCheck.replace(/\D/g, '').slice(0, 6);
+  const runAddressPincodeCheck = async (addr: SavedAddress) => {
+    const clean = String(addr.pincode || '').replace(/\D/g, '').slice(0, 6);
     if (!/^[1-9][0-9]{5}$/.test(clean)) {
-      setPinError('Enter a valid 6-digit Indian pincode.');
+      setPinError('Saved default address has an invalid 6-digit pincode.');
       setPinResult(null);
       return;
     }
@@ -125,18 +111,13 @@ export default function ProductBuyBox({
     try {
       const res = await checkDeliveryServiceability({
         pincode: clean,
+        city: addr.city,
+        state: addr.state,
         productIds: [product.id],
         subtotal: (currentPrice ?? 0) * (quantity || 1),
         totalQty: quantity || 1,
       });
       setPinResult(res);
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('mb_last_pincode', clean);
-        } catch {
-          // ignore
-        }
-      }
     } catch (err) {
       setPinResult(null);
       setPinError(err instanceof Error ? err.message : 'Unable to check delivery');
@@ -146,25 +127,34 @@ export default function ProductBuyBox({
   };
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const saved = localStorage.getItem('mb_last_pincode') || '';
-      if (/^[1-9][0-9]{5}$/.test(saved)) {
-        setPinInput(saved);
-        runPincodeCheck(saved);
-      }
-    } catch {
-      // ignore
-    }
+    let alive = true;
+    const user = getStoredUser();
+    resolveDefaultSavedAddress(user?.id)
+      .then((addr) => {
+        if (!alive) return;
+        setDefaultAddress(addr);
+        setAddressResolved(true);
+        if (addr?.pincode) {
+          runAddressPincodeCheck(addr);
+        } else {
+          setPinResult(null);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setDefaultAddress(null);
+          setAddressResolved(true);
+        }
+      });
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.id]);
 
   useEffect(() => {
-    if (!pinResult) return;
-    const clean = pinInput.replace(/\D/g, '').slice(0, 6);
-    if (/^[1-9][0-9]{5}$/.test(clean)) {
-      runPincodeCheck(clean);
-    }
+    if (!defaultAddress?.pincode) return;
+    runAddressPincodeCheck(defaultAddress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quantity, currentPrice]);
 
@@ -476,146 +466,91 @@ export default function ProductBuyBox({
         </div>
       </div>
 
-      {/* Delivery eligibility & dispatch strip */}
-      {(() => {
-        const shipClass = (product.shipping?.shippingClass || product.shippingClass || '').trim();
-        const isExpress = shipClass.toLowerCase() === 'express';
-        const isProdFreeShip = Boolean(
-          product.isFreeDelivery ||
-          product.shipping?.isFreeDelivery ||
-          shipClass.toLowerCase() === 'free shipping'
-        );
-        const unitPrice = Number(currentPrice ?? product.price ?? 0);
-        const lineSubtotal = unitPrice * (quantity || 1);
-        const globalFreeByRules = deliveryConfig
-          ? (deliveryConfig.baseShippingFee === 0 ||
-             (deliveryConfig.freeDeliveryMinQty > 0 && (quantity || 1) >= deliveryConfig.freeDeliveryMinQty) ||
-             (deliveryConfig.freeDeliveryMinOrder > 0 && lineSubtotal >= deliveryConfig.freeDeliveryMinOrder) ||
-             (Boolean(deliveryConfig.respectProductFreeShipping) && isProdFreeShip))
-          : false;
-        const isFreeDel = pinResult?.serviceable ? pinResult.isFreeDelivery : globalFreeByRules;
-        const dispatchNote = product.shipping?.deliveryNote;
-        const dispatchDays = product.shipping?.dispatchDays ?? 0;
-        const codDisabled = Boolean(
-          product.shipping?.codEligible === false ||
-          (deliveryConfig && !deliveryConfig.codEnabled) ||
-          (deliveryConfig && deliveryConfig.codMaxAmount > 0 && lineSubtotal > deliveryConfig.codMaxAmount) ||
-          (pinResult?.serviceable && !pinResult.codAvailable)
-        );
-        return (
-          <div className="mt-4 space-y-3">
-            {(isFreeDel || isExpress || dispatchDays > 0 || dispatchNote || codDisabled) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {isFreeDel && (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                    <Truck size={14} className="shrink-0" />
-                    Free Delivery Eligible
-                  </span>
-                )}
-                {isExpress && (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-bold text-amber-800">
-                    <Zap size={14} className="shrink-0" />
-                    Express Dispatch
-                  </span>
-                )}
-                {dispatchNote && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-sky-50 border border-sky-200 px-2.5 py-1 text-xs font-semibold text-sky-800">
-                    {dispatchNote}
-                  </span>
-                )}
-                {codDisabled && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                    Prepaid Only
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Official Location / Pincode Delivery Check */}
-            <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3 space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
-                <MapPin size={13} className="text-orange-600" />
-                Check Delivery Date &amp; Availability
-              </p>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={pinInput}
-                  onChange={(e) => {
-                    const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
-                    setPinInput(digits);
-                    if (pinError) setPinError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      runPincodeCheck(pinInput);
-                    }
-                  }}
-                  placeholder="Enter 6-digit pincode"
-                  className="flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-900 outline-none focus:border-orange-400"
-                />
-                <button
-                  type="button"
-                  disabled={pinChecking}
-                  onClick={() => runPincodeCheck(pinInput)}
-                  className="rounded-lg bg-gray-900 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-60 transition cursor-pointer inline-flex items-center gap-1"
-                >
-                  {pinChecking && <Loader2 size={12} className="animate-spin" />}
-                  Check
-                </button>
-              </div>
-              {pinError && (
-                <p className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
-                  <AlertCircle size={13} className="shrink-0" />
-                  {pinError}
-                </p>
+      {/* Default Saved Address Delivery Check (No manual pincode box) */}
+      <div className="mt-4">
+        <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-600 flex items-center gap-1.5 min-w-0 truncate">
+              <MapPin size={13} className="text-orange-600 shrink-0" />
+              {defaultAddress ? (
+                <span className="truncate">
+                  Deliver to {defaultAddress.city ? `${defaultAddress.city} — ` : ''}
+                  {defaultAddress.pincode}
+                </span>
+              ) : (
+                <span>Delivery Address</span>
               )}
-              {pinResult && (
-                <div
-                  className={`rounded-lg px-2.5 py-2 text-xs font-medium flex items-start gap-2 ${
-                    pinResult.serviceable
-                      ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
-                      : 'bg-rose-50 text-rose-800 border border-rose-200'
-                  }`}
-                >
-                  {pinResult.serviceable ? (
-                    <CheckCircle2 size={14} className="shrink-0 text-emerald-600 mt-0.5" />
-                  ) : (
-                    <AlertCircle size={14} className="shrink-0 text-rose-600 mt-0.5" />
-                  )}
-                  <div>
-                    {pinResult.serviceable ? (
-                      <>
-                        <p className="font-bold">
-                          Delivery by {pinResult.estimatedDeliveryRange || pinResult.estimatedDelivery}
-                        </p>
-                        <p className="text-[11px] opacity-85 mt-0.5">
-                          {pinResult.shippingFee === 0
-                            ? 'Free Shipping'
-                            : Number(pinResult.freeDeliveryMinQty || 0) > (quantity || 1)
-                              ? `Shipping ₹${pinResult.shippingFee} (Add ${Number(pinResult.freeDeliveryMinQty) - (quantity || 1)} more for Free Delivery)`
-                              : `Shipping ₹${pinResult.shippingFee}`}
-                          {' · '}
-                          {pinResult.codAvailable
-                            ? Number(pinResult.codFee || 0) > 0
-                              ? `Cash on Delivery available (+₹${pinResult.codFee} COD fee)`
-                              : 'Cash on Delivery available'
-                            : pinResult.codUnavailableReason || 'Prepaid Only'}
-                        </p>
-                      </>
-                    ) : (
-                      <p className="font-bold">{pinResult.message}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            </p>
+            <Link
+              href="/addresses"
+              className="text-[11px] font-bold text-orange-600 hover:text-orange-700 shrink-0"
+            >
+              {defaultAddress ? 'Change' : 'Add Address'}
+            </Link>
           </div>
-        );
-      })()}
+
+          {!addressResolved || pinChecking ? (
+            <p className="text-xs text-gray-500 flex items-center gap-1.5">
+              <Loader2 size={13} className="animate-spin text-orange-500 shrink-0" />
+              {defaultAddress
+                ? `Checking delivery for ${defaultAddress.pincode}...`
+                : 'Checking saved default address...'}
+            </p>
+          ) : !defaultAddress ? (
+            <p className="text-xs text-gray-600">
+              Add a delivery address and set it as default to check delivery date &amp; COD availability.
+            </p>
+          ) : null}
+
+          {pinError && (
+            <p className="text-xs font-semibold text-rose-600 flex items-center gap-1.5">
+              <AlertCircle size={13} className="shrink-0" />
+              {pinError}
+            </p>
+          )}
+          {!pinChecking && pinResult && (
+            <div
+              className={`rounded-lg px-2.5 py-2 text-xs font-medium flex items-start gap-2 ${
+                pinResult.serviceable
+                  ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+                  : 'bg-rose-50 text-rose-800 border border-rose-200'
+              }`}
+            >
+              {pinResult.serviceable ? (
+                <CheckCircle2 size={14} className="shrink-0 text-emerald-600 mt-0.5" />
+              ) : (
+                <AlertCircle size={14} className="shrink-0 text-rose-600 mt-0.5" />
+              )}
+              <div>
+                {pinResult.serviceable ? (
+                  <>
+                    <p className="font-bold">
+                      Eligible · Delivery by {pinResult.estimatedDeliveryRange || pinResult.estimatedDelivery}
+                      {pinResult.city ? ` (${pinResult.city})` : ''}
+                    </p>
+                    <p className="text-[11px] opacity-85 mt-0.5">
+                      Free Delivery
+                      {typeof pinResult.dispatchHandlingDays === 'number'
+                        ? pinResult.dispatchHandlingDays <= 0
+                          ? ' · Same-day dispatch'
+                          : pinResult.dispatchHandlingDays === 1
+                            ? ' · Dispatched in 24 hours'
+                            : ` · Dispatched in ${pinResult.dispatchHandlingDays} days`
+                        : ''}
+                      {' · '}
+                      {pinResult.codAvailable
+                        ? 'Cash on Delivery available'
+                        : 'No Cash on Delivery (Prepaid Only)'}
+                    </p>
+                  </>
+                ) : (
+                  <p className="font-bold">{pinResult.message}</p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* CTAs — desktop / tablet */}
       <div className="hidden sm:grid py-6 grid-cols-2 gap-3">
@@ -648,105 +583,6 @@ export default function ProductBuyBox({
           <span>{isSelectedOutOfStock ? 'UNAVAILABLE' : 'BUY NOW'}</span>
         </button>
       </div>
-
-      {/* Service badges */}
-      {(() => {
-        const shipClass = (product.shipping?.shippingClass || product.shippingClass || '').trim();
-        const isProdFreeShip = Boolean(
-          product.isFreeDelivery ||
-          product.shipping?.isFreeDelivery ||
-          shipClass.toLowerCase() === 'free shipping'
-        );
-        const lineSubtotal = Number(currentPrice ?? product.price ?? 0) * (quantity || 1);
-        const effectiveFreeDel = pinResult?.serviceable
-          ? pinResult.isFreeDelivery
-          : deliveryConfig
-            ? (deliveryConfig.baseShippingFee === 0 ||
-               (deliveryConfig.freeDeliveryMinQty > 0 && (quantity || 1) >= deliveryConfig.freeDeliveryMinQty) ||
-               (deliveryConfig.freeDeliveryMinOrder > 0 && lineSubtotal >= deliveryConfig.freeDeliveryMinOrder) ||
-               (Boolean(deliveryConfig.respectProductFreeShipping) && isProdFreeShip))
-            : false;
-        const effectiveCodOff = Boolean(
-          product.shipping?.codEligible === false ||
-          (deliveryConfig && !deliveryConfig.codEnabled) ||
-          (deliveryConfig && deliveryConfig.codMaxAmount > 0 && lineSubtotal > deliveryConfig.codMaxAmount) ||
-          (pinResult?.serviceable && !pinResult.codAvailable)
-        );
-        const effectiveCodFee = Number(pinResult?.codFee ?? deliveryConfig?.codFee ?? 0);
-
-        const baseBadges =
-          product.policies?.serviceBadges && product.policies.serviceBadges.length > 0
-            ? product.policies.serviceBadges
-            : [
-                'Fast Delivery Available',
-                product.policies?.returnPolicy || '7 Days Return & Exchange',
-                '100% Original Products',
-              ];
-        const rawBadges = baseBadges
-          .filter((b) => {
-            const l = b.toLowerCase();
-            if (l.includes('free delivery') && !effectiveFreeDel) return false;
-            return true;
-          })
-          .map((b) => {
-            const l = b.toLowerCase();
-            if (l.includes('cash on delivery')) {
-              if (effectiveCodOff) return 'Prepaid Only (No COD)';
-              return effectiveCodFee > 0 ? `Cash on Delivery (+₹${effectiveCodFee} fee)` : b;
-            }
-            return b;
-          });
-        const colsClass = rawBadges.length === 4 ? 'grid-cols-2 sm:grid-cols-2' : 'grid-cols-2 sm:grid-cols-3';
-        return (
-          <div className={`grid ${colsClass} gap-3.5 py-5 border-y border-gray-200`}>
-            {rawBadges.map((badge) => {
-              const lower = badge.toLowerCase();
-              const isExpress = lower.includes('express') || lower.includes('fast');
-              const isFreeOrShip = lower.includes('free') || lower.includes('delivery') || lower.includes('shipping');
-              const isReturn = lower.includes('return') || lower.includes('exchange');
-              const isOriginal = lower.includes('original') || lower.includes('authentic');
-              const isCod = lower.includes('cash') || lower.includes('cod') || lower.includes('payment');
-              const isWarranty = lower.includes('warranty');
-              const isQuality = lower.includes('quality') || lower.includes('checked');
-
-              const Icon = isExpress
-                ? Zap
-                : isReturn
-                  ? RotateCcw
-                  : isCod
-                    ? Banknote
-                    : isWarranty
-                      ? Award
-                      : isQuality
-                        ? BadgeCheck
-                        : isOriginal
-                          ? ShieldCheck
-                          : isFreeOrShip
-                            ? Truck
-                            : BadgeCheck;
-
-              const iconColor = isExpress
-                ? 'text-amber-600'
-                : isReturn
-                  ? 'text-amber-600'
-                  : isCod || isQuality || isFreeOrShip
-                    ? 'text-emerald-600'
-                    : isWarranty
-                      ? 'text-indigo-600'
-                      : 'text-gray-700';
-
-              return (
-                <div key={badge} className="flex items-center space-x-2.5 text-gray-700">
-                  <Icon size={20} strokeWidth={1.75} className={`shrink-0 ${iconColor}`} />
-                  <span className="text-xs font-medium leading-tight">{badge}</span>
-                </div>
-              );
-            })}
-          </div>
-        );
-      })()}
-
-
 
       {/* Size Chart Modal (Disabled) */}
       {SHOW_SIZE_CHART && (

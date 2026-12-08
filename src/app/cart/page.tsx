@@ -99,34 +99,10 @@ export default function CartPage() {
     return acc + itemMrp * (item.quantity ?? 1);
   }, 0);
 
-  const hasFreeDeliveryItem = cartItems.some((item: any) => {
-    const p = item?.product || item?.variant?.product;
-    const sc = String(p?.shipping?.shippingClass || p?.shippingClass || "").toLowerCase();
-    return Boolean(p?.isFreeDelivery || p?.shipping?.isFreeDelivery || sc === "free shipping");
-  });
-  const hasExpressItem = cartItems.some((item: any) => {
-    const p = item?.product || item?.variant?.product;
-    const sc = String(p?.shipping?.shippingClass || p?.shippingClass || "").toLowerCase();
-    return sc === "express";
-  });
-  const respectProdFree = Boolean(deliveryConfig?.respectProductFreeShipping);
-  const baseShippingFee = Number(deliveryConfig?.baseShippingFee ?? 50);
-  const freeMinQty = Number(deliveryConfig?.freeDeliveryMinQty ?? 2);
-  const freeMinOrder = Number(deliveryConfig?.freeDeliveryMinOrder ?? 0);
-  const qualifiesFallbackFree =
-    totalQuantity === 0 ||
-    (freeMinQty > 0 && totalQuantity >= freeMinQty) ||
-    (freeMinOrder > 0 && subtotal >= freeMinOrder) ||
-    (respectProdFree && hasFreeDeliveryItem);
-  const fallbackShippingFee = qualifiesFallbackFree ? 0 : baseShippingFee;
-  const shippingFee = pinCheckResult?.serviceable
-    ? Number(pinCheckResult.shippingFee ?? 0)
-    : fallbackShippingFee;
+  const shippingFee = 0;
   const isLocationBlocked = Boolean(pinCheckResult && !pinCheckResult.serviceable);
-  const effectiveExpress = pinCheckResult?.serviceable
-    ? Boolean(pinCheckResult.isExpress)
-    : hasExpressItem;
-  const totalAmount = Math.max(0, subtotal + shippingFee);
+  const effectiveExpress = false;
+  const totalAmount = Math.max(0, subtotal);
 
   const hasOutOfStockItems = cartItems.some((item) => {
     const stock =

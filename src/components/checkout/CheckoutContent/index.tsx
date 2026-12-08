@@ -33,8 +33,10 @@ import { getStoredUser, notifyCartChange } from '@/lib/auth';
 import { getProfile } from '@/lib/api';
 import {
   checkDeliveryServiceability,
+  computeSingleDeliveryDateLabel,
   fetchPublicDeliveryConfig,
   formatDeliveryDateLabel,
+  formatDispatchLabel,
   type DeliveryCheckResult,
   type PublicDeliveryConfig,
 } from '@/lib/delivery';
@@ -131,12 +133,12 @@ export default function CheckoutContent() {
     };
   }, []);
 
-  // Fallback estimated delivery date (replaced by live backend engine when address resolves)
+  // Fallback estimated delivery date synced with Global Delivery Days setting
   const fallbackDeliveryDate = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 4);
-    return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-  }, []);
+    const days = publicConfig?.deliveryDays ?? publicConfig?.defaultMaxDays ?? 7;
+    const skipSun = Boolean(publicConfig?.skipSundays);
+    return computeSingleDeliveryDateLabel(days, skipSun);
+  }, [publicConfig?.deliveryDays, publicConfig?.defaultMaxDays, publicConfig?.skipSundays]);
 
   // Selected address helper
   const selectedAddress = useMemo(() => {
@@ -193,7 +195,7 @@ export default function CheckoutContent() {
           }));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [router, showToast]);
 
   useEffect(() => {
@@ -243,11 +245,11 @@ export default function CheckoutContent() {
               setDirectOrder((prev) =>
                 prev
                   ? prev.map((item) => ({
-                      ...item,
-                      mrp: item.mrp || adminMrp,
-                      isFreeDelivery: item.isFreeDelivery || apiFreeDelivery,
-                      shippingClass: item.shippingClass || apiShipClass,
-                    }))
+                    ...item,
+                    mrp: item.mrp || adminMrp,
+                    isFreeDelivery: item.isFreeDelivery || apiFreeDelivery,
+                    shippingClass: item.shippingClass || apiShipClass,
+                  }))
                   : prev
               );
             }
@@ -348,36 +350,20 @@ export default function CheckoutContent() {
 
   // Respect product-level Free Delivery / Express override; otherwise single non-free item costs ₹50 & >1 item is FREE (₹0)
   const totalQuantity = checkoutItems.reduce((acc, item) => acc + (item.quantity ?? 1), 0);
-  const hasFreeDeliveryItem = checkoutItems.some(
-    (item) => item.isFreeDelivery || (item.shippingClass || '').toLowerCase() === 'free shipping'
-  );
-  const hasExpressItem = checkoutItems.some(
-    (item) => (item.shippingClass || '').toLowerCase() === 'express'
-  );
-  const effectiveExpress = deliveryCheck?.serviceable
-    ? Boolean(deliveryCheck.isExpress)
-    : hasExpressItem;
-  const respectProdFree = Boolean(publicConfig?.respectProductFreeShipping);
-  const baseShippingFee = Number(publicConfig?.baseShippingFee ?? 50);
-  const minQtyFree = Number(publicConfig?.freeDeliveryMinQty ?? 2);
-  const minOrdFree = Number(publicConfig?.freeDeliveryMinOrder ?? 0);
-  const qualifiesFallbackFree =
-    totalQuantity === 0 ||
-    (minQtyFree > 0 && totalQuantity >= minQtyFree) ||
-    (minOrdFree > 0 && subtotal >= minOrdFree) ||
-    (respectProdFree && hasFreeDeliveryItem);
-  const fallbackShipping = qualifiesFallbackFree ? 0 : baseShippingFee;
-  const shipping = deliveryCheck ? Number(deliveryCheck.shippingFee || 0) : fallbackShipping;
+  const effectiveExpress = Boolean(deliveryCheck?.isExpress || publicConfig?.delhiveryMot === 'E');
+  const shipping = 0;
   const deliveryDate = deliveryCheck?.estimatedDeliveryRange || fallbackDeliveryDate;
+  const dispatchLabel = formatDispatchLabel(
+    deliveryCheck?.dispatchHandlingDays ?? publicConfig?.dispatchHandlingDays ?? 1,
+    deliveryCheck?.expectedDispatchLabel,
+    Boolean(publicConfig?.skipSundays)
+  );
   const isLocationBlocked = Boolean(
     selectedAddress && !checkingDelivery && deliveryCheck && !deliveryCheck.serviceable
   );
-  const codDisabled = Boolean(
-    (publicConfig && !publicConfig.codEnabled) ||
-    (deliveryCheck && !deliveryCheck.codAvailable)
-  );
+  const codDisabled = Boolean(deliveryCheck && !deliveryCheck.codAvailable);
   const activeCodFee = Number(deliveryCheck?.codFee ?? publicConfig?.codFee ?? 0);
-  const codFee = paymentMethod === 'cod' && !codDisabled ? activeCodFee : 0;
+  const codFee = step === 2 && paymentMethod === 'cod' && !codDisabled ? activeCodFee : 0;
   const productIdsKey = checkoutItems.map((i) => Number(i.productId)).filter((n) => n > 0).join(',');
 
   useEffect(() => {
@@ -817,11 +803,10 @@ export default function CheckoutContent() {
             {/* Step 1: Address & Order */}
             <div className="flex items-center gap-2.5">
               <span
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all duration-300 ${
-                  step >= 1
-                    ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/25 ring-4 ring-orange-500/10'
-                    : 'bg-slate-100 text-slate-400'
-                }`}
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all duration-300 ${step >= 1
+                  ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/25 ring-4 ring-orange-500/10'
+                  : 'bg-slate-100 text-slate-400'
+                  }`}
               >
                 {step > 1 ? <Check size={14} strokeWidth={3} /> : '1'}
               </span>
@@ -836,20 +821,18 @@ export default function CheckoutContent() {
             {/* Stepper Progress Line */}
             <div className="w-10 sm:w-16 h-1 rounded-full bg-slate-200 overflow-hidden">
               <div
-                className={`h-full bg-gradient-to-r from-orange-500 to-orange-600 transition-all duration-500 ${
-                  step > 1 ? 'w-full' : 'w-0'
-                }`}
+                className={`h-full bg-gradient-to-r from-orange-500 to-orange-600 transition-all duration-500 ${step > 1 ? 'w-full' : 'w-0'
+                  }`}
               />
             </div>
 
             {/* Step 2: Payment */}
             <div className="flex items-center gap-2.5">
               <span
-                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all duration-300 ${
-                  step >= 2
-                    ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/25 ring-4 ring-orange-500/10'
-                    : 'bg-slate-100 text-slate-400 border border-slate-200'
-                }`}
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black transition-all duration-300 ${step >= 2
+                  ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-md shadow-orange-500/25 ring-4 ring-orange-500/10'
+                  : 'bg-slate-100 text-slate-400 border border-slate-200'
+                  }`}
               >
                 2
               </span>
@@ -1053,51 +1036,65 @@ export default function CheckoutContent() {
                     </div>
 
                     {/* Delivery Date Banner */}
-                    <div
-                      className={`mx-6 mt-5 flex items-center gap-3 rounded-xl border px-4.5 py-3 ${
-                        effectiveExpress
+                    {isLocationBlocked ? (
+                      <div className="mx-6 mt-5 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4.5 py-3">
+                        <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                          <AlertTriangle size={17} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs sm:text-sm font-bold text-rose-900">
+                            {deliveryCheck?.message || 'Delivery not available at this pincode.'}
+                          </p>
+                          <p className="text-[11px] font-medium text-rose-700">
+                            Please select another serviceable delivery address to continue.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        className={`mx-6 mt-5 flex items-center gap-3 rounded-xl border px-4.5 py-3 ${effectiveExpress
                           ? 'bg-gradient-to-r from-amber-50/90 to-orange-50/50 border-amber-200'
                           : 'bg-gradient-to-r from-emerald-50/90 to-teal-50/50 border-emerald-100'
-                      }`}
-                    >
-                      <div
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          effectiveExpress
+                          }`}
+                      >
+                        <div
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${effectiveExpress
                             ? 'bg-amber-100 text-amber-700'
                             : 'bg-emerald-100/80 text-emerald-700'
-                        }`}
-                      >
-                        {effectiveExpress ? <Zap size={17} /> : <Truck size={17} />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs sm:text-sm font-semibold text-emerald-950">
-                          Estimated Delivery by{' '}
-                          <span className="font-black underline decoration-emerald-300 decoration-2 underline-offset-2">
-                            {deliveryDate}
-                          </span>
-                        </p>
-                        <p
-                          className={`text-[11px] font-medium ${
-                            effectiveExpress ? 'text-amber-800' : 'text-emerald-700'
-                          }`}
+                            }`}
                         >
-                          {effectiveExpress
-                            ? 'Express 24h priority dispatch · Tracked courier'
-                            : shipping === 0
-                              ? 'Free standard shipping · Dispatched in 24 hours'
-                              : `Standard shipping (₹${shipping}) · Dispatched in 24 hours`}
-                        </p>
-                      </div>
-                      <span
-                        className={`text-[10px] font-black uppercase tracking-wider bg-white shadow-xs border px-2.5 py-1 rounded-full shrink-0 ${
-                          effectiveExpress
+                          {effectiveExpress ? <Zap size={17} /> : <Truck size={17} />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs sm:text-sm font-semibold text-emerald-950">
+                            {checkingDelivery ? (
+                              'Checking exact Delhivery delivery date...'
+                            ) : (
+                              <>
+                                Delivery by{' '}
+                                <span className="font-black underline decoration-emerald-300 decoration-2 underline-offset-2">
+                                  {deliveryDate}
+                                </span>
+                              </>
+                            )}
+                          </p>
+                          <p
+                            className={`text-[11px] font-medium ${effectiveExpress ? 'text-amber-800' : 'text-emerald-700'
+                              }`}
+                          >
+                            {effectiveExpress ? 'Express Delhivery shipping' : 'Free Delhivery shipping'} · {dispatchLabel}
+                          </p>
+                        </div>
+                        <span
+                          className={`text-[10px] font-black uppercase tracking-wider bg-white shadow-xs border px-2.5 py-1 rounded-full shrink-0 ${effectiveExpress
                             ? 'text-amber-800 border-amber-200'
                             : 'text-emerald-700 border-emerald-200'
-                        }`}
-                      >
-                        {effectiveExpress ? 'EXPRESS DISPATCH' : shipping === 0 ? 'FREE DELIVERY' : 'STANDARD'}
-                      </span>
-                    </div>
+                            }`}
+                        >
+                          {effectiveExpress ? 'EXPRESS FREE' : 'FREE DELIVERY'}
+                        </span>
+                      </div>
+                    )}
 
                     {/* Product Items List */}
                     <div className="p-6 space-y-4 divide-y divide-slate-100">
@@ -1244,18 +1241,9 @@ export default function CheckoutContent() {
                       {/* 5. Delivery Fee */}
                       <div className="flex justify-between items-center text-slate-600 font-medium">
                         <span>Delivery Fee</span>
-                        {shipping === 0 ? (
-                          <div className="flex items-center gap-1.5">
-                            {baseShippingFee > 0 && (
-                              <span className="line-through text-xs text-slate-400">₹{baseShippingFee}</span>
-                            )}
-                            <span className="text-emerald-600 font-black text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                              FREE
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-slate-900 font-bold">₹{shipping}</span>
-                        )}
+                        <span className="text-emerald-600 font-black text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                          FREE
+                        </span>
                       </div>
 
                       {codFee > 0 && (

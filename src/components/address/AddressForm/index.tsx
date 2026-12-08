@@ -130,7 +130,7 @@ const AddressForm = forwardRef<AddressFormHandle, Props>(function AddressForm(
     const cleanPin = values.pincode.replace(/\D/g, "");
     const cleanCity = values.city.trim();
     const cleanState = values.state.trim();
-    if (cleanPin.length !== 6 && cleanCity.length < 3) {
+    if (!/^[1-9][0-9]{5}$/.test(cleanPin)) {
       setServiceCheck(null);
       return;
     }
@@ -139,7 +139,7 @@ const AddressForm = forwardRef<AddressFormHandle, Props>(function AddressForm(
       setCheckingService(true);
       try {
         const res = await checkDeliveryServiceability({
-          pincode: cleanPin.length === 6 ? cleanPin : "",
+          pincode: cleanPin,
           city: cleanCity,
           state: cleanState,
         });
@@ -486,12 +486,21 @@ const AddressForm = forwardRef<AddressFormHandle, Props>(function AddressForm(
                 <div>
                   <p>
                     {serviceCheck.serviceable
-                      ? `Delivery available · Est. ${serviceCheck.estimatedDeliveryRange}`
+                      ? `Eligible · Delivery available${serviceCheck.city ? ` (${serviceCheck.city})` : ""} · Delivery by ${serviceCheck.estimatedDeliveryRange}`
                       : serviceCheck.message}
                   </p>
-                  {!serviceCheck.serviceable && (
+                  {serviceCheck.serviceable ? (
                     <p className="text-[11px] font-medium mt-0.5 opacity-90">
-                      You can save this address, or switch to a serviceable pincode/city to place an order.
+                      Free Delivery ·{" "}
+                      {serviceCheck.codAvailable
+                        ? Number(serviceCheck.codFee || 0) > 0
+                          ? `Cash on Delivery available (+₹${serviceCheck.codFee} fee)`
+                          : "Cash on Delivery available"
+                        : "No Cash on Delivery (Prepaid Only)"}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] font-medium mt-0.5 opacity-90">
+                      You can save this address, or enter a serviceable pincode to place an order.
                     </p>
                   )}
                 </div>

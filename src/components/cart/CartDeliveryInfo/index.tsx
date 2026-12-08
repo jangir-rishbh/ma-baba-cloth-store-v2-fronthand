@@ -1,8 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { CheckCircle2, AlertCircle, MapPin, Package, Truck, Zap, Loader2 } from "lucide-react";
+import { getStoredUser } from "@/lib/auth";
+import { resolveDefaultSavedAddress } from "@/lib/addressBook";
+import type { SavedAddress } from "@/types/address";
 import {
   checkDeliveryServiceability,
   type DeliveryCheckResult,
@@ -21,8 +25,6 @@ interface CartDeliveryInfoProps {
 }
 
 export default function CartDeliveryInfo({
-  isFreeDelivery = false,
-  shippingFee = 0,
   hasExpress = false,
   productIds = [],
   subtotal = 0,
@@ -30,18 +32,19 @@ export default function CartDeliveryInfo({
   deliveryConfig = null,
   onDeliveryResult,
 }: CartDeliveryInfoProps) {
-  const [pincode, setPincode] = useState("");
+  const [defaultAddress, setDefaultAddress] = useState<SavedAddress | null>(null);
+  const [addressResolved, setAddressResolved] = useState(false);
   const [checking, setChecking] = useState(false);
   const [pinResult, setPinResult] = useState<DeliveryCheckResult | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
   const productIdsKey = productIds.join(",");
 
-  const runCheck = async (targetPin: string) => {
-    const clean = targetPin.trim();
+  const runCheckForAddress = async (addr: SavedAddress) => {
+    const clean = String(addr.pincode || "").replace(/\D/g, "").slice(0, 6);
     if (!/^[1-9][0-9]{5}$/.test(clean)) {
       setPinResult(null);
       onDeliveryResult?.(null);
-      setPinError("Please enter a valid 6-digit Indian pincode.");
+      setPinError("Saved default address has an invalid 6-digit Indian pincode.");
       return;
     }
     setChecking(true);
@@ -49,19 +52,14 @@ export default function CartDeliveryInfo({
     try {
       const data = await checkDeliveryServiceability({
         pincode: clean,
+        city: addr.city,
+        state: addr.state,
         productIds,
         subtotal,
         totalQty,
       });
       setPinResult(data);
       onDeliveryResult?.(data);
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("mb_last_pincode", clean);
-        } catch {
-          // ignore
-        }
-      }
     } catch (err) {
       setPinResult(null);
       onDeliveryResult?.(null);
@@ -72,22 +70,31 @@ export default function CartDeliveryInfo({
   };
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const saved = localStorage.getItem("mb_last_pincode") || "";
-      if (/^[1-9][0-9]{5}$/.test(saved)) {
-        setPincode(saved);
-        runCheck(saved);
-      }
-    } catch {
-      // ignore
-    }
+    let alive = true;
+    const user = getStoredUser();
+    resolveDefaultSavedAddress(user?.id)
+      .then((addr) => {
+        if (!alive) return;
+        setDefaultAddress(addr);
+        setAddressResolved(true);
+        if (addr?.pincode) {
+          runCheckForAddress(addr);
+        } else {
+          setPinResult(null);
+          onDeliveryResult?.(null);
+        }
+      })
+      .catch(() => {
+        if (alive) {
+          setDefaultAddress(null);
+          setAddressResolved(true);
+        }
+      });
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtotal, totalQty, productIdsKey]);
-
-  const handleCheckPincode = () => {
-    runCheck(pincode);
-  };
 
   return (
     <motion.section
@@ -96,79 +103,57 @@ export default function CartDeliveryInfo({
       transition={{ duration: 0.4, delay: 0.15 }}
       className="overflow-hidden rounded-2xl border border-gray-100 bg-white p-4 shadow-sm shadow-gray-100/60 sm:p-5"
     >
-      <div className="mb-4 flex items-center gap-2">
-        <div
-          className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-            isFreeDelivery || shippingFee === 0
-              ? "bg-emerald-50 text-emerald-600"
-              : "bg-orange-50 text-orange-600"
-          }`}
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <Truck className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-gray-900">Delivery Details</h3>
+            <p className="text-xs text-gray-500 truncate">
+              {pinResult && !pinResult.serviceable
+                ? "Delivery unavailable for saved default address"
+                : "Free delivery on all orders"}
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/addresses"
+          className="text-xs font-bold text-orange-600 hover:text-orange-700 shrink-0"
         >
-          <Truck className="h-4 w-4" />
-        </div>
-        <div>
-          <h3 className="text-sm font-bold text-gray-900">Delivery Details</h3>
-          <p className="text-xs text-gray-500">
-            {(() => {
-              const activeMinQty = pinResult?.serviceable
-                ? Number(pinResult.freeDeliveryMinQty ?? 0)
-                : Number(deliveryConfig?.freeDeliveryMinQty ?? 0);
-              if (pinResult && !pinResult.serviceable) {
-                return "Delivery unavailable for selected pincode";
-              }
-              if (isFreeDelivery || shippingFee === 0) {
-                return "Free delivery on this order";
-              }
-              if (activeMinQty > totalQty) {
-                return `Standard ₹${shippingFee} delivery · Add ${activeMinQty - totalQty} more item(s) for Free Delivery`;
-              }
-              if (!pinResult && deliveryConfig && deliveryConfig.freeDeliveryMinOrder > subtotal) {
-                return `Standard ₹${shippingFee} delivery · Add ₹${Math.ceil(deliveryConfig.freeDeliveryMinOrder - subtotal)} more for Free Delivery`;
-              }
-              return `Standard ₹${shippingFee} delivery`;
-            })()}
-          </p>
-        </div>
+          {defaultAddress ? "Change Address" : "Add Address"}
+        </Link>
       </div>
 
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={6}
-            value={pincode}
-              onChange={(e) => {
-              const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
-              setPincode(digits);
-              if (pinResult) {
-                setPinResult(null);
-                onDeliveryResult?.(null);
-              }
-              if (pinError) setPinError(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleCheckPincode();
-              }
-            }}
-            placeholder="Enter 6-digit pincode"
-            className="w-full rounded-xl border border-gray-200 bg-gray-50/50 py-2.5 pl-10 pr-4 text-sm text-gray-900 outline-none transition-all duration-200 placeholder:text-gray-400 focus:border-orange-300 focus:bg-white focus:ring-2 focus:ring-orange-100"
-          />
-        </div>
-        <motion.button
-          type="button"
-          disabled={checking}
-          whileTap={{ scale: 0.97 }}
-          onClick={handleCheckPincode}
-          className="rounded-xl border border-gray-900 bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-orange-600 disabled:opacity-60 sm:flex-shrink-0 inline-flex items-center justify-center gap-1.5"
-        >
-          {checking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          Check
-        </motion.button>
+      {/* Saved Default Address Summary */}
+      <div className="mb-3 flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50/70 px-3 py-2 text-xs text-gray-700">
+        <MapPin className="h-4 w-4 shrink-0 text-orange-600" />
+        {!addressResolved ? (
+          <span className="flex items-center gap-1.5 text-gray-500">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-500" />
+            Checking saved default address...
+          </span>
+        ) : defaultAddress ? (
+          <span className="font-medium truncate">
+            Delivering to{" "}
+            <strong className="text-gray-900">
+              {defaultAddress.city ? `${defaultAddress.city}, ` : ""}
+              {defaultAddress.pincode}
+            </strong>
+          </span>
+        ) : (
+          <span className="text-gray-600">
+            No default address saved yet — add an address to check your pincode.
+          </span>
+        )}
       </div>
+
+      {checking && (
+        <div className="mb-3 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium bg-gray-50 text-gray-600 border border-gray-200">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-500" />
+          <span>Checking Delhivery availability &amp; delivery date...</span>
+        </div>
+      )}
 
       {pinError && (
         <div className="mb-4 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200">
@@ -177,7 +162,7 @@ export default function CartDeliveryInfo({
         </div>
       )}
 
-      {pinResult && (
+      {!checking && pinResult && (
         <div
           className={`mb-4 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${
             pinResult.serviceable
@@ -192,12 +177,10 @@ export default function CartDeliveryInfo({
           )}
           <span>
             {pinResult.serviceable
-              ? `${pinResult.message} · ${pinResult.shippingFee === 0 ? "Free Delivery" : `Shipping ₹${pinResult.shippingFee}`} · ${
+              ? `${pinResult.message} · Free Delivery · ${
                   pinResult.codAvailable
-                    ? Number(pinResult.codFee || 0) > 0
-                      ? `COD Available (+₹${pinResult.codFee} fee)`
-                      : "COD Available"
-                    : pinResult.codUnavailableReason || "Prepaid Only"
+                    ? "Cash on Delivery available"
+                    : "No Cash on Delivery (Prepaid Only)"
                 }`
               : pinResult.message}
           </span>
@@ -208,13 +191,11 @@ export default function CartDeliveryInfo({
         <div className="flex items-start gap-3 rounded-xl bg-gray-50/80 p-3">
           <Package className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-500" />
           <div>
-            <p className="text-xs font-semibold text-gray-900">
-              {isFreeDelivery || shippingFee === 0 ? "Free Standard Delivery" : `Delivery Fee ₹${shippingFee}`}
-            </p>
+            <p className="text-xs font-semibold text-gray-900">Free Standard Delivery</p>
             <p className="text-[11px] text-gray-500">
               {pinResult?.serviceable && pinResult.estimatedDeliveryRange
-                ? `Est. ${pinResult.estimatedDeliveryRange}`
-                : "Check pincode for exact date"}
+                ? `Delivery by ${pinResult.estimatedDeliveryRange}`
+                : "Set default address for exact date"}
             </p>
           </div>
         </div>
@@ -233,7 +214,12 @@ export default function CartDeliveryInfo({
               {hasExpress ? "Express Dispatch Active" : "Tracked Courier Delivery"}
             </p>
             <p className={`text-[11px] ${hasExpress ? "text-amber-700" : "text-emerald-700"}`}>
-              {hasExpress ? "Priority dispatch included" : "Verified location-wise ETA"}
+              {(() => {
+                const d = Number(pinResult?.dispatchHandlingDays ?? deliveryConfig?.dispatchHandlingDays ?? 1);
+                if (d <= 0) return "Same-day dispatch";
+                if (d === 1) return "Dispatched in 24 hours";
+                return `Dispatched in ${d} days`;
+              })()}
             </p>
           </div>
         </div>

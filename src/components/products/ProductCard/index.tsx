@@ -176,7 +176,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const isProductFreeShip = Boolean(
     product.isFreeDelivery ||
     product.shipping?.isFreeDelivery ||
-    (product.shipping?.shippingClass || product.shippingClass || '').toLowerCase() === 'free shipping'
+    (product.shippingClass || '').toLowerCase() === 'free shipping'
   );
   const showFreeDeliveryBadge = deliveryConfig
     ? (deliveryConfig.baseShippingFee === 0 ||

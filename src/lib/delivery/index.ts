@@ -11,13 +11,27 @@ export type DeliveryCheckParams = {
 
 export type DeliveryCheckResult = {
   serviceable: boolean;
-  serviceabilityMode?: string;
+  courier?: string;
+  statusCode?: string;
+  remarks?: string;
+  dateSource?: string;
+  warehousePincode?: string;
+  dispatchHandlingDays?: number;
+  expectedDispatchDate?: string;
+  expectedDispatchLabel?: string;
+  mot?: string;
+  tatDays?: number | null;
+  pincode?: string;
+  city?: string;
+  stateCode?: string;
   zoneId?: number | null;
   zoneName?: string;
   locationLabel?: string;
   message: string;
   minDays?: number | null;
   maxDays?: number | null;
+  deliveryDays?: number;
+  skipSundays?: boolean;
   estimatedDelivery?: string | null;
   estimatedDeliveryStart?: string | null;
   estimatedDeliveryRange?: string | null;
@@ -30,22 +44,31 @@ export type DeliveryCheckResult = {
   codAvailable: boolean;
   codFee?: number;
   codUnavailableReason?: string | null;
+  prepaidAvailable?: boolean;
+  isOda?: boolean;
   deliveryNote?: string | null;
 };
 
 export type PublicDeliveryConfig = {
-  serviceabilityMode: string;
+  courier?: string;
+  delhiveryEnvironment?: string;
+  serviceabilityMode?: string;
   warehouseCity: string;
   warehouseState: string;
-  defaultMinDays: number;
-  defaultMaxDays: number;
-  dispatchCutoffHour: number;
+  warehousePincode?: string;
+  deliveryDateMode?: 'delhivery_tat' | 'manual_days' | string;
+  delhiveryMot?: 'S' | 'E' | 'N' | string;
+  dispatchHandlingDays?: number;
+  deliveryDays?: number;
+  defaultMinDays?: number;
+  defaultMaxDays?: number;
+  dispatchCutoffHour?: number;
   skipSundays?: boolean;
   baseShippingFee: number;
   freeDeliveryMinOrder: number;
   freeDeliveryMinQty: number;
   codEnabled: boolean;
-  codMaxAmount: number;
+  codMaxAmount?: number;
   codFee: number;
   respectProductFreeShipping?: boolean;
   unserviceableMessage?: string;
@@ -107,8 +130,52 @@ export async function checkDeliveryServiceability(
   return res.data;
 }
 
+export function computeSingleDeliveryDateLabel(
+  days = 7,
+  skipSundays = false,
+  fromDate: Date = new Date(),
+  includeYear = true
+): string {
+  const safeDays = Math.max(1, Math.round(Number(days) || 7));
+  const curr = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
+  let remaining = safeDays;
+  while (remaining > 0) {
+    curr.setDate(curr.getDate() + 1);
+    if (skipSundays && curr.getDay() === 0) {
+      continue;
+    }
+    remaining -= 1;
+  }
+  return curr.toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(includeYear ? { year: "numeric" } : {}),
+  });
+}
+
+export function formatDispatchLabel(
+  handlingDays?: number | null,
+  serverLabel?: string | null,
+  skipSundays = false
+): string {
+  if (serverLabel && serverLabel.trim()) {
+    return serverLabel;
+  }
+  const safeHandling = Math.max(0, Math.round(Number(handlingDays ?? 1)));
+  const dateLabel = computeSingleDeliveryDateLabel(safeHandling, skipSundays, new Date(), false);
+  if (safeHandling === 0) {
+    return `Same-day dispatch (${dateLabel})`;
+  }
+  if (safeHandling === 1) {
+    return `Dispatched in 24 hours (${dateLabel})`;
+  }
+  return `Dispatched in ${safeHandling} days (${dateLabel})`;
+}
+
 export function formatDeliveryDateLabel(
   shipment?: {
+    deliveryDays?: number | null;
     estimatedDelivery?: string | null;
     estimatedDeliveryStart?: string | null;
     estimatedDeliveryRange?: string | null;
@@ -131,14 +198,9 @@ export function formatDeliveryDateLabel(
     }
     return target;
   }
-  if (!createdAtIso) return "3–5 business days";
+  const days = Number(shipment?.deliveryDays || 7);
+  if (!createdAtIso) return computeSingleDeliveryDateLabel(days, false);
   const base = new Date(createdAtIso);
-  if (isNaN(base.getTime())) return "3–5 business days";
-  base.setDate(base.getDate() + 4);
-  return base.toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  if (isNaN(base.getTime())) return computeSingleDeliveryDateLabel(days, false);
+  return computeSingleDeliveryDateLabel(days, false, base, true);
 }

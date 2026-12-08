@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, RotateCcw, ShieldCheck } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import type { Product } from '@/types/product';
 
 type ProductInfoSectionsProps = {
@@ -152,7 +152,7 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
     value,
   }));
 
-  // Country of Origin and Package Weight for More Information
+  // Country of Origin and Net Weight (gms) for More Information
   const countryOfOrigin =
     product.descriptionDetails?.countryOfOrigin ||
     product.descriptionDetails?.country_of_origin ||
@@ -160,32 +160,27 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
     'India';
 
   const weightFallback = product.shipping?.weight
-    ? (Number(product.shipping.weight) < 1
-        ? `${Math.round(Number(product.shipping.weight) * 1000)} g`
-        : `${Number(product.shipping.weight)} kg`)
-    : '300 g';
+    ? (() => {
+        const num = Number(product.shipping.weight);
+        if (!Number.isFinite(num) || num <= 0) return '300 gms';
+        const gms = num < 20 ? Math.round(num * 1000) : Math.round(num);
+        return `${gms} gms`;
+      })()
+    : '300 gms';
   const rawWeight =
     product.descriptionDetails?.packageWeight ||
     product.packageWeight ||
     weightFallback;
   const weightLower = String(rawWeight).toLowerCase();
-  const packageWeight =
+  const netWeight =
     weightLower.includes('g') || weightLower.includes('kg')
       ? String(rawWeight)
-      : `${rawWeight} g`;
+      : `${rawWeight} gms`;
 
   const moreInfoRows = [
     { key: 'Country of Origin', value: countryOfOrigin },
-    { key: 'Package Weight', value: packageWeight },
+    { key: 'Net Weight', value: netWeight },
   ];
-
-  const policyObj = product.policies as (typeof product.policies & { return_policy?: string; warranty_period?: string }) | undefined;
-  const resolvedReturnPolicy = policyObj?.returnPolicy || policyObj?.return_policy || '';
-  const resolvedWarrantyPeriod = policyObj?.warrantyPeriod || policyObj?.warranty_period || '';
-
-  const hasReturn =
-    Boolean(resolvedReturnPolicy) ||
-    (Boolean(resolvedWarrantyPeriod) && resolvedWarrantyPeriod !== 'No Warranty');
 
   const hasAny =
     Boolean(fullDescription) ||
@@ -193,8 +188,7 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
     allSpecs.length > 0 ||
     washCare.length > 0 ||
     packageContents.length > 0 ||
-    moreInfoRows.length > 0 ||
-    hasReturn;
+    moreInfoRows.length > 0;
 
   if (!hasAny) return null;
 
@@ -326,26 +320,6 @@ export default function ProductInfoSections({ product }: ProductInfoSectionsProp
                 ))}
               </tbody>
             </table>
-          </div>
-        </AccordionItem>
-      )}
-
-      {/* 07. Return & Warranty (Policies) */}
-      {hasReturn && (
-        <AccordionItem title="Return & Warranty">
-          <div className="space-y-2.5">
-            {resolvedReturnPolicy && (
-              <div className="flex items-center gap-2.5 text-sm text-gray-700">
-                <RotateCcw size={16} className="text-amber-700 shrink-0" />
-                <span>{resolvedReturnPolicy}</span>
-              </div>
-            )}
-            {resolvedWarrantyPeriod && resolvedWarrantyPeriod !== 'No Warranty' && (
-              <div className="flex items-center gap-2.5 text-sm text-gray-700">
-                <ShieldCheck size={16} className="text-green-600 shrink-0" />
-                <span>Warranty: {resolvedWarrantyPeriod}</span>
-              </div>
-            )}
           </div>
         </AccordionItem>
       )}

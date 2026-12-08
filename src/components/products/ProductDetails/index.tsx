@@ -166,19 +166,10 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
           selectedSize: selectedSize || undefined,
           selectedColor: selectedColor || undefined,
           isNew: product.isNew,
-          isFreeDelivery: Boolean(
-            product.isFreeDelivery ||
-            product.shipping?.isFreeDelivery ||
-            (product.shipping?.shippingClass || product.shippingClass || '').toLowerCase() === 'free shipping'
-          ),
-          shippingClass: product.shipping?.shippingClass || product.shippingClass || 'Standard',
+          isFreeDelivery: Boolean(product.isFreeDelivery || product.shipping?.isFreeDelivery),
+          shippingClass: product.shippingClass || 'Standard',
           shipping: {
-            shippingClass: product.shipping?.shippingClass || product.shippingClass || 'Standard',
-            isFreeDelivery: Boolean(
-              product.isFreeDelivery ||
-              product.shipping?.isFreeDelivery ||
-              (product.shipping?.shippingClass || product.shippingClass || '').toLowerCase() === 'free shipping'
-            ),
+            isFreeDelivery: Boolean(product.isFreeDelivery || product.shipping?.isFreeDelivery),
           },
         } as any,
         variant: finalVariant,
@@ -246,11 +237,10 @@ const ProductDetails: React.FC<ProductDetailsProps> = ({
     if (buyNowMrp != null && buyNowMrp > 0) {
       queryParams.mrp = buyNowMrp.toString();
     }
-    const resolvedShipClass = product.shipping?.shippingClass || product.shippingClass || 'Standard';
+    const resolvedShipClass = product.shippingClass || 'Standard';
     const resolvedFreeDelivery = Boolean(
       product.isFreeDelivery ||
-      product.shipping?.isFreeDelivery ||
-      resolvedShipClass.toLowerCase() === 'free shipping'
+      product.shipping?.isFreeDelivery
     );
     if (resolvedFreeDelivery) {
       queryParams.freeDelivery = '1';
